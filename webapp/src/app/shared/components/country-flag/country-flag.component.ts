@@ -24,6 +24,8 @@ export class CountryFlagComponent {
         return 'de';
       case 'es':
         return 'es';
+      case 'fa':
+        return 'ir';
       case 'fr':
         return 'fr';
       case 'nl':
