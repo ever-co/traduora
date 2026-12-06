@@ -522,6 +522,40 @@ describeOnSqlite('EverConnectOrgLinksService', () => {
       expect((await orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1')).link).toMatchObject({ state: 'suspended', everOrgId: ACME });
     });
 
+    it('ends a link Ever Platform suspended and then removed before the read after the store', async () => {
+      const { orgLinks, connect, audit } = await connected();
+      const record = audit.record.bind(audit);
+      jest.spyOn(audit, 'record').mockImplementation(async (action: string, actorRef: string, detail?: string | null) => {
+        await record(action, actorRef, detail);
+        if (action !== 'org_link.create') return;
+        // Once stored, suspended in app.ever.co (its tenant link event is handled here), then removed there
+        const [id] = Object.keys(platform.tenantLinks);
+        platform.tenantLinks[id].state = 'suspended';
+        await new Promise(resolve => setTimeout(resolve, 2));
+        const self = await connect.refreshSelf();
+        await orgLinks.sync(self.links, self.registryInstanceId, self.readAt);
+        expect(await row()).toMatchObject({ state: 'suspended' });
+        delete platform.tenantLinks[id];
+      });
+      expect(await refusal(orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1'))).toEqual({ status: 409, code: 'link_removed' });
+      expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null });
+    });
+
+    for (const ended of ['revoked', 'disconnected']) {
+      it(`ends the connection and the link when Ever Platform ${ended} the connection before the read after the store`, async () => {
+        const { orgLinks, connect } = await connected();
+        await whileRedeeming(connect, async () => {
+          // Ended in app.ever.co once the link was made, before Traduora reads its links
+          platform.instanceStatus = ended;
+        });
+        expect(await refusal(orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1'))).toEqual({ status: 409, code: 'not_connected' });
+        expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null, claimToken: null });
+        expect((await connect.read()).status).toBe(ended);
+        expect((await orgLinks.view(organization.id)).link).toBeNull();
+        expect(await auditActions()).toContain(`instance.${ended}`);
+      });
+    }
+
     it('ends the link a stalled redemption stores after an unlink here removed it', async () => {
       const { orgLinks, connect } = await connected();
       await whileRedeeming(connect, async answer => {

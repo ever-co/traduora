@@ -35,12 +35,19 @@ const ERRORS: Record<string, string> = {
     'one with projects Ever Platform set up). Nothing was connected. Ask the operator of this installation.',
   tenant_refused: 'Ever Platform did not accept this organization for a link, so nothing was connected. Ask the operator of this installation.',
   link_removed:
-    'Ever Platform removed this link while it was being made, for example in app.ever.co, so nothing is connected. Make a new link ' +
-    'code to connect again.',
+    'Ever Platform removed the link this code made while it was being made, for example in app.ever.co, so it was not kept. Make a ' +
+    'new link code to connect again.',
   rate_limited: 'Too many attempts. Wait a minute, then try again.',
   platform_unavailable: 'Ever Platform could not be reached, or did not answer. Nothing was stored here; try again later.',
   not_linked: 'This organization is not connected.',
   no_destination: 'The Ever Platform address of this server cannot be used, so the link stays. The operator of this installation fixes it.',
+};
+
+/** The answers that mean something else for a removal: when it fails, the link stays. */
+const UNLINK_ERRORS: Record<string, string> = {
+  platform_unavailable:
+    'Ever Platform could not be reached, or did not answer, so the link stays: it is removed here only once Ever Platform has removed ' +
+    'it. Try again later.',
 };
 
 const GENERIC_ERROR = 'That did not work. Please try again.';
@@ -51,6 +58,9 @@ export function orgLinkErrorMessage(error: unknown, action: 'link' | 'unlink'): 
     return GENERIC_ERROR;
   }
   const code = error.error && error.error.error ? error.error.error.code : undefined;
+  if (action === 'unlink' && typeof code === 'string' && Object.prototype.hasOwnProperty.call(UNLINK_ERRORS, code)) {
+    return UNLINK_ERRORS[code];
+  }
   if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(ERRORS, code)) {
     return ERRORS[code];
   }

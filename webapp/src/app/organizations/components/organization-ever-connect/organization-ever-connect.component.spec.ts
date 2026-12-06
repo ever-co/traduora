@@ -133,6 +133,8 @@ describe('OrganizationEverConnectComponent', () => {
     fixture.detectChanges();
     expect(testId(fixture, 'ever-connect-linked')).not.toBeNull();
     expect(testId(fixture, 'ever-connect-error').nativeElement.textContent).toContain('could not be reached');
+    expect(testId(fixture, 'ever-connect-error').nativeElement.textContent).toContain('so the link stays');
+    expect(testId(fixture, 'ever-connect-error').nativeElement.textContent).not.toContain('Nothing was stored');
 
     component.unlink();
     http.expectOne(url(acme.id)).flush({ data: unlinked });
@@ -179,12 +181,16 @@ describe('OrganizationEverConnectComponent', () => {
     expect(orgLinkErrorMessage(refusal(409, 'installation_linked'), 'link')).toContain('connected to an Ever organization as a whole');
     expect(orgLinkErrorMessage(refusal(409, 'org_links_refused'), 'link')).toContain('does not connect the organizations of this installation');
     expect(orgLinkErrorMessage(refusal(422, 'tenant_refused'), 'link')).toContain('did not accept this organization');
-    expect(orgLinkErrorMessage(refusal(409, 'link_removed'), 'link')).toContain('removed this link while it was being made');
+    expect(orgLinkErrorMessage(refusal(409, 'link_removed'), 'link')).toContain('removed the link this code made while it was being made');
+    expect(orgLinkErrorMessage(refusal(409, 'link_removed'), 'link')).not.toContain('nothing is connected');
   });
 
   it('names the refusal of a removal by Ever Platform', () => {
     const conflict = new HttpErrorResponse({ status: 409, error: { error: { code: 'forbidden' } } });
     expect(orgLinkErrorMessage(conflict, 'unlink')).toContain('did not remove the link');
+    const unreachable = new HttpErrorResponse({ status: 502, error: { error: { code: 'platform_unavailable' } } });
+    expect(orgLinkErrorMessage(unreachable, 'unlink')).toContain('so the link stays');
+    expect(orgLinkErrorMessage(unreachable, 'link')).toContain('Nothing was stored here');
     expect(orgLinkErrorMessage(new HttpErrorResponse({ status: 429 }), 'link')).toContain('Too many attempts');
     expect(orgLinkErrorMessage(new Error('boom'), 'link')).toBe('That did not work. Please try again.');
   });

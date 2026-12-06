@@ -194,7 +194,7 @@ export class EverConnectOrgLinksService {
     }
     await this.audit.record('org_link.create', actorRef, `organization=${organizationId} link=${answer.id}`);
     this.logger.log(`ever_connect.org_link outcome=linked state=${state}`);
-    await this.followList(client, connection, organizationId, answer.id, state);
+    await this.followList(client, connection, organizationId, answer.id);
     return this.view(organizationId);
   }
 
@@ -202,29 +202,40 @@ export class EverConnectOrgLinksService {
    * Reads Ever Platform's list of links once the link is stored. A removal (in app.ever.co, or an unlink here while a
    * stalled redemption still held the answer) or a suspension that came before the store has no later tenant link event
    * to show it here, so the row follows the list now. When the list cannot be read, the row stays as stored: the next
-   * tenant link event, or Disconnect, brings the two sides together.
+   * tenant link event, or Disconnect, brings the two sides together. A connection Ever Platform ended meanwhile ends here
+   * too, with every organization's link (409 `not_connected`).
+   *
+   * The list applies to the row as it was just before the list was asked for (its state and its last change), like a
+   * tenant link event: a state the feed wrote first (a suspension) is followed too, and a change made here after that
+   * (an event, an unlink) is never overwritten by this older answer.
    */
   private async followList(
     client: EverConnectPlatformClient,
     connection: EverConnectConnection,
     organizationId: string,
     linkId: string,
-    stored: string,
   ): Promise<void> {
-    let listed: PlatformTenantLink | undefined;
+    const seen = await this.links.findOne({ where: { organizationId, tenantLinkId: linkId } });
+    if (!seen || !LINKED_STATES.includes(seen.state)) return;
+    let self: Awaited<ReturnType<EverConnectPlatformClient['self']>>;
     try {
-      const self = await client.self();
-      if (self.status === 'revoked' || self.status === 'disconnected') return;
-      listed = (self.links || []).find(link => link.id === linkId && link.productTenantId === organizationId);
+      self = await client.self();
     } catch (error) {
       await this.connect.handleCallError(error, 'org_link_check', connection.kid);
       return;
     }
+    if (self.status === 'revoked' || self.status === 'disconnected') {
+      // Ever Platform ended the connection meanwhile, and its links with it: the connection and every organization's link
+      // end here too (as a read of the installation's state does), so the link just stored is not shown as connected
+      await this.connect.endedByPlatform(self.status, 'state', connection.kid);
+      throw refuse(HttpStatus.CONFLICT, 'not_connected', 'This installation was disconnected from Ever Platform meanwhile');
+    }
+    const listed = (self.links || []).find(link => link.id === linkId && link.productTenantId === organizationId);
     const next = listed && LINKED_STATES.includes(listed.state) ? listed.state : 'unlinked';
-    if (next === stored) return;
+    if (next === seen.state) return;
     const now = Date.now();
     const { affected } = await this.links.update(
-      { organizationId, tenantLinkId: linkId, state: stored },
+      { organizationId, tenantLinkId: linkId, state: seen.state, updatedAt: seen.updatedAt },
       next === 'unlinked' ? unlinkedOrgLink(now) : { state: next, updatedAt: now },
     );
     if (!affected) return;
@@ -234,7 +245,7 @@ export class EverConnectOrgLinksService {
       throw refuse(
         HttpStatus.CONFLICT,
         'link_removed',
-        'Ever Platform removed this link while it was being made, so nothing is linked. Make a new link code to link again',
+        'Ever Platform removed the link this code made while it was being made, so it was not kept here. Make a new link code to link again',
       );
     }
   }

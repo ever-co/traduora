@@ -212,7 +212,8 @@ ended then, so if the other redemption fails afterwards, Ever Platform keeps the
 again with a code of the same Ever organization (Ever Platform answers that same link), or remove the link in
 app.ever.co. Once a link is stored, Traduora reads Ever Platform's list of links once: a link Ever Platform removed
 meanwhile ends here at once (`409 link_removed`), and a suspended one shows as such. A redemption admitted
-just as the installation is disconnected answers `409 not_connected` and keeps no link. **Disconnect** on the same panel tells Ever Platform first
+just as the installation is disconnected answers `409 not_connected` and keeps no link; so does one during which Ever
+Platform ended the connection (revoked or disconnected): the connection and every organization's link end here too. **Disconnect** on the same panel tells Ever Platform first
 (`DELETE /v1/instances/me/tenant-links/<link>`) and ends the link here only once Ever Platform removed it. When Ever
 Platform cannot be reached, or its answer is lost, the link stays here (`502 platform_unavailable`), although Ever
 Platform may have removed it meanwhile: the next tenant link event of the feed, or **Disconnect** again (a link Ever
@@ -228,7 +229,7 @@ Platform has the organization linked to another Ever organization), `link_codes_
 `no_destination` (the Ever Platform address of this server cannot be used; the link stays), `installation_linked` or
 `org_links_refused` (see above), `link_removed`, `422` `code_invalid` or `product_mismatch` (Ever Platform refused the code) or
 `tenant_refused` (Ever Platform refused the organization's id), `429 rate_limited` and
-`502 platform_unavailable` (nothing was stored here). A member of the organization, or anyone outside it, gets 404; a
+`502 platform_unavailable` (for a link nothing was stored here; for a Disconnect the link stays). A member of the organization, or anyone outside it, gets 404; a
 request without a signed-in user, or with an API client's token, gets 401. With the switch off every caller gets 404.
 The audit trail records `org_link.create`, `org_link.remove`, `org_link.state` and `org_link.refused`.
 
