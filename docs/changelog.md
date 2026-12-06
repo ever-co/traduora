@@ -8,6 +8,15 @@ To download the source code for each release, check out [GitHub](https://github.
 
 ## next
 
+- Ever Platform connection: an organization's owner or admin can connect the organization to an organization on
+  Ever Platform with a link code from app.ever.co (**Organization settings**, **Connect to Ever Platform**), see the link
+  and disconnect it. Off by default: `TR_EVER_CONNECT_ORG_LINKS_ENABLED=true` turns it on, with
+  `TR_EVER_CONNECT_ENABLED=true`. Only the code and the organization id are sent. It needs an Ever Platform that links
+  one Traduora organization at a time; an Ever Platform that links the whole installation instead gets
+  `409 org_links_unsupported` and no link is stored here (Traduora tries to remove a whole-installation link the code
+  made; when that fails, remove it in app.ever.co).
+  One database migration: a new, empty table `ever_connect_org_link`; no existing table changes
+
 - Export API: `GET /api/v1/projects/:projectId/exports` takes an optional `translatedOnly=true` and then leaves out
   the terms that have no translation, instead of exporting them with an empty value. An app that falls back to another
   language at runtime needs the key to be absent: an empty string would hide the fallback. It is applied after

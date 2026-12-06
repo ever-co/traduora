@@ -26,6 +26,11 @@ export interface EverConnectSettings {
   personExportEnabled?: boolean;
   /** Whether a person's deletion request deletes the matched accounts (`TR_EVER_CONNECT_PERSON_DELETION_ENABLED=true`); off when unset. */
   personDeletionEnabled?: boolean;
+  /**
+   * Whether an organization's owner or admin may link the organization to an Ever Platform organization with a link code
+   * (`TR_EVER_CONNECT_ORG_LINKS_ENABLED=true`); off when unset.
+   */
+  orgLinksEnabled?: boolean;
 }
 
 export const EVER_CONNECT_SETTINGS = Symbol('ever connect settings');
@@ -51,5 +56,6 @@ export function readEverConnectSettings(): EverConnectSettings {
     provisionEnabled: everPlatform.connectProvisionEnabled,
     personExportEnabled: everPlatform.connectPersonExportEnabled,
     personDeletionEnabled: everPlatform.connectPersonDeletionEnabled,
+    orgLinksEnabled: everPlatform.connectOrgLinksEnabled,
   };
 }
