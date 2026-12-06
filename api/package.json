@@ -5,10 +5,10 @@
   "homepage": "https://traduora.co",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ever-co/ever-traduora.git"
+    "url": "git+https://github.com/ever-co/traduora.git"
   },
   "bugs": {
-    "url": "https://github.com/ever-co/ever-traduora/issues"
+    "url": "https://github.com/ever-co/traduora/issues"
   },
   "private": true,
   "author": {

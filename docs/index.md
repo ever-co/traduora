@@ -30,5 +30,5 @@ on translations, keep everything in sync, and automate your localization workflo
 ## Community & source
 
 traduora is built and maintained by [Ever Co. LTD](https://ever.co) and the community.
-The source lives on [GitHub](https://github.com/ever-co/ever-traduora) — issues and pull
+The source lives on [GitHub](https://github.com/ever-co/traduora) — issues and pull
 requests are welcome.

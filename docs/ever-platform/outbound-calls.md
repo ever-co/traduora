@@ -41,7 +41,7 @@ installation, stops all of them.
 | Provisioning answer | `POST /v1/provision-intents/{jti}/complete` | A person created or declined a project handed off from app.ever.co (`TR_EVER_CONNECT_PROVISION_ENABLED=true` only); sent again until received | The installation id, the project id and the user id (or `none`), the address the operator gave with `instance_url` (if any), `created` or `refused`; no e-mail, no name of a person |
 | Disconnect | `POST /v1/instances/me/disconnect` | The operator presses *Disconnect* | Nothing |
 
-The row numbers of the first table are those of the Ever Platform SDK's list of calls (`ever-co/ever-connect-sdk`, contract version
+The row numbers of the first table are those of the Ever Platform SDK's list of calls (`ever-co/connect-sdk`, contract version
 1.0.0-rc.8). There is no other call: Traduora has no other telemetry. Every pull request proves it at run time: the
 egress audit (`tools/egress-audit/`) runs the image with every network sealed and fails on any DNS question for an Ever
 host or any connection out when the modules are off or switched off, and on any call outside these rows when they are
