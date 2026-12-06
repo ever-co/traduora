@@ -201,7 +201,9 @@ connection key, which is stored encrypted with a key derived from `TR_SECRET`. S
 a provisioning answer, it is bound to the connection that made it by its Registry id, and a link of an earlier connection
 does not count.
 
-One organization has at most one link. A redemption still unfinished after 2 minutes can be taken over by another one.
+One organization has at most one link. Two redemptions for one organization at the same moment, also from different API
+processes, make one link: one goes ahead, the other answers `409 link_in_progress`. A redemption still unfinished
+after 2 minutes can be taken over by another one.
 The link Ever Platform made for the first one is never removed here: Ever Platform keeps one link of the organization,
 and answers that link to a redemption with a code of the same Ever organization. Once the other redemption ended
 without a link, the first one stores it itself; while the other one is still in progress, it is left to it, and the

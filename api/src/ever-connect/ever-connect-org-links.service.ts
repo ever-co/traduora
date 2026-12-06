@@ -387,7 +387,7 @@ export class EverConnectOrgLinksService {
     // Under the connection's row, locked for share: a disconnect or a revocation (which change that row and end every
     // organization's link in one transaction) either commits first, and the claim sees the connection ended, or waits for
     // the claim, and then ends it with the others. SQLite runs one write transaction at a time
-    const result = await readCommittedTransaction(this.links.manager, async manager => {
+    const claimed = await readCommittedTransaction(this.links.manager, async manager => {
       const current = await manager.findOne(EverConnectConnection, {
         where: { id: CONNECTION_ID },
         ...(isDbType(DbType.BETTER_SQLITE3) ? {} : { lock: { mode: 'pessimistic_read' as const } }),
@@ -395,14 +395,10 @@ export class EverConnectOrgLinksService {
       if (!sameConnection(current, started)) {
         throw refuse(HttpStatus.CONFLICT, 'not_connected', 'This installation was disconnected from Ever Platform meanwhile');
       }
-      await manager
-        .createQueryBuilder()
-        .insert()
-        .into(EverConnectOrgLink)
-        .values({ organizationId, state: 'unlinked', updatedAt: now })
-        .orIgnore()
-        .execute();
-      return manager
+      // The row is locked for update only, never for share first: MySQL's INSERT IGNORE of a row that exists locks it for
+      // share, and two claims that each held it so deadlocked when each then updated it. An update that waited for another
+      // claim sees the row as that claim committed it
+      const { affected } = await manager
         .createQueryBuilder()
         .update(EverConnectOrgLink)
         .set({ state: 'linking', claimToken: token, updatedAt: now })
@@ -413,8 +409,21 @@ export class EverConnectOrgLinksService {
           { stale: now - ORG_LINK_CLAIM_STALE_MS, registryInstanceId },
         )
         .execute();
+      if (affected) return true;
+      if (await manager.findOne(EverConnectOrgLink, { where: { organizationId } })) return false;
+      // The organization's first claim adds its row, taken. A claim that adds it at the same moment adds nothing (it waits
+      // for the other one), and the row keeps the other claim's token
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(EverConnectOrgLink)
+        .values({ organizationId, state: 'linking', claimToken: token, updatedAt: now })
+        .orIgnore()
+        .execute();
+      const row = await manager.findOne(EverConnectOrgLink, { where: { organizationId } });
+      return !!row && row.claimToken === token;
     });
-    if (!result.affected) {
+    if (!claimed) {
       const row = await this.links.findOne({ where: { organizationId } });
       throw row && row.state === 'linking'
         ? refuse(HttpStatus.CONFLICT, 'link_in_progress', 'A link of this organization is being made; try again in a moment')
