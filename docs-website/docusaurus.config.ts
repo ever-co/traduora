@@ -9,7 +9,7 @@ const ALGOLIA_API_KEY = process.env.ALGOLIA_API_KEY || null;
 const ALGOLIA_INDEX_NAME = process.env.ALGOLIA_INDEX_NAME || null;
 const HAS_ALGOLIA_CREDENTIALS = ALGOLIA_APP_ID && ALGOLIA_API_KEY && ALGOLIA_INDEX_NAME;
 
-const GITHUB_REPO_URL = 'https://github.com/ever-co/ever-traduora';
+const GITHUB_REPO_URL = 'https://github.com/ever-co/traduora';
 
 /** @type {import('@docusaurus/types').Config} */
 const config: Config = {
@@ -88,7 +88,7 @@ const config: Config = {
           // this site. Setting `exclude` replaces Docusaurus' default list, which the first four entries repeat.
           exclude: ['**/_*.{js,jsx,ts,tsx,md,mdx}', '**/_*/**', '**/*.test.{js,jsx,ts,tsx}', '**/__tests__/**', 'saas/**'],
           routeBasePath: '/',
-          editUrl: 'https://github.com/ever-co/ever-traduora/tree/develop/docs/',
+          editUrl: 'https://github.com/ever-co/traduora/tree/develop/docs/',
         },
         theme: {
           customCss: './src/css/custom.css',

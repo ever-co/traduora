@@ -7,7 +7,6 @@ ARG NODE_ENV
 FROM node:26.12.1-alpine3.23 as builder
 
 LABEL maintainer="ever@ever.co"
-LABEL org.opencontainers.image.source https://github.com/ever-co/ever-traduora
 
 ENV IS_DOCKER=true
 
@@ -57,6 +56,7 @@ RUN bin/build.sh
 
 # Runtime stage
 FROM node:26.12.1-alpine3.23
+LABEL org.opencontainers.image.source="https://github.com/ever-co/traduora"
 
 ENV NODE_OPTIONS=${NODE_OPTIONS:-"--max-old-space-size=12288"}
 ENV NODE_ENV=${NODE_ENV:-production}

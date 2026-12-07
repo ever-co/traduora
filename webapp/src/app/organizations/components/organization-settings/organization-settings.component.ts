@@ -9,11 +9,12 @@ import { canManage, isAllowedSlug, Organization, OrganizationMember } from '../.
 import { organizationErrorMessage } from '../../models/organization-errors';
 import { OrganizationsService } from '../../services/organizations.service';
 import { GetOrganizations, OrganizationsState, UpdateOrganization } from '../../stores/organizations.state';
+import { OrganizationEverConnectComponent } from '../organization-ever-connect/organization-ever-connect.component';
 
 /** /orgs/:slug/settings: the name and the address (owner, admin), and the transfer of ownership (owner). */
 @Component({
   selector: 'app-organization-settings',
-  imports: [NgIf, NgFor, ReactiveFormsModule],
+  imports: [NgIf, NgFor, ReactiveFormsModule, OrganizationEverConnectComponent],
   templateUrl: './organization-settings.component.html',
   styleUrls: ['./organization-settings.component.css'],
 })

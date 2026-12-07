@@ -29,8 +29,8 @@ TR_DB_PASSWORD
 The quickest way to try Traduora is by using our example docker-compose setup:
 
 ```sh
-git clone https://github.com/ever-co/ever-traduora
-cd ever-traduora
+git clone https://github.com/ever-co/traduora
+cd traduora
 docker-compose -f docker-compose.demo.yaml up
 ```
 
@@ -93,13 +93,13 @@ To build from source the pre-requisites are: `Node.js v10+` and `yarn` (or npm).
 Clone the repo locally:
 
 ```sh
-git clone https://github.com/ever-co/ever-traduora
+git clone https://github.com/ever-co/traduora
 ```
 
 Now just set the repo as the current directory and build:
 
 ```sh
-cd ever-traduora && bin/build.sh
+cd traduora && bin/build.sh
 ```
 
 After the build completes, you should have the build outputs in the `dist` directory. You can copy those to your server and start it by running the following script:

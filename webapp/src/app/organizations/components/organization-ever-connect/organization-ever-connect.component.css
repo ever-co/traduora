@@ -1,0 +1,23 @@
+.org-panel {
+  max-width: 640px;
+  margin-bottom: 24px;
+  padding: 24px;
+  border-radius: 12px;
+}
+
+.org-panel-title {
+  margin-bottom: 16px;
+}
+
+.org-panel-alert {
+  margin: 16px 0 0;
+}
+
+.org-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 0.875rem;
+}

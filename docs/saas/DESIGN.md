@@ -4,7 +4,7 @@
 > multi-tenancy to Traduora and deploy it on app.traduora.co". The brief is homelab
 > `projects/traduora/knowledge/handoffs/HANDOVER-2026-11-26-traduora-saas-app-traduora-co.md`, and the progress is in
 > [`HANDOVER.md`](HANDOVER.md). Code facts are from `develop` `ab3ce5e`. The house pattern is Ever Demand's
-> multi-tenant work (`ever-co/ever-demand` branch `feat/multi-tenant`, `docs/multi-tenant/DESIGN.md`, PR #1668). Where
+> multi-tenant work (`ever-co/demand` branch `feat/multi-tenant`, `docs/multi-tenant/DESIGN.md`, PR #1668). Where
 > this design differs from it, §13 says why.
 
 ## 1. Goal
