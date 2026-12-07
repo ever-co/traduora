@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Store } from '@ngxs/store';
 import { Subject, throwError } from 'rxjs';
 import { SelectLocaleComponent } from '../../../shared/components/select-locale/select-locale.component';
+import { Payload } from '../../../shared/models/http';
 import { IMPORT_FORMATS, ImportResult } from '../../models/import';
 import { Locale } from '../../models/locale';
 import { Project } from '../../models/project';
@@ -128,14 +129,17 @@ describe('ImportLocaleComponent moving to another project', () => {
   const german: Locale = { code: 'de_DE', language: 'German', region: 'Germany' };
   const summary: ImportResult = { terms: { added: 3, skipped: 0 }, translations: { upserted: 3 } };
 
+  const website = { id: 'p1', name: 'Website' } as Project;
+
   // The page of project p0, with a file, its format and a destination locale chosen
-  const create = () => {
+  const create = (importService: Partial<ImportService> = {}) => {
+    const dispatched: unknown[] = [];
     TestBed.configureTestingModule({
       imports: [FormsModule],
       declarations: [ImportLocaleComponent, SelectLocaleComponent],
       providers: [
-        { provide: ImportService, useValue: {} },
-        { provide: Store, useValue: {} },
+        { provide: ImportService, useValue: importService },
+        { provide: Store, useValue: { dispatch: (action: unknown) => dispatched.push(action) } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     });
@@ -143,11 +147,33 @@ describe('ImportLocaleComponent moving to another project', () => {
     fixture.componentRef.setInput('project', { id: 'p0', name: 'Mobile app' } as Project);
     const component = fixture.componentInstance;
     component.knownLocales = [german];
+    chooseFile(component);
+    fixture.detectChanges();
+    return { fixture, component, dispatched };
+  };
+
+  const chooseFile = (component: ImportLocaleComponent) => {
     component.files = [new File(['{}'], 'de.json')];
     component.selectedFormat = IMPORT_FORMATS[3];
     component.selectedLocale = german;
-    fixture.detectChanges();
-    return { fixture, component };
+  };
+
+  // An import service whose answers come in the order the test sends them
+  const pendingImports = () => {
+    const requests: Subject<Payload<ImportResult>>[] = [];
+    const importService = {
+      import: () => {
+        const request = new Subject<Payload<ImportResult>>();
+        requests.push(request);
+        return request;
+      },
+    };
+    return { importService, requests };
+  };
+
+  const answer = (request: Subject<Payload<ImportResult>>) => {
+    request.next({ data: summary });
+    request.complete();
   };
 
   it('clears the file, format and locale chosen in the project left', () => {
@@ -182,5 +208,53 @@ describe('ImportLocaleComponent moving to another project', () => {
     expect(component.files.length).toBe(1);
     expect(component.selectedLocale).toBe(german);
     expect(component.canImport()).toBeTruthy();
+  });
+
+  it('shows nothing of an import into the project left that ends after the move', async () => {
+    const { importService, requests } = pendingImports();
+    const { fixture, component, dispatched } = create(importService);
+    const earlier = component.import();
+
+    fixture.componentRef.setInput('project', website);
+    fixture.detectChanges();
+    answer(requests[0]);
+    await earlier;
+
+    expect(component.result).toBeUndefined();
+    expect(dispatched).toEqual([]);
+  });
+
+  it('shows no error of an import into the project left that fails after the move', async () => {
+    spyOn(console, 'error');
+    const { importService, requests } = pendingImports();
+    const { fixture, component } = create(importService);
+    const earlier = component.import();
+
+    fixture.componentRef.setInput('project', website);
+    fixture.detectChanges();
+    requests[0].error({ status: 413 });
+    await earlier;
+
+    expect(component.errorMessage).toBeUndefined();
+  });
+
+  it('keeps an import into the project moved to running while the earlier one ends', async () => {
+    const { importService, requests } = pendingImports();
+    const { fixture, component } = create(importService);
+    const earlier = component.import();
+    fixture.componentRef.setInput('project', website);
+    fixture.detectChanges();
+    chooseFile(component);
+    const later = component.import();
+
+    answer(requests[0]);
+    await earlier;
+
+    expect(component.loading).toBe(true);
+    expect(component.canImport()).toBeFalsy();
+    answer(requests[1]);
+    await later;
+    expect(component.result).toBe(summary);
+    expect(component.loading).toBe(false);
   });
 });

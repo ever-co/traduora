@@ -41,6 +41,9 @@ export class ImportLocaleComponent implements OnChanges {
   files: File[] = [];
   result: ImportResult | undefined = undefined;
 
+  /** Moves to another project so far: an import started before the latest one no longer writes to this form */
+  private projectMoves = 0;
+
   constructor(
     private importService: ImportService,
     private store: Store,
@@ -51,6 +54,7 @@ export class ImportLocaleComponent implements OnChanges {
     const previous: Project | undefined = changes['project']?.previousValue;
     const movedToOtherProject = !!previous && previous.id !== this.project?.id;
     if (movedToOtherProject) {
+      this.projectMoves++;
       this.reset();
     }
   }
@@ -60,18 +64,29 @@ export class ImportLocaleComponent implements OnChanges {
   }
 
   async import() {
+    const movesAtStart = this.projectMoves;
     // Removed while the import runs, so a failure that repeats the same error is announced again
     this.errorMessage = undefined;
     this.loading = true;
     try {
       const result = await this.importService.import(this.project.id, this.selectedLocale, this.selectedFormat, this.files[0]).toPromise();
+      if (this.movedSince(movesAtStart)) {
+        return;
+      }
       this.result = result.data;
       this.store.dispatch(new RefreshProjectStats());
     } catch (error) {
       console.error(error);
+      if (this.movedSince(movesAtStart)) {
+        return;
+      }
       this.errorMessage = errorToMessage(error, 'ImportLocale');
     }
     this.loading = false;
+  }
+
+  private movedSince(movesAtStart: number): boolean {
+    return movesAtStart !== this.projectMoves;
   }
 
   reset() {
