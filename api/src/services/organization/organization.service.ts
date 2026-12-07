@@ -1,8 +1,14 @@
-import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import { config } from '../../config';
-import { OrganizationPlanCode, OrganizationRole, OrganizationStatus } from '../../domain/organization-actions';
+import {
+  isOrganizationActionAllowed,
+  OrganizationAction,
+  OrganizationPlanCode,
+  OrganizationRole,
+  OrganizationStatus,
+} from '../../domain/organization-actions';
 import { normalizeEmail } from '../../domain/validators';
 import { Invite, InviteStatus } from '../../entity/invite.entity';
 import { OrganizationInvite } from '../../entity/organization-invite.entity';
@@ -205,6 +211,7 @@ export class OrganizationService {
     }
     await readCommittedTransaction(this.members.manager, async tx => {
       await lockOrganization(tx, organizationId);
+      await this.assertActingMemberMay(tx, organizationId, actingUserId, OrganizationAction.EditMembers);
       const target = await tx.findOne(OrganizationUser, { where: { organizationId, userId: targetUserId } });
       if (!target) {
         throw new NotFoundException('member not found');
@@ -224,6 +231,7 @@ export class OrganizationService {
   async removeMember(organizationId: string, actingUserId: string, targetUserId: string): Promise<void> {
     await readCommittedTransaction(this.members.manager, async tx => {
       await lockOrganization(tx, organizationId);
+      await this.assertActingMemberMay(tx, organizationId, actingUserId, removalAction(actingUserId, targetUserId));
       const target = await tx.findOne(OrganizationUser, { where: { organizationId, userId: targetUserId } });
       if (!target) {
         throw new NotFoundException('member not found');
@@ -325,6 +333,7 @@ export class OrganizationService {
           return null;
         }
         const locked = await this.assertStillOpen(tx, organization.id);
+        await this.assertActingMemberMay(tx, organization.id, invitedBy.id, OrganizationAction.EditMembers);
         // A seat of the plan (402 plan_limit_reached), counted under the organization lock
         await assertSeatAvailable(tx, locked, { email, userId: current.id }, 'member', invitedBy.id);
         await tx.save(tx.create(OrganizationUser, { organizationId: organization.id, userId: current.id, role: payload.role }));
@@ -342,6 +351,7 @@ export class OrganizationService {
     const token = generateInviteToken();
     const saved = await readCommittedTransaction(this.invites.manager, async tx => {
       const locked = await this.assertStillOpen(tx, organization.id);
+      await this.assertActingMemberMay(tx, organization.id, invitedBy.id, OrganizationAction.EditMembers);
       // The account of the address as it is now, under the lock: a copy read before the transaction may have changed its
       // e-mail since, and its membership would then exempt an address that takes a new seat
       const current = await tx.findOne(User, { where: { email }, select: ['id'] });
@@ -370,11 +380,12 @@ export class OrganizationService {
     return organizationUsage(this.organizations.manager, organization);
   }
 
-  async revokeInvite(organizationId: string, inviteId: string): Promise<void> {
+  async revokeInvite(organizationId: string, actingUserId: string, inviteId: string): Promise<void> {
     await readCommittedTransaction(this.invites.manager, async tx => {
       // The organization first, as an acceptance takes it before it updates the invitation: a revoke deleting the
       // invitation and then recounting under the lock would wait for the acceptance in a cycle
       await lockOrganization(tx, organizationId);
+      await this.assertActingMemberMay(tx, organizationId, actingUserId, OrganizationAction.EditMembers);
       const invite = await tx.findOne(OrganizationInvite, { where: { id: inviteId, organizationId } });
       if (!invite) {
         throw new NotFoundException('invite not found');
@@ -511,8 +522,31 @@ export class OrganizationService {
     return organization;
   }
 
+  /**
+   * The acting member's role read again under the organization's lock, which a request takes after its access was
+   * checked: an owner may have demoted or removed them while it waited, and the write is then refused as that check
+   * would refuse it now (the answers of `authorizeOrganizationAction`)
+   */
+  private async assertActingMemberMay(tx: EntityManager, organizationId: string, actingUserId: string, action: OrganizationAction): Promise<void> {
+    const acting = await tx.findOne(OrganizationUser, { where: { organizationId, userId: actingUserId } });
+    if (!acting) {
+      throw new ForbiddenException('organization not found');
+    }
+    if (!isOrganizationActionAllowed(acting.role, action)) {
+      throw new ForbiddenException('you are not authorized to perform this action');
+    }
+  }
+
   private async memberView(organizationId: string, userId: string): Promise<MemberView> {
     const membership = await this.members.findOneOrFail({ where: { organizationId, userId }, relations: ['user'] });
     return { userId: membership.user.id, name: membership.user.name, email: membership.user.email, role: membership.role };
   }
+}
+
+/** Leaving the organization needs only the membership; removing someone else needs `EditMembers` */
+function removalAction(actingUserId: string, targetUserId: string): OrganizationAction {
+  if (actingUserId === targetUserId) {
+    return OrganizationAction.ViewOrganization;
+  }
+  return OrganizationAction.EditMembers;
 }

@@ -600,6 +600,75 @@ describe('Organizations in SaaS mode (e2e)', () => {
       });
     });
 
+    describe('a member write whose caller stops being an organization admin meanwhile', () => {
+      afterEach(() => jest.restoreAllMocks());
+
+      /** An owner, an admin and a member of a new organization of their own */
+      const team = async (label: string) => {
+        const owner = await signupTestUser(app, `${label}-owner@test.com`);
+        const admin = await signupTestUser(app, `${label}-admin@test.com`);
+        const member = await signupTestUser(app, `${label}-member@test.com`);
+        const organization = await onlyOrganizationOf(owner);
+        await inviteToOrganization(owner, organization.id, admin.email, 'admin').expect(201);
+        await inviteToOrganization(owner, organization.id, member.email, 'member').expect(201);
+        return { owner, admin, member, organization };
+      };
+
+      /**
+       * The next request is checked twice, by the route's access guard and by its handler; after the handler's check,
+       * before the write takes the organization lock, the admin becomes a member
+       */
+      const demoteAfterTheChecks = (organizationId: string, admin: TestingUser) => {
+        const authorization = app.get(AuthorizationService);
+        const checked = authorization.authorizeOrganizationAction.bind(authorization);
+        let checks = 0;
+        jest.spyOn(authorization, 'authorizeOrganizationAction').mockImplementation(async (...args: Parameters<typeof checked>) => {
+          const membership = await checked(...args);
+          checks += 1;
+          if (checks === 2) {
+            await dataSource.getRepository(OrganizationUser).update({ organizationId, userId: admin.id }, { role: OrganizationRole.Member });
+          }
+          return membership;
+        });
+      };
+      // A refused action answers 404 here, like every 403 of the API (CustomExceptionFilter)
+      const roleOf = async (organizationId: string, userId: string) =>
+        (await dataSource.getRepository(OrganizationUser).findOneBy({ organizationId, userId }))?.role;
+
+      it('changes no role: the role is checked again under the lock', async () => {
+        const { admin, member, organization } = await team('demoted-role');
+        demoteAfterTheChecks(organization.id, admin);
+        await request(server())
+          .patch(`/api/v1/organizations/${organization.id}/members/${member.id}`)
+          .set(auth(admin))
+          .send({ role: 'admin' })
+          .expect(404);
+        expect(await roleOf(organization.id, member.id)).toBe(OrganizationRole.Member);
+      });
+
+      it('removes no member', async () => {
+        const { admin, member, organization } = await team('demoted-removal');
+        demoteAfterTheChecks(organization.id, admin);
+        await request(server()).delete(`/api/v1/organizations/${organization.id}/members/${member.id}`).set(auth(admin)).expect(404);
+        expect(await roleOf(organization.id, member.id)).toBe(OrganizationRole.Member);
+      });
+
+      it('invites no one', async () => {
+        const { admin, organization } = await team('demoted-invite');
+        demoteAfterTheChecks(organization.id, admin);
+        await inviteToOrganization(admin, organization.id, 'demoted-invitee@test.com', 'admin').expect(404);
+        expect(await dataSource.getRepository(OrganizationInvite).count({ where: { email: 'demoted-invitee@test.com' } })).toBe(0);
+      });
+
+      it('revokes no invitation', async () => {
+        const { owner, admin, organization } = await team('demoted-revoke');
+        const invited = await inviteToOrganization(owner, organization.id, 'demoted-pending@test.com').expect(201);
+        demoteAfterTheChecks(organization.id, admin);
+        await request(server()).delete(`/api/v1/organizations/${organization.id}/invites/${invited.body.data.id}`).set(auth(admin)).expect(404);
+        expect(await dataSource.getRepository(OrganizationInvite).count({ where: { id: invited.body.data.id } })).toBe(1);
+      });
+    });
+
     describe('an import whose access ends while its upload is read', () => {
       /** Runs `meanwhile` after the import's access was checked and before it writes (as during a slow upload). */
       const duringTheUpload = (meanwhile: () => Promise<unknown>) => {
