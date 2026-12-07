@@ -70,11 +70,11 @@ Released 2026-12-07.
   database error goes to the shared exception filter: 500, unless the filter maps it to another status (409 for a
   duplicate key, 404 for a malformed UUID on PostgreSQL)
 
-- The count of the projects a user has created stays right when several are created or deleted at the same time.
-  Before, parallel creates could each pass the `TR_MAX_PROJECTS_PER_USER` check, so a user one project below the limit
-  who sent five at once could end with four projects over it; parallel deletes left the count too high, and a later
-  create was refused with 429 below the limit. A create now counts itself in the database only while the user is under
-  the limit, and a delete counts only a project it really deleted
+- A user's project count stays right when that user creates or deletes several projects at the same time. Before,
+  parallel creates could each pass the `TR_MAX_PROJECTS_PER_USER` check, so a user one project below the limit who sent
+  five at once could end with four projects over it; parallel deletes left the count too high, and a later create was
+  refused with 429 below the limit. A create now counts itself in the database only while the user is under the limit,
+  and a delete takes one off the count of the user who deletes, only for a project it really deleted
 
 ## 0.25.0
 
