@@ -6,7 +6,9 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
-## next
+## 0.26.0
+
+Released 2026-12-07.
 
 - Ever Platform connection: an organization's owner or admin can connect the organization to an organization on
   Ever Platform with a link code from app.ever.co (**Organization settings**, **Connect to Ever Platform**), see the link
@@ -67,6 +69,12 @@ To download the source code for each release, check out [GitHub](https://github.
   deleted locale. A deadlock or a lock timeout now answers 503 with `Retry-After`, as on the other routes, and any other
   database error goes to the shared exception filter: 500, unless the filter maps it to another status (409 for a
   duplicate key, 404 for a malformed UUID on PostgreSQL)
+
+- The count of the projects a user has created stays right when several are created or deleted at the same time.
+  Before, parallel creates could each pass the `TR_MAX_PROJECTS_PER_USER` check, so a user one project below the limit
+  who sent five at once could end with four projects over it; parallel deletes left the count too high, and a later
+  create was refused with 429 below the limit. A create now counts itself in the database only while the user is under
+  the limit, and a delete counts only a project it really deleted
 
 ## 0.25.0
 
