@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import { EverConnectConnection } from '../entity/ever-connect-connection.entity';
 import { EverConnectManagedService } from './ever-connect-managed.service';
+import { EverConnectOrgLinksService } from './ever-connect-org-links.service';
 import { EverConnectPersonService } from './ever-connect-person.service';
 import { EverConnectProvisionService } from './ever-connect-provision.service';
 import { problemOf } from './ever-connect-platform.client';
@@ -53,6 +54,7 @@ export class EverConnectSchedulerService implements OnModuleInit, OnModuleDestro
     @Optional() private readonly person?: EverConnectPersonService,
     @Optional() private readonly managed?: EverConnectManagedService,
     @Optional() private readonly provision?: EverConnectProvisionService,
+    @Optional() private readonly orgLinks?: EverConnectOrgLinksService,
   ) {}
 
   onModuleInit(): void {
@@ -193,6 +195,10 @@ export class EverConnectSchedulerService implements OnModuleInit, OnModuleDestro
       }
       if (connection.status === 'active' && (!connection.nextEntitlementAt || connection.nextEntitlementAt <= now)) {
         await this.connect.refreshEntitlements().catch(() => undefined);
+        // The organizations' links follow Ever Platform's list on the same round (a missed tenant link event is caught up)
+        if (this.orgLinks) {
+          await this.orgLinks.reconcile().catch(error => this.connect.handleCallError(error, 'org_link_sync', connection.kid));
+        }
         await this.connections.update({ id: CONNECTION_ID, kid: connection.kid }, { nextEntitlementAt: now + ENTITLEMENT_MS });
       }
       const feedDue = this.settings.feedMode === 'longpoll' || now - this.lastFeedAt >= INTERVAL_FEED_MS;
@@ -337,7 +343,11 @@ export class EverConnectSchedulerService implements OnModuleInit, OnModuleDestro
       return;
     }
     if (has('ever.registry.tenant_link')) {
-      await this.connect.refreshSelf();
+      const self = await this.connect.refreshSelf();
+      // A link of an organization removed in app.ever.co (or suspended, orphaned) is shown as Ever Platform has it
+      if (self && this.orgLinks) {
+        await this.orgLinks.sync(self.links, self.registryInstanceId, self.readAt);
+      }
     }
     if (has('ever.consent')) {
       await this.connect.refreshIntegrations();

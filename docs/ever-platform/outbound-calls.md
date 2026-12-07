@@ -29,7 +29,7 @@ installation, stops all of them.
 | Heartbeat | `POST /v1/instances/me/heartbeat` | Within 5 minutes of connecting, then daily | Version, module version, served product, the integrations denied by `TR_EVER_CONNECT_INTEGRATIONS_DENY` |
 | Entitlement documents | `GET /v1/instances/me/entitlement`, `GET /v1/instances/me/tenant-links/{link}/entitlement` | Every 6 hours, and after a feed event about them | Nothing (the last sequence number) |
 | Event feed | `GET /v1/instances/me/events`, `POST /v1/instances/me/events/ack` | Continuously (long poll) or every 15 minutes | The feed position |
-| Installation and link state | `GET /v1/instances/me` | After a feed event about the link | Nothing |
+| Installation and link state | `GET /v1/instances/me` | After a feed event about the link, once after an organization link is stored, and every 6 hours while an organization is linked | Nothing |
 | Integration states | `GET /v1/instances/me/integrations` | After connecting, a consent event, or *Check again* | Nothing |
 | Consent link | `GET /v1/instances/me/consent-url` | The operator presses *Enable in app.ever.co* | The integration key |
 | Accept or switch off an integration | `POST /v1/instances/me/integrations/{key}/accept`, `PUT /v1/instances/me/integrations/{key}` | The operator presses *Accept*, *Decline* or *Switch off* | The integration key, the consent id, the answer |
@@ -39,6 +39,7 @@ installation, stops all of them.
 | Maintenance operation result | `POST /v1/instances/me/managed-operations/{operation}/result` | After a requested operation ran or was refused | `succeeded` or `failed`, the version, and a backup's opaque reference and size; never a path or a file name |
 | Answer to a person's request | `POST /v1/instances/me/ack` | After a deletion or export request from the event feed | The request id, the answer (`deleted`, `exported`, `no_account` or `failed`), a reason code for `failed` and, for `exported`, the address of the page where the account downloads it; never the export |
 | Provisioning answer | `POST /v1/provision-intents/{jti}/complete` | A person created or declined a project handed off from app.ever.co (`TR_EVER_CONNECT_PROVISION_ENABLED=true` only); sent again until received | The installation id, the project id and the user id (or `none`), the address the operator gave with `instance_url` (if any), `created` or `refused`; no e-mail, no name of a person |
+| Organization link | `POST /v1/instances/me/tenant-links`, `DELETE /v1/instances/me/tenant-links/{link}` | An organization's owner or admin presses *Connect* with a link code, or *Disconnect* (`TR_EVER_CONNECT_ORG_LINKS_ENABLED=true` only) | The link code, `traduora` and the organization id; the link id to remove it. No name, no member, no e-mail |
 | Disconnect | `POST /v1/instances/me/disconnect` | The operator presses *Disconnect* | Nothing |
 
 The row numbers of the first table are those of the Ever Platform SDK's list of calls (`ever-co/connect-sdk`, contract version
@@ -53,7 +54,8 @@ on. See
 The statistics module adds these routes to the API; the list is `api/src/ever-stats/ever-stats.routes.json`. The
 connection module adds `/api/v1/ever-connect/*` (`health` public, `me/exports` for each signed-in user's own exports,
 `provision/*` for the hand-off from app.ever.co, which answers 404 unless `TR_EVER_CONNECT_PROVISION_ENABLED=true`,
-`managed` and every other route for the operator only; the list is `api/src/ever-connect/ever-connect.routes.json`), and either module adds `GET /api/v1/ever-platform/status` (operator
+`managed` and every other route for the operator only, and `/api/v1/organizations/:organizationId/ever-connect/link` for
+the owner and admins of that organization, which answers 404 unless `TR_EVER_CONNECT_ORG_LINKS_ENABLED=true`; the list is `api/src/ever-connect/ever-connect.routes.json`), and either module adds `GET /api/v1/ever-platform/status` (operator
 only), which the web app reads to show its menu entry. While a module is not loaded none of its routes exists.
 
 | Route                                                                                                                                                                  | Who may call it                                                                                                        |
@@ -65,7 +67,9 @@ The web app asks `status` once after sign-in to decide whether to show the _Ever
 operator routes only from that page. The account settings page asks `GET /api/v1/ever-connect/me/exports` for the
 signed-in user's own exports, and downloads one with `GET /api/v1/ever-connect/me/exports/<id>`; while the connection
 module is not loaded that route does not exist (a 404, or the web app's own page where the API serves it), and the page
-shows no _My data exports_ section.
+shows no _My data exports_ section. The organization settings page asks
+`GET /api/v1/organizations/<id>/ever-connect/link` for an owner or admin; where that route answers 404 (or the web
+app's own page) it shows no _Connect to Ever Platform_ panel.
 
 ## Operator opt-ins
 
