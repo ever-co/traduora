@@ -196,7 +196,7 @@ export default class OrganizationController {
     assertSaasEnabled();
     const user = this.auth.getRequestUserOrClient(req, { mustBeUser: true });
     await this.authorizeMembers(user, organizationId, OrganizationAction.EditMembers);
-    await this.organizations.revokeInvite(organizationId, inviteId);
+    await this.organizations.revokeInvite(organizationId, user.id, inviteId);
   }
 
   /**
