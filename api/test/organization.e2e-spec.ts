@@ -479,6 +479,37 @@ describe('Organizations in SaaS mode (e2e)', () => {
       expect((await organizationsOf(person)).find(o => o.id === organization.id)?.role).toBe('admin');
     });
 
+    it('ends the pending organization invitation of a removed member, so its link does not bring them back', async () => {
+      const owner = await signupTestUser(app, 'rejoin-owner@test.com');
+      const person = await signupTestUser(app, 'rejoin-person@test.com', false);
+      const organization = await onlyOrganizationOf(owner);
+      const project = await createProject(owner, organization.id);
+      const projectInvite = await request(server())
+        .post(`/api/v1/projects/${project.id}/invites`)
+        .set(auth(owner))
+        .send({ email: person.email, role: 'editor' })
+        .expect(201);
+      const organizationInvite = await inviteToOrganization(owner, organization.id, person.email, 'admin').expect(201);
+      const tokenOf = (res: request.Response) => new URL(res.body.data.inviteUrl).searchParams.get('invite');
+      await confirmEmail(person);
+      // The project invite makes them a member; the organization invitation stays pending
+      await request(server())
+        .post('/api/v1/auth/accept-invite')
+        .set(auth(person))
+        .send({ inviteToken: tokenOf(projectInvite) })
+        .expect(200);
+      expect((await organizationsOf(person)).find(o => o.id === organization.id)?.role).toBe('member');
+
+      await request(server()).delete(`/api/v1/organizations/${organization.id}/members/${person.id}`).set(auth(owner)).expect(204);
+
+      await request(server())
+        .post('/api/v1/auth/accept-organization-invite')
+        .set(auth(person))
+        .send({ inviteToken: tokenOf(organizationInvite) })
+        .expect(404);
+      expect((await organizationsOf(person)).map(o => o.id)).not.toContain(organization.id);
+    });
+
     it('accepts no invite of an organization that is not active', async () => {
       const owner = await signupTestUser(app, 'suspended-inviter@test.com');
       const invitee = await signupTestUser(app, 'suspended-invitee@test.com', false);

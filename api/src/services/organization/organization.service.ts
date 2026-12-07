@@ -251,6 +251,15 @@ export class OrganizationService {
         await tx.delete(Invite, { email: person.email, status: InviteStatus.Sent, project: { id: In(page) } });
       }
     }
+    // And a pending invitation to the organization itself: someone who joined through a project invite keeps it, and
+    // accepting it after the removal would make them a member again, with its role
+    if (person?.email) {
+      await tx.delete(OrganizationInvite, {
+        organizationId: membership.organizationId,
+        email: normalizeEmail(person.email),
+        status: InviteStatus.Sent,
+      });
+    }
     await tx.delete(OrganizationUser, { id: membership.id });
     await recountSeats(tx, membership.organizationId);
     await closeIfEmpty(tx, membership.organizationId);
