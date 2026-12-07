@@ -205,9 +205,9 @@ export class EverConnectOrgLinksService {
    * tenant link event, or Disconnect, brings the two sides together. A connection Ever Platform ended meanwhile ends here
    * too, with every organization's link (409 `not_connected`).
    *
-   * The list applies to the row as it was just before the list was asked for (its state and its last change), like a
-   * tenant link event: a state the feed wrote first (a suspension) is followed too, and a change made here after that
-   * (an event, an unlink) is never overwritten by this older answer.
+   * A change of state applies to the row as it was just before the list was asked for (its state and its last change),
+   * like a tenant link event: a state the feed wrote first (a suspension) is followed too, and a change made here after
+   * that is never overwritten by this older answer. A removal is final, so it ends the row while it still holds the link.
    */
   private async followList(
     client: EverConnectPlatformClient,
@@ -238,8 +238,12 @@ export class EverConnectOrgLinksService {
     const next = listed && LINKED_STATES.includes(listed.state) ? listed.state : 'unlinked';
     if (next === seen.state) return;
     const now = Date.now();
+    // A removal is final (a link Ever Platform makes again has another id): it ends the row while the row still holds this
+    // link, whatever was written meanwhile (an older tenant link event). A change of state applies only to the row as read
     const { affected } = await this.links.update(
-      { organizationId, tenantLinkId: linkId, state: seen.state, updatedAt: seen.updatedAt },
+      next === 'unlinked'
+        ? { organizationId, tenantLinkId: linkId, state: In([...LINKED_STATES]) }
+        : { organizationId, tenantLinkId: linkId, state: seen.state, updatedAt: seen.updatedAt },
       next === 'unlinked' ? unlinkedOrgLink(now) : { state: next, updatedAt: now },
     );
     if (!affected) return;

@@ -541,6 +541,26 @@ describeOnSqlite('EverConnectOrgLinksService', () => {
       expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null });
     });
 
+    it('ends a link Ever Platform removed even when an older tenant link event is handled during the read after the store', async () => {
+      const { orgLinks, connect } = await connected();
+      const live = await connect.liveClient();
+      const self = live.client.self.bind(live.client);
+      live.client.self = async () => {
+        live.client.self = self;
+        // Removed in app.ever.co: the list no longer has it
+        const [id] = Object.keys(platform.tenantLinks);
+        delete platform.tenantLinks[id];
+        const answer = await self();
+        // Meanwhile an older tenant link event (its suspension) is handled here
+        await new Promise(resolve => setTimeout(resolve, 2));
+        await orgLinks.sync([{ id, state: 'suspended', productTenantId: organization.id }], REGISTRY_ID, Date.now());
+        expect(await row()).toMatchObject({ state: 'suspended' });
+        return answer;
+      };
+      expect(await refusal(orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1'))).toEqual({ status: 409, code: 'link_removed' });
+      expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null });
+    });
+
     it('ends the connection and the link when Ever Platform answers the read after the store with a revoked credential', async () => {
       const { orgLinks, connect } = await connected();
       await whileRedeeming(connect, async () => {
