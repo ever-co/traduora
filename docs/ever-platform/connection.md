@@ -213,7 +213,8 @@ again with a code of the same Ever organization (Ever Platform answers that same
 app.ever.co. Once a link is stored, Traduora reads Ever Platform's list of links once: a link Ever Platform removed
 meanwhile ends here at once (`409 link_removed`), and a suspended one shows as such. A redemption admitted
 just as the installation is disconnected answers `409 not_connected` and keeps no link; so does one during which Ever
-Platform ended the connection (revoked or disconnected): the connection and every organization's link end here too. **Disconnect** on the same panel tells Ever Platform first
+Platform ended the connection (its state says revoked or disconnected, or it answers `401 credential_revoked`): the
+connection and every organization's link end here too. **Disconnect** on the same panel tells Ever Platform first
 (`DELETE /v1/instances/me/tenant-links/<link>`) and ends the link here only once Ever Platform removed it. When Ever
 Platform cannot be reached, or its answer is lost, the link stays here (`502 platform_unavailable`), although Ever
 Platform may have removed it meanwhile: the next tenant link event of the feed, or **Disconnect** again (a link Ever

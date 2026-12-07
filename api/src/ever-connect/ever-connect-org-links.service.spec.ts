@@ -541,6 +541,17 @@ describeOnSqlite('EverConnectOrgLinksService', () => {
       expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null });
     });
 
+    it('ends the connection and the link when Ever Platform answers the read after the store with a revoked credential', async () => {
+      const { orgLinks, connect } = await connected();
+      await whileRedeeming(connect, async () => {
+        // Revoked in app.ever.co once the link was made: the next call answers 401 credential_revoked
+        platform.revoked = true;
+      });
+      expect(await refusal(orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1'))).toEqual({ status: 409, code: 'not_connected' });
+      expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null, claimToken: null });
+      expect((await connect.read()).status).toBe('revoked');
+    });
+
     for (const ended of ['revoked', 'disconnected']) {
       it(`ends the connection and the link when Ever Platform ${ended} the connection before the read after the store`, async () => {
         const { orgLinks, connect } = await connected();

@@ -222,6 +222,10 @@ export class EverConnectOrgLinksService {
       self = await client.self();
     } catch (error) {
       await this.connect.handleCallError(error, 'org_link_check', connection.kid);
+      // A revoked credential ended the connection, and every organization's link, as the error was handled
+      if (!sameConnection(await this.connect.read(), connection)) {
+        throw refuse(HttpStatus.CONFLICT, 'not_connected', 'This installation was disconnected from Ever Platform meanwhile');
+      }
       return;
     }
     if (self.status === 'revoked' || self.status === 'disconnected') {
