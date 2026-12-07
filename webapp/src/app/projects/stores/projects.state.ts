@@ -1,6 +1,6 @@
 import { Navigate } from '@ngxs/router-plugin';
 import { Action, NgxsOnInit, Selector, State, StateContext } from '@ngxs/store';
-import { throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { catchError, finalize, switchMap, tap, map } from 'rxjs/operators';
 import { Logout } from '../../auth/stores/auth.state';
 import { errorToMessage } from '../../shared/util/api-error';
@@ -24,7 +24,11 @@ export class ClearCurrentProject {
 
 export class SetCurrentProject {
   static readonly type = '[Projects] Set current project';
-  constructor(public id: string) {}
+  /** `checked`: the project as a guard just read it to check the role, stored as is so the role checked is the one shown */
+  constructor(
+    public id: string,
+    public checked?: Project,
+  ) {}
 }
 
 export class RefreshProjectStats {
@@ -183,7 +187,7 @@ export class ProjectsState implements NgxsOnInit {
     const load = ++this.projectLoad;
     const current = () => load === this.projectLoad;
     ctx.patchState({ isLoading: true, currentProject: undefined });
-    return this.projectsService.findOne(action.id).pipe(
+    return this.projectToLoad(action).pipe(
       switchMap(project =>
         this.projectsService.findPlan(action.id).pipe(
           tap(plan => {
@@ -210,6 +214,13 @@ export class ProjectsState implements NgxsOnInit {
       }),
       finalize(() => ctx.patchState({ isLoading: false })),
     );
+  }
+
+  private projectToLoad(action: SetCurrentProject): Observable<Project> {
+    if (action.checked) {
+      return of(action.checked);
+    }
+    return this.projectsService.findOne(action.id);
   }
 
   @Action(ReloadCurrentProject)

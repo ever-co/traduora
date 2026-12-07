@@ -47,7 +47,7 @@ export class CanGuard {
         if (!hasRole(project, roles)) {
           return of(false);
         }
-        return this.store.dispatch(new SetCurrentProject(projectId)).pipe(map(() => true));
+        return this.store.dispatch(new SetCurrentProject(projectId, project)).pipe(map(() => true));
       }),
       catchError(error => {
         if (error?.status === 404) {

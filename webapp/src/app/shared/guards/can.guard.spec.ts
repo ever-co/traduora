@@ -56,10 +56,11 @@ const project = (id: string, role: string) => ({ id, name: id, role }) as Projec
 const editors = ['admin', 'editor'];
 
 describe('CanGuard', () => {
-  it('opens a page on a direct visit, loading its project for the page', () => {
-    const { guard, dispatched } = guardOver(undefined, project('p1', 'editor'));
+  it('opens a page on a direct visit, loading for the page the project whose role it checked', () => {
+    const checked = project('p1', 'editor');
+    const { guard, dispatched } = guardOver(undefined, checked);
     expect(answerOf(guard, importRoute('p1', editors))).toBe(true);
-    expect(dispatched).toEqual([new SetCurrentProject('p1')]);
+    expect(dispatched).toEqual([new SetCurrentProject('p1', checked)]);
   });
 
   it('refuses a role the page does not allow, without loading the project', () => {
@@ -88,10 +89,11 @@ describe('CanGuard', () => {
     expect(current$.value).toBe(shown);
   });
 
-  it('loads the other project when the move is allowed', () => {
-    const { guard, dispatched } = guardOver(project('p0', 'admin'), project('p1', 'editor'));
+  it('loads the other project, as checked, when the move is allowed', () => {
+    const checked = project('p1', 'editor');
+    const { guard, dispatched } = guardOver(project('p0', 'admin'), checked);
     expect(answerOf(guard, importRoute('p1', editors))).toBe(true);
-    expect(dispatched).toEqual([new SetCurrentProject('p1')]);
+    expect(dispatched).toEqual([new SetCurrentProject('p1', checked)]);
   });
 
   it('uses the project already loaded, without reading or loading it again', () => {
