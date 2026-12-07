@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { Navigate } from '@ngxs/router-plugin';
 import { Store } from '@ngxs/store';
 import * as _ from 'lodash';
@@ -15,7 +15,7 @@ import { RefreshProjectStats } from '../../stores/projects.state';
   templateUrl: './import-locale.component.html',
   styleUrls: ['./import-locale.component.css'],
 })
-export class ImportLocaleComponent {
+export class ImportLocaleComponent implements OnChanges {
   @Input()
   project: Project;
 
@@ -41,28 +41,52 @@ export class ImportLocaleComponent {
   files: File[] = [];
   result: ImportResult | undefined = undefined;
 
+  /** Moves to another project so far: an import started before the latest one no longer writes to this form */
+  private projectMoves = 0;
+
   constructor(
     private importService: ImportService,
     private store: Store,
   ) {}
+
+  /** A file, format and locale chosen in one project are never imported into another project the page moves to */
+  ngOnChanges(changes: SimpleChanges) {
+    const previous: Project | undefined = changes['project']?.previousValue;
+    const movedToOtherProject = !!previous && previous.id !== this.project?.id;
+    if (movedToOtherProject) {
+      this.projectMoves++;
+      this.reset();
+    }
+  }
 
   navigateToImportedLocale() {
     this.store.dispatch(new Navigate(['/projects', this.project.id, 'translations', this.selectedLocale.code]));
   }
 
   async import() {
+    const movesAtStart = this.projectMoves;
     // Removed while the import runs, so a failure that repeats the same error is announced again
     this.errorMessage = undefined;
     this.loading = true;
     try {
       const result = await this.importService.import(this.project.id, this.selectedLocale, this.selectedFormat, this.files[0]).toPromise();
+      if (this.movedSince(movesAtStart)) {
+        return;
+      }
       this.result = result.data;
       this.store.dispatch(new RefreshProjectStats());
     } catch (error) {
       console.error(error);
+      if (this.movedSince(movesAtStart)) {
+        return;
+      }
       this.errorMessage = errorToMessage(error, 'ImportLocale');
     }
     this.loading = false;
+  }
+
+  private movedSince(movesAtStart: number): boolean {
+    return movesAtStart !== this.projectMoves;
   }
 
   reset() {
