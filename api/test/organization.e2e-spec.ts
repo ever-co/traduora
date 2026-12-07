@@ -448,9 +448,13 @@ describe('Organizations in SaaS mode (e2e)', () => {
       expect(await seats()).toBe(1);
     });
 
-    it('grants the role of an organization invite accepted after a project invite made the person a member', async () => {
-      const owner = await signupTestUser(app, 'ranks-owner@test.com');
-      const person = await signupTestUser(app, 'ranks-person@test.com', false);
+    /**
+     * A person who joins a new organization through a project invite (as a member) while an admin invitation to the
+     * organization itself is still pending: the owner, the person, the organization and that invitation's token
+     */
+    const memberThroughProjectInvite = async (label: string) => {
+      const owner = await signupTestUser(app, `${label}-owner@test.com`);
+      const person = await signupTestUser(app, `${label}-person@test.com`, false);
       const organization = await onlyOrganizationOf(owner);
       const project = await createProject(owner, organization.id);
       const projectInvite = await request(server())
@@ -461,7 +465,6 @@ describe('Organizations in SaaS mode (e2e)', () => {
       const organizationInvite = await inviteToOrganization(owner, organization.id, person.email, 'admin').expect(201);
       const tokenOf = (res: request.Response) => new URL(res.body.data.inviteUrl).searchParams.get('invite');
       await confirmEmail(person);
-
       // The project invite first: the person joins as a member
       await request(server())
         .post('/api/v1/auth/accept-invite')
@@ -469,44 +472,27 @@ describe('Organizations in SaaS mode (e2e)', () => {
         .send({ inviteToken: tokenOf(projectInvite) })
         .expect(200);
       expect((await organizationsOf(person)).find(o => o.id === organization.id)?.role).toBe('member');
+      return { owner, person, organization, organizationToken: tokenOf(organizationInvite) };
+    };
+
+    it('grants the role of an organization invite accepted after a project invite made the person a member', async () => {
+      const { person, organization, organizationToken } = await memberThroughProjectInvite('ranks');
       // Then the organization invite: its admin role applies, and is the role answered
       const accepted = await request(server())
         .post('/api/v1/auth/accept-organization-invite')
         .set(auth(person))
-        .send({ inviteToken: tokenOf(organizationInvite) })
+        .send({ inviteToken: organizationToken })
         .expect(200);
       expect(accepted.body.data.role).toBe('admin');
       expect((await organizationsOf(person)).find(o => o.id === organization.id)?.role).toBe('admin');
     });
 
     it('ends the pending organization invitation of a removed member, so its link does not bring them back', async () => {
-      const owner = await signupTestUser(app, 'rejoin-owner@test.com');
-      const person = await signupTestUser(app, 'rejoin-person@test.com', false);
-      const organization = await onlyOrganizationOf(owner);
-      const project = await createProject(owner, organization.id);
-      const projectInvite = await request(server())
-        .post(`/api/v1/projects/${project.id}/invites`)
-        .set(auth(owner))
-        .send({ email: person.email, role: 'editor' })
-        .expect(201);
-      const organizationInvite = await inviteToOrganization(owner, organization.id, person.email, 'admin').expect(201);
-      const tokenOf = (res: request.Response) => new URL(res.body.data.inviteUrl).searchParams.get('invite');
-      await confirmEmail(person);
-      // The project invite makes them a member; the organization invitation stays pending
-      await request(server())
-        .post('/api/v1/auth/accept-invite')
-        .set(auth(person))
-        .send({ inviteToken: tokenOf(projectInvite) })
-        .expect(200);
-      expect((await organizationsOf(person)).find(o => o.id === organization.id)?.role).toBe('member');
+      const { owner, person, organization, organizationToken } = await memberThroughProjectInvite('rejoin');
 
       await request(server()).delete(`/api/v1/organizations/${organization.id}/members/${person.id}`).set(auth(owner)).expect(204);
 
-      await request(server())
-        .post('/api/v1/auth/accept-organization-invite')
-        .set(auth(person))
-        .send({ inviteToken: tokenOf(organizationInvite) })
-        .expect(404);
+      await request(server()).post('/api/v1/auth/accept-organization-invite').set(auth(person)).send({ inviteToken: organizationToken }).expect(404);
       expect((await organizationsOf(person)).map(o => o.id)).not.toContain(organization.id);
     });
 
