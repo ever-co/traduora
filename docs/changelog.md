@@ -6,7 +6,24 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
-## next
+## 0.26.0
+
+Released 2026-12-07.
+
+- Ever Platform connection: an organization's owner or admin can connect the organization to an organization on
+  Ever Platform with a link code from app.ever.co (**Organization settings**, **Connect to Ever Platform**), see the link
+  and disconnect it. Off by default: `TR_EVER_CONNECT_ORG_LINKS_ENABLED=true` turns it on, with
+  `TR_EVER_CONNECT_ENABLED=true`. Only the code and the organization id are sent. It needs an Ever Platform that links
+  one Traduora organization at a time; an Ever Platform that links the whole installation instead gets
+  `409 org_links_unsupported` and no link is stored here (Traduora tries to remove a whole-installation link the code
+  made; when that fails, remove it in app.ever.co).
+  One database migration: a new, empty table `ever_connect_org_link`; no existing table changes
+
+- Export API: `GET /api/v1/projects/:projectId/exports` takes an optional `translatedOnly=true` and then leaves out
+  the terms that have no translation, instead of exporting them with an empty value. An app that falls back to another
+  language at runtime needs the key to be absent: an empty string would hide the fallback. It is applied after
+  `fallbackLocale`, so a value the fallback brought in is kept, and it combines with `labelId`. Combined with
+  `untranslated=true` it answers 400, as the two keep opposite sets of terms. Without it the export is the same as before
 
 - Editing a translation (`PATCH /api/v1/projects/:projectId/translations/:localeCode`) answers 404 only when the
   project does not have the locale or the term. Before, any error while looking them up was reported as 404 "not
@@ -52,6 +69,12 @@ To download the source code for each release, check out [GitHub](https://github.
   deleted locale. A deadlock or a lock timeout now answers 503 with `Retry-After`, as on the other routes, and any other
   database error goes to the shared exception filter: 500, unless the filter maps it to another status (409 for a
   duplicate key, 404 for a malformed UUID on PostgreSQL)
+
+- A user's project count stays right when that user creates or deletes several projects at the same time. Before,
+  parallel creates could each pass the `TR_MAX_PROJECTS_PER_USER` check, so a user one project below the limit who sent
+  five at once could end with four projects over it; parallel deletes left the count too high, and a later create was
+  refused with 429 below the limit. A create now counts itself in the database only while the user is under the limit,
+  and a delete takes one off the count of the user who deletes, only for a project it really deleted
 
 ## 0.25.0
 

@@ -12,10 +12,10 @@ design says how it is built.
 
 | Phase | State | PR | Notes |
 |---|---|---|---|
-| P0 Design | ✅ merged | [#665](https://github.com/ever-co/ever-traduora/pull/665) | `docs/saas/DESIGN.md`; owner questions OD-T1..T14 with defaults in §12; bot findings fixed (an upgrade never widens access) |
-| P1 Organizations | ✅ merged | [#666](https://github.com/ever-co/ever-traduora/pull/666) | Merged as `2a9aa6f`; see "P1 Organizations" below |
-| P2 Isolation | 🔍 in review | [#672](https://github.com/ever-co/ever-traduora/pull/672) | Branch `feat/saas-p2-isolation`; review round 1 fixed; mutation check 66.7 %; see "P2 Isolation" below |
-| P3 Plans and seats | 🔍 in review | [#674](https://github.com/ever-co/ever-traduora/pull/674) (base `feat/saas-p2-isolation`) | Branch `feat/saas-p3-plans`; review round 1 fixed; see "P3 Plans, seats and strings" below |
+| P0 Design | ✅ merged | [#665](https://github.com/ever-co/traduora/pull/665) | `docs/saas/DESIGN.md`; owner questions OD-T1..T14 with defaults in §12; bot findings fixed (an upgrade never widens access) |
+| P1 Organizations | ✅ merged | [#666](https://github.com/ever-co/traduora/pull/666) | Merged as `2a9aa6f`; see "P1 Organizations" below |
+| P2 Isolation | 🔍 in review | [#672](https://github.com/ever-co/traduora/pull/672) | Branch `feat/saas-p2-isolation`; review round 1 fixed; mutation check 66.7 %; see "P2 Isolation" below |
+| P3 Plans and seats | 🔍 in review | [#674](https://github.com/ever-co/traduora/pull/674) (base `feat/saas-p2-isolation`) | Branch `feat/saas-p3-plans`; review round 1 fixed; see "P3 Plans, seats and strings" below |
 | P4 Billing (Stripe test mode) | ⏳ | — | |
 | P5 Accounts and hardening | 🔨 code complete | — | Branch `feat/saas-p5-hardening`; PR by the coordinating session; see "P5 Accounts and hardening" below |
 | P6 Operator console and data rights | ⏳ | — | |

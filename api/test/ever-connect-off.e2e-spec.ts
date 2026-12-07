@@ -49,6 +49,12 @@ describe('Ever Platform connection left off (e2e)', () => {
         .send({ code: 'EVC-TEST-0000-0001' })
         .expect(404);
     }
+    // Nor the link of an organization to an Ever Platform organization
+    await request(app.getHttpServer())
+      .post('/api/v1/organizations/00000000-0000-4000-8000-000000000000/ever-connect/link')
+      .set('Authorization', `Bearer ${operator.accessToken}`)
+      .send({ code: 'EVL-TEST-0000-0001' })
+      .expect(404);
   });
 
   it('stores no connection', async () => {

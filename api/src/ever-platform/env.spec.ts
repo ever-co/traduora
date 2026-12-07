@@ -80,6 +80,20 @@ describe('Ever Platform settings', () => {
       expect(off.warnings.some(w => w.includes('TR_EVER_CONNECT_PROVISION_ENABLED'))).toBe(false);
     });
 
+    it('lets organizations link themselves with a link code only for the exact value true, and only with the connection', () => {
+      const on = { TR_EVER_CONNECT_ENABLED: 'true' };
+      expect(read(on).settings.connectOrgLinksEnabled).toBe(false);
+      expect(read({ ...on, TR_EVER_CONNECT_ORG_LINKS_ENABLED: 'false' }).settings.connectOrgLinksEnabled).toBe(false);
+      const malformed = read({ ...on, TR_EVER_CONNECT_ORG_LINKS_ENABLED: 'on' });
+      expect(malformed.settings.connectOrgLinksEnabled).toBe(false);
+      expect(malformed.warnings.some(w => w.includes('TR_EVER_CONNECT_ORG_LINKS_ENABLED'))).toBe(true);
+      expect(read({ ...on, TR_EVER_CONNECT_ORG_LINKS_ENABLED: 'true' }).settings.connectOrgLinksEnabled).toBe(true);
+      // Without the connection module there is nothing to link through, and nothing is reported
+      const off = read({ TR_EVER_CONNECT_ORG_LINKS_ENABLED: 'true' });
+      expect(off.settings.connectOrgLinksEnabled).toBe(false);
+      expect(off.warnings.some(w => w.includes('TR_EVER_CONNECT_ORG_LINKS_ENABLED'))).toBe(false);
+    });
+
     it("answers a person's export or deletion with more than an unlink only for the exact value true, and only with the connection", () => {
       const on = { TR_EVER_CONNECT_ENABLED: 'true' };
       for (const [name, field] of [
