@@ -6,6 +6,14 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
+## next
+
+- Organizations (SaaS mode): removing a member also ends their pending invitation to the organization. Before, someone
+  who had joined through a project invite kept it, and accepting it after the removal made them a member again with
+  its role. An owner or admin who loses that role while a role change, a removal, an invitation or a revoke of theirs
+  waits is refused (404) instead of having it applied. A single-tenant install (`TR_SAAS_ENABLED` unset) has none of
+  these routes
+
 ## 0.26.0
 
 Released 2026-12-07.
