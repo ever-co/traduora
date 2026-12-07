@@ -6,6 +6,12 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
+## next
+
+- Web app: a direct link to a project's import page opens. Before, the page never finished loading: its access check
+  waited for the project, which the page loads only after that check. In SaaS mode, the default organization's owner
+  can save a new name in its settings; before, its reserved address `default` kept Save disabled
+
 ## 0.26.0
 
 Released 2026-12-07.
