@@ -37,6 +37,7 @@
     <output *ngIf="saved && form.pristine" class="text-muted ml-3 org-saved">Saved</output>
   </div>
 </form>
+<app-organization-ever-connect *ngIf="canManage" [organization]="organization"></app-organization-ever-connect>
 
 <section *ngIf="isOwner" class="card org-panel org-danger">
   <h5 class="font-serif org-panel-title">Ownership</h5>

@@ -808,6 +808,8 @@ export class UpdateProjectPlanRequest {
 }
 
 export class UpdateTranslationRequest {
+  // A string: any other value would reach the database driver, which can fail on it (an object does on SQLite) with 500
+  @IsString()
   @IsNotEmpty()
   @ApiProperty()
   termId: string;
@@ -848,6 +850,15 @@ export class ExportQuery {
   @ApiProperty()
   @IsOptional()
   untranslated: boolean;
+
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @ApiPropertyOptional({
+    description:
+      'Leave out the terms that have no translation (after the fallback locale is applied), instead of exporting them with an empty value, so that an app falls back to another language at runtime. Cannot be combined with untranslated=true. Default false.',
+  })
+  @IsOptional()
+  translatedOnly?: boolean;
 
   @IsUUID()
   @ApiPropertyOptional({

@@ -37,6 +37,22 @@ export interface RedeemAnswer {
   link: { id: string; orgId: string; state: string; displayName: string | null } | null;
 }
 
+/** A tenant link of this installation as Ever Platform lists it (ids and state; never who made it). */
+export interface PlatformTenantLink {
+  id: string;
+  /** `active`, `suspended` or `orphaned` (Ever Platform lists no unlinked link). */
+  state: string;
+  /** The product tenant it links: `*` for the whole installation, a project or an organization id otherwise. */
+  productTenantId: string;
+}
+
+/** What redeeming a link code answers: the tenant link and the Ever Platform organization it belongs to. */
+export interface TenantLinkAnswer extends PlatformTenantLink {
+  orgId: string;
+  /** The organization's handle (`ever.co/<handle>`), when Ever Platform sent it. */
+  orgHandle: string | null;
+}
+
 /** One event of the instance feed: its id, its type and, for the types that carry one, its data. */
 export interface PlatformEvent {
   id: string;
@@ -86,8 +102,12 @@ export interface EverConnectPlatformClient {
     idempotencyKey: string;
   }): Promise<RedeemAnswer>;
   heartbeat(body: { version: string; moduleVersion: string; integrationsDenied: string[] }): Promise<void>;
-  /** The installation's state (`active`, `pending_approval`, ...) and its link as Ever Platform sees them now. */
-  self(): Promise<{ status: string; link: { id: string; state: string; displayName: string | null } | null }>;
+  /**
+   * The installation's state (`active`, `pending_approval`, ...) and its own link (the whole installation, `*`) as Ever
+   * Platform sees them now, with every tenant link of the installation that is not unlinked (provisioned projects and
+   * linked organizations name their own tenant).
+   */
+  self(): Promise<{ status: string; link: { id: string; state: string; displayName: string | null } | null; links: PlatformTenantLink[] }>;
   /** The newer verified document of the installation (`linkId` null) or of its link, `null` when unchanged. */
   entitlement(linkId: string | null, cached: StoredEntitlement | null): Promise<StoredEntitlement | null>;
   events(cursor: string | null, waitS: number): Promise<{ events: PlatformEvent[]; lastId: string; hasMore: boolean }>;
@@ -114,6 +134,13 @@ export interface EverConnectPlatformClient {
    * once (at most every 10 minutes).
    */
   intentKey(kid: string, nowS: number): Promise<{ x: string; issuer: string } | null>;
+  /**
+   * Redeems a link code into a tenant link for one Traduora organization (`POST /v1/instances/me/tenant-links`): the
+   * organization id as the product tenant, nothing else (no name, no member).
+   */
+  createTenantLink(input: { code: string; productTenantId: string }, idempotencyKey: string): Promise<TenantLinkAnswer>;
+  /** Removes a tenant link of this installation (`DELETE /v1/instances/me/tenant-links/{link}`). */
+  removeTenantLink(linkId: string): Promise<void>;
   /** Tells Ever Platform what became of a provisioning intent (`/v1/provision-intents/{jti}/complete`). */
   completeProvisionIntent(jti: string, body: ProvisionComplete): Promise<{ status: string; tenantLinkId: string | null }>;
 }
@@ -164,6 +191,28 @@ export function problemOf(error: unknown): { status: number; code: string } | nu
 }
 
 const asString = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+/** `GET /v1/instances/me` as far as Traduora reads it: the installation and every tenant link Ever Platform lists. */
+export interface InstanceSelfAnswer {
+  instance: unknown;
+  tenant_links: ReadonlyArray<{ id: string; state: string; product_tenant_id: string; display_name?: string | null }>;
+}
+
+/**
+ * What `self()` answers. The installation's own link is its whole-installation link (`*`) only: a provisioned project or
+ * a linked organization is the link of one tenant, so its entitlement document, its state and its persons are never
+ * taken for the installation's, whatever order Ever Platform lists the links in. With organizations linked one by one
+ * (and no `*` link), the installation has no link of its own.
+ */
+export function selfFromAnswer(answer: InstanceSelfAnswer): Awaited<ReturnType<EverConnectPlatformClient['self']>> {
+  const live = answer.tenant_links.filter(candidate => candidate.state !== 'unlinked');
+  const link = live.find(candidate => candidate.product_tenant_id === '*');
+  return {
+    status: asString((answer.instance as Record<string, unknown> | null)?.status) || 'active',
+    link: link ? { id: link.id, state: link.state, displayName: link.display_name ?? null } : null,
+    links: live.map(candidate => ({ id: candidate.id, state: candidate.state, productTenantId: candidate.product_tenant_id })),
+  };
+}
 
 /** The SDK client: the URL guard, the client assertion, the instance token and the document verifiers are the SDK's. */
 export const sdkPlatformClient: EverConnectClientFactory = options => {
@@ -250,12 +299,7 @@ export const sdkPlatformClient: EverConnectClientFactory = options => {
       });
     },
     async self() {
-      const self = await client.instances.self();
-      const link = self.tenant_links.find(candidate => candidate.state !== 'unlinked');
-      return {
-        status: asString((self.instance as Record<string, unknown>).status) || 'active',
-        link: link ? { id: link.id, state: link.state, displayName: link.display_name ?? null } : null,
-      };
+      return selfFromAnswer(await client.instances.self());
     },
     async entitlement(linkId, cached) {
       const answer = linkId ? await client.instances.linkEntitlement(linkId, cached?.seq) : await client.instances.entitlement(cached?.seq);
@@ -360,6 +404,23 @@ export const sdkPlatformClient: EverConnectClientFactory = options => {
         key = keySet.find(kid, 'intent', nowS);
       }
       return key ? { x: key.x, issuer: client.issuer } : null;
+    },
+    async createTenantLink(input, idempotencyKey) {
+      const answer = await client.instances.tenantLinks.create(
+        { link_code: input.code, product: 'traduora', product_tenant_id: input.productTenantId },
+        idempotencyKey,
+      );
+      const loose = answer as unknown as Record<string, unknown>;
+      return {
+        id: answer.id,
+        orgId: answer.org_id,
+        orgHandle: asString(loose.org_handle),
+        state: answer.state,
+        productTenantId: answer.product_tenant_id,
+      };
+    },
+    async removeTenantLink(linkId) {
+      await client.instances.tenantLinks.remove(linkId);
     },
     async completeProvisionIntent(jti, body) {
       const answer = await client.connect.completeProvisionIntent(jti, { ...body } as never);
