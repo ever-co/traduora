@@ -47,7 +47,7 @@ export class CanGuard {
         if (!hasRole(project, roles)) {
           return of(false);
         }
-        return this.store.dispatch(new SetCurrentProject(projectId, project)).pipe(map(() => true));
+        return this.loadChecked(project);
       }),
       catchError(error => {
         if (error?.status === 404) {
@@ -55,6 +55,17 @@ export class CanGuard {
         }
         return of(false);
       }),
+    );
+  }
+
+  /**
+   * The plan is read here too, before the project reaches the store: a navigation cancelled while a read runs stops
+   * this guard, and so leaves the project on screen as it is
+   */
+  private loadChecked(project: Project): Observable<boolean> {
+    return this.projects.findPlan(project.id).pipe(
+      switchMap(plan => this.store.dispatch(new SetCurrentProject(project.id, { ...project, plan }))),
+      map(() => true),
     );
   }
 }

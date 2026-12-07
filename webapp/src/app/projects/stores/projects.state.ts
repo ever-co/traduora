@@ -1,6 +1,6 @@
 import { Navigate } from '@ngxs/router-plugin';
 import { Action, NgxsOnInit, Selector, State, StateContext } from '@ngxs/store';
-import { Observable, of, throwError } from 'rxjs';
+import { throwError } from 'rxjs';
 import { catchError, finalize, switchMap, tap, map } from 'rxjs/operators';
 import { Logout } from '../../auth/stores/auth.state';
 import { errorToMessage } from '../../shared/util/api-error';
@@ -24,7 +24,7 @@ export class ClearCurrentProject {
 
 export class SetCurrentProject {
   static readonly type = '[Projects] Set current project';
-  /** `checked`: the project as a guard just read it to check the role, stored as is so the role checked is the one shown */
+  /** `checked`: the project with its plan, as a guard read them to check the role; stored as is, at once */
   constructor(
     public id: string,
     public checked?: Project,
@@ -183,11 +183,15 @@ export class ProjectsState implements NgxsOnInit {
 
   @Action(SetCurrentProject)
   setCurrentProject(ctx: StateContext<ProjectsStateModel>, action: SetCurrentProject) {
+    if (action.checked) {
+      this.storeChecked(ctx, action.checked);
+      return;
+    }
     // A load is applied only while it is the latest and its page was not left (ClearCurrentProject) meanwhile
     const load = ++this.projectLoad;
     const current = () => load === this.projectLoad;
     ctx.patchState({ isLoading: true, currentProject: undefined });
-    return this.projectToLoad(action).pipe(
+    return this.projectsService.findOne(action.id).pipe(
       switchMap(project =>
         this.projectsService.findPlan(action.id).pipe(
           tap(plan => {
@@ -216,11 +220,14 @@ export class ProjectsState implements NgxsOnInit {
     );
   }
 
-  private projectToLoad(action: SetCurrentProject): Observable<Project> {
-    if (action.checked) {
-      return of(action.checked);
-    }
-    return this.projectsService.findOne(action.id);
+  /**
+   * Nothing is read here: the guard read the project and its plan before its navigation went on, so a navigation
+   * cancelled meanwhile never reaches the store. A load still running for another project is superseded.
+   */
+  private storeChecked(ctx: StateContext<ProjectsStateModel>, project: Project): void {
+    this.projectLoad++;
+    ctx.patchState({ currentProject: project });
+    ctx.dispatch(new RefreshProjectStats());
   }
 
   @Action(ReloadCurrentProject)

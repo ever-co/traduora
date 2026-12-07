@@ -1,7 +1,8 @@
 import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
 import { Navigate } from '@ngxs/router-plugin';
 import { Store } from '@ngxs/store';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { Plan } from '../../projects/models/plan';
 import { Project } from '../../projects/models/project';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { SetCurrentProject } from '../../projects/stores/projects.state';
@@ -9,9 +10,9 @@ import { CanGuard } from './can.guard';
 
 /**
  * A guard over a store whose current project is `shown`, and an API that answers `answer` for the project (or fails
- * with `failure`). A project load makes the answered project the current one.
+ * with `failure`) and `planRead` for its plan. A project load makes the answered project the current one.
  */
-function guardOver(shown: Project | undefined, answer: Project | undefined, failure?: { status: number }) {
+function guardOver(shown: Project | undefined, answer: Project | undefined, failure?: { status: number }, planRead: Observable<Plan> = of(plan)) {
   const current$ = new BehaviorSubject<Project | undefined>(shown);
   const dispatched: unknown[] = [];
   const store = {
@@ -32,6 +33,7 @@ function guardOver(shown: Project | undefined, answer: Project | undefined, fail
       }
       return of(answer);
     },
+    findPlan: () => planRead,
   };
   const guard = new CanGuard(store as unknown as Store, projects as unknown as ProjectsService);
   return { guard, dispatched, current$ };
@@ -52,6 +54,7 @@ function answerOf(guard: CanGuard, route: ActivatedRouteSnapshot): boolean | und
   return answer;
 }
 
+const plan = { code: 'open-source', name: 'Open source', maxStrings: '1000' } as Plan;
 const project = (id: string, role: string) => ({ id, name: id, role }) as Project;
 const editors = ['admin', 'editor'];
 
@@ -60,7 +63,7 @@ describe('CanGuard', () => {
     const checked = project('p1', 'editor');
     const { guard, dispatched } = guardOver(undefined, checked);
     expect(answerOf(guard, importRoute('p1', editors))).toBe(true);
-    expect(dispatched).toEqual([new SetCurrentProject('p1', checked)]);
+    expect(dispatched).toEqual([new SetCurrentProject('p1', { ...checked, plan })]);
   });
 
   it('refuses a role the page does not allow, without loading the project', () => {
@@ -93,7 +96,18 @@ describe('CanGuard', () => {
     const checked = project('p1', 'editor');
     const { guard, dispatched } = guardOver(project('p0', 'admin'), checked);
     expect(answerOf(guard, importRoute('p1', editors))).toBe(true);
-    expect(dispatched).toEqual([new SetCurrentProject('p1', checked)]);
+    expect(dispatched).toEqual([new SetCurrentProject('p1', { ...checked, plan })]);
+  });
+
+  it('leaves the project on screen as it is when the move is cancelled while the plan is read', () => {
+    const shown = project('p0', 'admin');
+    const planRead = new Subject<Plan>();
+    const { guard, dispatched, current$ } = guardOver(shown, project('p1', 'editor'), undefined, planRead);
+    const visit = guard.canActivate(importRoute('p1', editors)).subscribe();
+    visit.unsubscribe();
+    planRead.next(plan);
+    expect(dispatched).toEqual([]);
+    expect(current$.value).toBe(shown);
   });
 
   it('uses the project already loaded, without reading or loading it again', () => {
