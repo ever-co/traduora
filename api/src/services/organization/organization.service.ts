@@ -251,7 +251,7 @@ export class OrganizationService {
   private async removeMembership(tx: EntityManager, membership: OrganizationUser): Promise<void> {
     const projectIds = (await tx.find(Project, { where: { organizationId: membership.organizationId }, select: ['id'] })).map(project => project.id);
     // Their pending project invitations there go too: accepting one would bring them back into the organization
-    const person = await tx.findOne(User, { where: { id: membership.userId }, select: ['id', 'email'] });
+    const person = await tx.findOne(User, { where: { id: membership.userId }, select: ['id', 'email', 'emailVerified'] });
     for (let index = 0; index < projectIds.length; index += 500) {
       const page = projectIds.slice(index, index + 500);
       await tx.delete(ProjectUser, { user: { id: membership.userId }, project: { id: In(page) } });
@@ -260,8 +260,9 @@ export class OrganizationService {
       }
     }
     // And a pending invitation to the organization itself: someone who joined through a project invite keeps it, and
-    // accepting it after the removal would make them a member again, with its role
-    if (person?.email) {
+    // accepting it after the removal would make them a member again, with its role. Only for an address they confirmed:
+    // one they only typed into their profile may be someone else's invitation (as in `updateUserData`), and it stays
+    if (person?.email && person.emailVerified) {
       await tx.delete(OrganizationInvite, {
         organizationId: membership.organizationId,
         email: normalizeEmail(person.email),

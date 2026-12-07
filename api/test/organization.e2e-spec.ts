@@ -496,6 +496,19 @@ describe('Organizations in SaaS mode (e2e)', () => {
       expect((await organizationsOf(person)).map(o => o.id)).not.toContain(organization.id);
     });
 
+    it("keeps someone else's invitation when a member who typed that address into their profile leaves", () =>
+      withoutVerificationGate(async () => {
+        const owner = await signupTestUser(app, 'claim-owner@test.com');
+        const member = await signupTestUser(app, 'claim-member@test.com');
+        const organization = await onlyOrganizationOf(owner);
+        await inviteToOrganization(owner, organization.id, member.email).expect(201);
+        const invited = await inviteToOrganization(owner, organization.id, 'claim-invitee@test.com', 'admin').expect(201);
+        // The member types the invited address into their profile, without confirming it, then leaves
+        await request(server()).patch('/api/v1/users/me').set(auth(member)).send({ email: 'claim-invitee@test.com' }).expect(200);
+        await request(server()).delete(`/api/v1/organizations/${organization.id}/members/${member.id}`).set(auth(member)).expect(204);
+        expect(await dataSource.getRepository(OrganizationInvite).count({ where: { id: invited.body.data.id } })).toBe(1);
+      }));
+
     it('accepts no invite of an organization that is not active', async () => {
       const owner = await signupTestUser(app, 'suspended-inviter@test.com');
       const invitee = await signupTestUser(app, 'suspended-invitee@test.com', false);
