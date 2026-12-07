@@ -1,27 +1,40 @@
 import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
+import { Navigate } from '@ngxs/router-plugin';
 import { Store } from '@ngxs/store';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { Project } from '../../projects/models/project';
+import { ProjectsService } from '../../projects/services/projects.service';
 import { SetCurrentProject } from '../../projects/stores/projects.state';
 import { CanGuard } from './can.guard';
 
-/** A store with `loaded` as the current project, whose project load makes `answer` current (or fails) */
-function fakeStore(loaded: Project | undefined, answer: Project | undefined, fails = false) {
-  const current$ = new BehaviorSubject<Project | undefined>(loaded);
+/**
+ * A guard over a store whose current project is `shown`, and an API that answers `answer` for the project (or fails
+ * with `failure`). A project load makes the answered project the current one.
+ */
+function guardOver(shown: Project | undefined, answer: Project | undefined, failure?: { status: number }) {
+  const current$ = new BehaviorSubject<Project | undefined>(shown);
   const dispatched: unknown[] = [];
   const store = {
     selectSnapshot: () => current$.value,
     select: () => current$.asObservable(),
     dispatch: (action: unknown) => {
       dispatched.push(action);
-      if (fails) {
-        return throwError(() => ({ status: 404 }));
+      if (action instanceof SetCurrentProject) {
+        current$.next(answer);
       }
-      current$.next(answer);
       return of(undefined);
     },
   };
-  return { guard: new CanGuard(store as unknown as Store), dispatched };
+  const projects = {
+    findOne: (): Observable<Project> => {
+      if (failure) {
+        return throwError(() => failure);
+      }
+      return of(answer);
+    },
+  };
+  const guard = new CanGuard(store as unknown as Store, projects as unknown as ProjectsService);
+  return { guard, dispatched, current$ };
 }
 
 /** The import page's route: a child of `:projectId` that does not inherit its parameters */
@@ -43,30 +56,46 @@ const project = (id: string, role: string) => ({ id, name: id, role }) as Projec
 const editors = ['admin', 'editor'];
 
 describe('CanGuard', () => {
-  it('opens a page on a direct visit, loading its project first', () => {
-    const { guard, dispatched } = fakeStore(undefined, project('p1', 'editor'));
+  it('opens a page on a direct visit, loading its project for the page', () => {
+    const { guard, dispatched } = guardOver(undefined, project('p1', 'editor'));
     expect(answerOf(guard, importRoute('p1', editors))).toBe(true);
     expect(dispatched).toEqual([new SetCurrentProject('p1')]);
   });
 
-  it('refuses a role the page does not allow', () => {
-    const { guard } = fakeStore(undefined, project('p1', 'viewer'));
+  it('refuses a role the page does not allow, without loading the project', () => {
+    const { guard, dispatched } = guardOver(undefined, project('p1', 'viewer'));
     expect(answerOf(guard, importRoute('p1', editors))).toBe(false);
+    expect(dispatched).toEqual([]);
   });
 
-  it('refuses when the project cannot be loaded', () => {
-    const { guard } = fakeStore(undefined, undefined, true);
+  it('refuses when the project cannot be read', () => {
+    const { guard, dispatched } = guardOver(undefined, undefined, { status: 500 });
     expect(answerOf(guard, importRoute('p1', editors))).toBe(false);
+    expect(dispatched).toEqual([]);
   });
 
-  it('loads the requested project when another one is current', () => {
-    const { guard, dispatched } = fakeStore(project('p0', 'admin'), project('p1', 'viewer'));
+  it('sends a missing project to 404', () => {
+    const { guard, dispatched } = guardOver(undefined, undefined, { status: 404 });
     expect(answerOf(guard, importRoute('p1', editors))).toBe(false);
+    expect(dispatched).toEqual([new Navigate(['404'])]);
+  });
+
+  it('leaves the project on screen as it is when a move to another project is refused', () => {
+    const shown = project('p0', 'admin');
+    const { guard, dispatched, current$ } = guardOver(shown, project('p1', 'viewer'));
+    expect(answerOf(guard, importRoute('p1', editors))).toBe(false);
+    expect(dispatched).toEqual([]);
+    expect(current$.value).toBe(shown);
+  });
+
+  it('loads the other project when the move is allowed', () => {
+    const { guard, dispatched } = guardOver(project('p0', 'admin'), project('p1', 'editor'));
+    expect(answerOf(guard, importRoute('p1', editors))).toBe(true);
     expect(dispatched).toEqual([new SetCurrentProject('p1')]);
   });
 
-  it('uses the project already loaded, without loading it again', () => {
-    const { guard, dispatched } = fakeStore(project('p1', 'admin'), undefined);
+  it('uses the project already loaded, without reading or loading it again', () => {
+    const { guard, dispatched } = guardOver(project('p1', 'admin'), undefined, { status: 500 });
     expect(answerOf(guard, importRoute('p1', editors))).toBe(true);
     expect(dispatched).toEqual([]);
   });

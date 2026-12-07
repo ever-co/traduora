@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
 import { ActivatedRouteSnapshot } from '@angular/router';
+import { Navigate } from '@ngxs/router-plugin';
 import { Store } from '@ngxs/store';
 import { Observable, of } from 'rxjs';
-import { catchError, filter, map, take } from 'rxjs/operators';
+import { catchError, filter, map, switchMap, take } from 'rxjs/operators';
 import { Project } from '../../projects/models/project';
+import { ProjectsService } from '../../projects/services/projects.service';
 import { ProjectsState, SetCurrentProject } from '../../projects/stores/projects.state';
 
 /**
@@ -14,7 +16,10 @@ import { ProjectsState, SetCurrentProject } from '../../projects/stores/projects
   providedIn: 'root',
 })
 export class CanGuard {
-  constructor(private store: Store) {}
+  constructor(
+    private store: Store,
+    private projects: ProjectsService,
+  ) {}
 
   canActivate(next: ActivatedRouteSnapshot): Observable<boolean> {
     const roles = (next.data['roles'] || []) as Array<string>;
@@ -22,7 +27,7 @@ export class CanGuard {
     const loaded = this.store.selectSnapshot(ProjectsState.currentProject);
     const otherProject = !!projectId && loaded?.id !== projectId;
     if (otherProject) {
-      return this.loadAndCheck(projectId, roles);
+      return this.checkThenLoad(projectId, roles);
     }
     return this.store.select(ProjectsState.currentProject).pipe(
       filter(project => !!project && (!projectId || project.id === projectId)),
@@ -32,17 +37,24 @@ export class CanGuard {
   }
 
   /**
-   * A direct visit (or a move from another project): the project page that loads the project is created only once this
-   * guard answers, so the guard loads it itself. A load that fails answers no; the load sends a missing project to 404.
+   * A direct visit, or a move from another project: the project page that loads the project is created only once this
+   * guard answers. The role is read first, so a refused visit leaves the project on screen as it is; an allowed one
+   * loads the project for the page. A missing project goes to 404, as the page's own load sends it.
    */
-  private loadAndCheck(projectId: string, roles: Array<string>): Observable<boolean> {
-    return this.store.dispatch(new SetCurrentProject(projectId)).pipe(
-      map(() => {
-        const project = this.store.selectSnapshot(ProjectsState.currentProject);
-        const isRequested = project?.id === projectId;
-        return isRequested && hasRole(project, roles);
+  private checkThenLoad(projectId: string, roles: Array<string>): Observable<boolean> {
+    return this.projects.findOne(projectId).pipe(
+      switchMap(project => {
+        if (!hasRole(project, roles)) {
+          return of(false);
+        }
+        return this.store.dispatch(new SetCurrentProject(projectId)).pipe(map(() => true));
       }),
-      catchError(() => of(false)),
+      catchError(error => {
+        if (error?.status === 404) {
+          this.store.dispatch(new Navigate(['404']));
+        }
+        return of(false);
+      }),
     );
   }
 }
