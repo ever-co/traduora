@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Store } from '@ngxs/store';
 import { Subject, throwError } from 'rxjs';
 import { SelectLocaleComponent } from '../../../shared/components/select-locale/select-locale.component';
+import { IMPORT_FORMATS, ImportResult } from '../../models/import';
 import { Locale } from '../../models/locale';
 import { Project } from '../../models/project';
 import { ImportService } from '../../services/import.service';
@@ -120,5 +121,66 @@ describe('ImportLocaleComponent import errors', () => {
     expect(second).not.toBeNull();
     expect(second).not.toBe(first);
     expect(second.textContent).toBe(first.textContent);
+  });
+});
+
+describe('ImportLocaleComponent moving to another project', () => {
+  const german: Locale = { code: 'de_DE', language: 'German', region: 'Germany' };
+  const summary: ImportResult = { terms: { added: 3, skipped: 0 }, translations: { upserted: 3 } };
+
+  // The page of project p0, with a file, its format and a destination locale chosen
+  const create = () => {
+    TestBed.configureTestingModule({
+      imports: [FormsModule],
+      declarations: [ImportLocaleComponent, SelectLocaleComponent],
+      providers: [
+        { provide: ImportService, useValue: {} },
+        { provide: Store, useValue: {} },
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    });
+    const fixture = TestBed.createComponent(ImportLocaleComponent);
+    fixture.componentRef.setInput('project', { id: 'p0', name: 'Mobile app' } as Project);
+    const component = fixture.componentInstance;
+    component.knownLocales = [german];
+    component.files = [new File(['{}'], 'de.json')];
+    component.selectedFormat = IMPORT_FORMATS[3];
+    component.selectedLocale = german;
+    fixture.detectChanges();
+    return { fixture, component };
+  };
+
+  it('clears the file, format and locale chosen in the project left', () => {
+    const { fixture, component } = create();
+
+    fixture.componentRef.setInput('project', { id: 'p1', name: 'Website' } as Project);
+    fixture.detectChanges();
+
+    expect(component.files).toEqual([]);
+    expect(component.selectedFormat).toBeUndefined();
+    expect(component.selectedLocale).toBeUndefined();
+    expect(component.canImport()).toBeFalsy();
+  });
+
+  it('clears the summary of an import done in the project left', () => {
+    const { fixture, component } = create();
+    component.result = summary;
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('project', { id: 'p1', name: 'Website' } as Project);
+    fixture.detectChanges();
+
+    expect(component.result).toBeUndefined();
+  });
+
+  it('keeps the choices when the project shown is stored again', () => {
+    const { fixture, component } = create();
+
+    fixture.componentRef.setInput('project', { id: 'p0', name: 'Mobile app (renamed)' } as Project);
+    fixture.detectChanges();
+
+    expect(component.files.length).toBe(1);
+    expect(component.selectedLocale).toBe(german);
+    expect(component.canImport()).toBeTruthy();
   });
 });

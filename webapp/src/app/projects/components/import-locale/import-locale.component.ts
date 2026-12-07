@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { Navigate } from '@ngxs/router-plugin';
 import { Store } from '@ngxs/store';
 import * as _ from 'lodash';
@@ -15,7 +15,7 @@ import { RefreshProjectStats } from '../../stores/projects.state';
   templateUrl: './import-locale.component.html',
   styleUrls: ['./import-locale.component.css'],
 })
-export class ImportLocaleComponent {
+export class ImportLocaleComponent implements OnChanges {
   @Input()
   project: Project;
 
@@ -45,6 +45,15 @@ export class ImportLocaleComponent {
     private importService: ImportService,
     private store: Store,
   ) {}
+
+  /** A file, format and locale chosen in one project are never imported into another project the page moves to */
+  ngOnChanges(changes: SimpleChanges) {
+    const previous: Project | undefined = changes['project']?.previousValue;
+    const movedToOtherProject = !!previous && previous.id !== this.project?.id;
+    if (movedToOtherProject) {
+      this.reset();
+    }
+  }
 
   navigateToImportedLocale() {
     this.store.dispatch(new Navigate(['/projects', this.project.id, 'translations', this.selectedLocale.code]));
