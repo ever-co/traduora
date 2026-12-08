@@ -1,4 +1,4 @@
-export type EverAppId = 'platform' | 'works' | 'teams' | 'gauzy' | 'rec' | 'traduora' | 'demand' | 'tech';
+export type EverAppId = 'platform' | 'works' | 'teams' | 'gauzy' | 'rec' | 'traduora' | 'demand' | 'tech' | 'one' | 'now' | 'ops' | 'pay' | 'fire';
 
 export interface EverAppEntry {
   id: EverAppId;
@@ -41,6 +41,13 @@ export const EVER_APP_ENTRIES: ReadonlyArray<EverAppEntry> = [
   { id: 'traduora', name: 'Ever Traduora', line: 'Translation management for teams', logo: 'assets/ever-apps/traduora.png' },
   { id: 'demand', name: 'Ever Demand', line: 'Commerce and on-demand marketplaces', logo: 'assets/ever-apps/demand.svg', soon: true },
   { id: 'tech', name: 'Ever Tech', line: 'Engineers and operated agents for hire', logo: 'assets/ever-apps/tech.svg' },
+  // The apps born in Ever Labs, after the eight. Like every app but this one, each is listed only when the deployment
+  // links it: develop and stage do, production does not yet. Ever Zero is a framework inside Ever One: never listed.
+  { id: 'one', name: 'Ever One', line: 'The open platform under Ever apps', logo: 'assets/ever-apps/one.svg' },
+  { id: 'now', name: 'Ever Now', line: 'The open market for time', logo: 'assets/ever-apps/now.svg' },
+  { id: 'ops', name: 'Ever Ops', line: 'Mission control for AI agents and teams', logo: 'assets/ever-apps/ops.svg' },
+  { id: 'pay', name: 'Ever Pay', line: 'Payments that stream by the second', logo: 'assets/ever-apps/pay.svg' },
+  { id: 'fire', name: 'Ever Fire', line: 'Local AI, tuned to your machine', logo: 'assets/ever-apps/fire.svg' },
 ];
 
 const KNOWN_IDS = new Set<string>(EVER_APP_ENTRIES.map(app => app.id));

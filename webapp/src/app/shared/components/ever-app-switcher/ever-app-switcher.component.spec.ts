@@ -15,8 +15,8 @@ const ALL_LINKS = [
 ].join(',');
 
 describe('Ever app catalog', () => {
-  it('lists the eight Ever apps in the shared order, Ever Tech last', () => {
-    expect(EVER_APP_ENTRIES.map(app => app.name)).toEqual([
+  it('lists the eight Ever apps in the shared order, Ever Tech last of them', () => {
+    expect(EVER_APP_ENTRIES.slice(0, 8).map(app => app.name)).toEqual([
       'Ever Platform',
       'Ever Works',
       'Ever Teams',
@@ -27,6 +27,20 @@ describe('Ever app catalog', () => {
       'Ever Tech',
     ]);
     expect(EVER_APP_ENTRIES.every(app => app.line.length > 0 && !/https?:|\.(co|so|team|works|tech)\b/.test(app.line))).toBe(true);
+  });
+
+  it('lists the five apps born in Ever Labs after the eight, never Ever Zero', () => {
+    expect(EVER_APP_ENTRIES.slice(8).map(app => app.name)).toEqual(['Ever One', 'Ever Now', 'Ever Ops', 'Ever Pay', 'Ever Fire']);
+    expect(EVER_APP_ENTRIES.some(app => (app.id as string) === 'zero')).toBe(false);
+  });
+
+  it('lists an app born in Ever Labs only when the deployment links it', () => {
+    expect(buildEverAppSwitcher(parseEverAppLinks(ALL_LINKS)).apps.map(app => app.id)).not.toContain('one');
+
+    const switcher = buildEverAppSwitcher(parseEverAppLinks(`${ALL_LINKS},pay=https://app.pay.test,zero=https://zero.test`));
+
+    expect(switcher.apps.slice(8).map(app => [app.id, app.url])).toEqual([['pay', 'https://app.pay.test/']]);
+    expect(switcher.apps[8].logo).toBe('assets/ever-apps/pay.svg');
   });
 
   it('parses id=url pairs and ignores unknown ids and links that are not http(s)', () => {

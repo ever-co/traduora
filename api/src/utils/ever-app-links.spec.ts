@@ -17,8 +17,23 @@ describe('parseEverAppLinks', () => {
     ]);
   });
 
-  it('knows the eight Ever apps, Ever Tech included', () => {
-    expect([...EVER_APP_IDS]).toEqual(['platform', 'works', 'teams', 'gauzy', 'rec', 'traduora', 'demand', 'tech']);
+  it('knows the eight Ever apps, Ever Tech included, then the five born in Ever Labs, never Ever Zero', () => {
+    expect([...EVER_APP_IDS]).toEqual([
+      'platform',
+      'works',
+      'teams',
+      'gauzy',
+      'rec',
+      'traduora',
+      'demand',
+      'tech',
+      'one',
+      'now',
+      'ops',
+      'pay',
+      'fire',
+    ]);
+    expect(parseEverAppLinks('zero=https://zero.example').size).toBe(0);
   });
 
   it('ignores unknown ids, entries without "=", links that are not http(s) and malformed links', () => {
