@@ -393,7 +393,7 @@ DESIGN §3.8, §4.5 (P5 columns), §7 (P5 variables), §10; the P3 "Left" follow
   confirms its address. `verify-email.txt` was already there.
 - **Terms and privacy** (migration `1795565000000-add-terms-acceptance.ts`: `terms_version`, `privacy_version`,
   `terms_accepted_at` on `user`; camelCase on MySQL). The versions come from **`@ever-co/legal`** (product `traduora`,
-  English: terms 1.1.0, privacy 1.0.2 in 0.7.1), read as Ever Rec reads them (`require('@ever-co/legal/index.json')`,
+  English: terms 1.1.0, privacy 1.0.2 in 0.8.0), read as Ever Rec reads them (`require('@ever-co/legal/index.json')`,
   `accounts/legal-documents.ts`). `TR_TERMS_VERSION` / `TR_PRIVACY_VERSION` override them, `TR_TERMS_URL` /
   `TR_PRIVACY_URL` are the links (default traduora.co/tos, /privacy). SaaS mode: `POST /auth/signup` needs the versions
   in force (400 `terms_not_accepted`), they are recorded with the account; `GET /auth/providers` lists them (`legal`);
@@ -563,7 +563,7 @@ The build goes on with the defaults of `DESIGN.md` §12 (OD-T1 … OD-T14). Noth
 
 Decisions taken with a default, to confirm:
 
-- **Legal texts for the hosted service (P5, before P8):** `@ever-co/legal` 0.7.1 is the source of the versions a
+- **Legal texts for the hosted service (P5, before P8):** `@ever-co/legal` 0.8.0 is the source of the versions a
   sign-up accepts (Traduora terms 1.1.0, privacy 1.0.2), but its Traduora terms still say "There is no hosted Ever
   Traduora" and leave out accounts, seats and fees. The hosted text needs publishing in `ever-co/legal` (owner's npm
   publish); bumping the package then asks every account to accept again. The package is `UNLICENSED` and 15 MB unpacked,
