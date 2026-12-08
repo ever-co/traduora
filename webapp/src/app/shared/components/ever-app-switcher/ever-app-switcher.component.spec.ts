@@ -30,7 +30,7 @@ describe('Ever app catalog', () => {
   });
 
   it('parses id=url pairs and ignores unknown ids and links that are not http(s)', () => {
-    const links = parseEverAppLinks(' works = https://w.test ,cloc=https://c.test,teams=javascript:alert(1),gauzy,rec=ftp://r.test');
+    const links = parseEverAppLinks(' works = https://w.test ,acme=https://a.test,teams=javascript:alert(1),gauzy,rec=ftp://r.test');
 
     expect([...links]).toEqual([['works', 'https://w.test/']]);
     expect(parseEverAppLinks(undefined).size).toBe(0);
