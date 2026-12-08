@@ -23,7 +23,7 @@ describe('parseEverAppLinks', () => {
 
   it('ignores unknown ids, entries without "=", links that are not http(s) and malformed links', () => {
     const links = parseEverAppLinks(
-      'cloc=https://cloc.example,works,=https://x.example,teams=javascript:alert(1),gauzy=ftp://gauzy.example,rec=not a url,Platform=https://upper.example',
+      'acme=https://acme.example,works,=https://x.example,teams=javascript:alert(1),gauzy=ftp://gauzy.example,rec=not a url,Platform=https://upper.example',
     );
 
     expect(links.size).toBe(0);
