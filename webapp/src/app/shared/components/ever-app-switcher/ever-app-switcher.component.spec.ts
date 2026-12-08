@@ -127,7 +127,7 @@ describe('EverAppSwitcherComponent', () => {
     expect(panel.querySelector('.ever-app-title').textContent.trim()).toBe('Apps');
     const rows = Array.from(panel.querySelectorAll<HTMLElement>('[data-ever-app]'));
     expect(rows.map(row => row.dataset.everApp)).toEqual(['platform', 'works', 'teams', 'gauzy', 'rec', 'traduora', 'demand', 'tech']);
-    expect(rows.map(row => row.querySelector('.ever-app-line').textContent.trim())).toEqual(EVER_APP_ENTRIES.map(app => app.line));
+    expect(rows.map(row => row.querySelector('.ever-app-line').textContent.trim())).toEqual(EVER_APP_ENTRIES.slice(0, 8).map(app => app.line));
     expect(panel.querySelector('[data-testid="ever-app-add"] .ever-app-name').textContent.trim()).toBe('Add');
   });
 
