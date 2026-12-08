@@ -3623,10 +3623,10 @@
     "@ever-co/connect-contracts" "1.0.0-rc.8"
     ajv "8.20.0"
 
-"@ever-co/legal@^0.7.1":
-  version "0.7.1"
-  resolved "https://registry.npmjs.org/@ever-co/legal/-/legal-0.7.1.tgz#bd1cea8a577cae90aad843175f11a7cba24c5357"
-  integrity sha512-Ucbe5GeszADVY8khlnj/x98Rw7Ju8z/lb8CE6tvJk6RW+zk/VxSCGiWRI8n3uDunH1IdJqQzzlTn7AKpHYWR8w==
+"@ever-co/legal@^0.8.0":
+  version "0.8.0"
+  resolved "https://registry.npmjs.org/@ever-co/legal/-/legal-0.8.0.tgz#89343075eeca95450f4372bd39aec29f4a41cc0a"
+  integrity sha512-u4MGJFx0nEfmnb6KJ5rc2XIr8X78xqt7rgl+LHavzRTFlEmV8UH3aGAjBkCHCBkBhYB9vPOb2LZcjtLl0o2jmw==
 
 "@gar/promise-retry@^1.0.0", "@gar/promise-retry@^1.0.2", "@gar/promise-retry@^1.0.3":
   version "1.0.3"
