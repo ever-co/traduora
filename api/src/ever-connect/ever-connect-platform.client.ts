@@ -270,7 +270,7 @@ export const sdkPlatformClient: EverConnectClientFactory = options => {
           product: 'traduora',
           version: input.version,
           install_source: input.installSource,
-          public_jwk: publicJwkOf(makeNodeSigner(options.privateKeyDer)) as unknown as Record<string, never>,
+          public_jwk: publicJwkOf(makeNodeSigner(options.privateKeyDer)),
           // One link for the whole installation: Ever Platform records it as `*` for Traduora
           tenant: { product_tenant_id: '*', display_name: input.displayName },
         },
