@@ -577,7 +577,7 @@ Decisions taken with a default, to confirm:
 
 ## How to run the checks
 
-- Node 26 first on `PATH` (CI uses 26.12.1).
+- Node 26 first on `PATH` (CI uses 26.15.0).
 - `yarn install --frozen-lockfile` at the root.
 - API: `yarn --cwd api lint`, `yarn --cwd api test`, then e2e with `yarn --cwd api test:e2e` (it sets `NODE_ENV=e2e`, the 100-string default plan, stats off and its own SQLite file). On Windows, run jest with `--runInBand` if the formatter specs fail with EPERM on cache renames.
 - Web app: `yarn --cwd webapp test --watch=false --browsers=ChromeHeadlessCI`, `yarn --cwd webapp build:prod`.

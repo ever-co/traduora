@@ -4,7 +4,7 @@ ARG NODE_OPTIONS
 ARG NODE_ENV
 
 # Build stage
-FROM node:26.12.1-alpine3.23 as builder
+FROM node:26.15.0-alpine3.25 as builder
 
 LABEL maintainer="ever@ever.co"
 
@@ -55,7 +55,7 @@ RUN if [ -n "$VERDACCIO_REGISTRY" ]; then \
 RUN bin/build.sh
 
 # Runtime stage
-FROM node:26.12.1-alpine3.23
+FROM node:26.15.0-alpine3.25
 LABEL org.opencontainers.image.source="https://github.com/ever-co/traduora"
 
 ENV NODE_OPTIONS=${NODE_OPTIONS:-"--max-old-space-size=12288"}
