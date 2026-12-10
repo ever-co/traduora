@@ -2,17 +2,13 @@
 	// This file is not used in compilation. It is here just for a nice editor experience.
 	"extends": "@docusaurus/tsconfig",
 	"compilerOptions": {
-		"baseUrl": ".",
+		// TypeScript 7 removed `baseUrl`, which @docusaurus/tsconfig still sets: null
+		// unsets it, and the paths below resolve from this file.
+		"baseUrl": null,
 		"types": ["@docusaurus/module-type-aliases"],
-		// Force @types/react / @types/react-dom resolution to the 18.x copy pinned
-		// in this app's devDependencies. Several Docusaurus 3 packages (e.g.
-		// @docusaurus/module-type-aliases, @docusaurus/react-loadable,
-		// @docusaurus/theme-common) transitively pull @types/react@19, which leaks
-		// the React-19 ReactNode (includes `bigint`) into types for `Link` etc.
-		// At the JSX call site tsc resolves to the 18.x ReactNode, producing
-		// TS2786 "'Link' cannot be used as a JSX component" (Footer/FooterLinks,
-		// Navbar/DesktopMenu). Pinning paths keeps every consumer in this app on
-		// 18.x without affecting apps/web (React 19).
+		// Resolve @types/react / @types/react-dom to the copy in this app's
+		// devDependencies, so every Docusaurus package and every JSX call site
+		// type-checks against the one React (19) the site runs.
 		"paths": {
 			"@site/*": ["./*"],
 			"react": ["./node_modules/@types/react"],
