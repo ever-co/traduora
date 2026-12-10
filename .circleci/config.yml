@@ -42,24 +42,24 @@ jobs:
       - checkout
       - node/install:
           install-yarn: false
-          node-version: '26.12.1'
+          node-version: '26.15.0'
       - install-yarn-from-npm
       - run: node --version
       - restore_cache:
           keys:
-            - node-26.12.1-api-deps-{{ checksum "api/yarn.lock" }}
-            - node-26.12.1-webapp-deps-{{ checksum "webapp/yarn.lock" }}
+            - node-26.15.0-api-deps-{{ checksum "api/yarn.lock" }}
+            - node-26.15.0-webapp-deps-{{ checksum "webapp/yarn.lock" }}
       - run:
           name: Install deps
           command: bin/install-deps.sh
       - save_cache:
           paths:
             - ~/workspace/api/node_modules
-          key: node-26.12.1-api-deps-{{ checksum "api/yarn.lock" }}
+          key: node-26.15.0-api-deps-{{ checksum "api/yarn.lock" }}
       - save_cache:
           paths:
             - ~/workspace/webapp/node_modules
-          key: node-26.12.1-webapp-deps-{{ checksum "webapp/yarn.lock" }}
+          key: node-26.15.0-webapp-deps-{{ checksum "webapp/yarn.lock" }}
       - run:
           name: Run Lint checks
           command: bin/check_lint.sh
@@ -79,24 +79,24 @@ jobs:
       - checkout
       - node/install:
           install-yarn: false
-          node-version: '26.12.1'
+          node-version: '26.15.0'
       - install-yarn-from-npm
       - run: node --version
       - restore_cache:
           keys:
-            - node-26.12.1-api-deps-{{ checksum "api/yarn.lock" }}
-            - node-26.12.1-webapp-deps-{{ checksum "webapp/yarn.lock" }}
+            - node-26.15.0-api-deps-{{ checksum "api/yarn.lock" }}
+            - node-26.15.0-webapp-deps-{{ checksum "webapp/yarn.lock" }}
       - run:
           name: Install deps
           command: bin/install-deps.sh
       - save_cache:
           paths:
             - ~/workspace/api/node_modules
-          key: node-26.12.1-api-deps-{{ checksum "api/yarn.lock" }}
+          key: node-26.15.0-api-deps-{{ checksum "api/yarn.lock" }}
       - save_cache:
           paths:
             - ~/workspace/webapp/node_modules
-          key: node-26.12.1-webapp-deps-{{ checksum "webapp/yarn.lock" }}
+          key: node-26.15.0-webapp-deps-{{ checksum "webapp/yarn.lock" }}
       - run:
           name: Wait for DB
           command: dockerize -wait tcp://127.0.0.1:3306 -timeout 120s
@@ -119,24 +119,24 @@ jobs:
       - checkout
       - node/install:
           install-yarn: false
-          node-version: '26.12.1'
+          node-version: '26.15.0'
       - install-yarn-from-npm
       - run: node --version
       - restore_cache:
           keys:
-            - node-26.12.1-api-deps-{{ checksum "api/yarn.lock" }}
-            - node-26.12.1-webapp-deps-{{ checksum "webapp/yarn.lock" }}
+            - node-26.15.0-api-deps-{{ checksum "api/yarn.lock" }}
+            - node-26.15.0-webapp-deps-{{ checksum "webapp/yarn.lock" }}
       - run:
           name: Install deps
           command: bin/install-deps.sh
       - save_cache:
           paths:
             - ~/workspace/api/node_modules
-          key: node-26.12.1-api-deps-{{ checksum "api/yarn.lock" }}
+          key: node-26.15.0-api-deps-{{ checksum "api/yarn.lock" }}
       - save_cache:
           paths:
             - ~/workspace/webapp/node_modules
-          key: node-26.12.1-webapp-deps-{{ checksum "webapp/yarn.lock" }}
+          key: node-26.15.0-webapp-deps-{{ checksum "webapp/yarn.lock" }}
       - run:
           name: Wait for DB
           command: dockerize -wait tcp://127.0.0.1:3306 -timeout 120s
@@ -152,7 +152,7 @@ jobs:
       - checkout
       - node/install:
           install-yarn: false
-          node-version: '26.12.1'
+          node-version: '26.15.0'
       - run: node --version
       - setup_remote_docker
       - run:
@@ -167,7 +167,7 @@ jobs:
       - checkout
       - node/install:
           install-yarn: false
-          node-version: '26.12.1'
+          node-version: '26.15.0'
       - run: node --version
       - setup_remote_docker
       - run:

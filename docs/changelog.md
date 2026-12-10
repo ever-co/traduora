@@ -16,6 +16,9 @@ To download the source code for each release, check out [GitHub](https://github.
 - Web app: a direct link to a project's import page opens. Before, the page never finished loading: its access check
   waited for the project, which the page loads only after that check. In SaaS mode, the default organization's owner
   can save a new name in its settings; before, its reserved address `default` kept Save disabled
+- Node 26.15.0 in the Docker images (on Alpine 3.25) and in CI, up from 26.12.1. The release tooling at the repository
+  root (semantic-release 26, commitizen 6) now needs Node 26.15.0 or later; the API and the web app still run on the
+  Node versions they did before
 
 ## 0.26.0
 
