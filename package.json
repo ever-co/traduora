@@ -44,7 +44,7 @@
     "@semantic-release/git": "^11.0.1",
     "@semantic-release/github": "^12.0.11",
     "@semantic-release/npm": "^13.2.0",
-    "cloc": "^2.11.0",
+    "cloc": "^2.12.0-cloc",
     "codelyzer": "^6.0.2",
     "commitizen": "^4.3.2",
     "concurrently": "^10.1.0",
