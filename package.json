@@ -109,7 +109,9 @@
       "**/@types/jasmine",
       "**/@types/jasminewd2",
       "**/@angular*/**",
-      "**/@ngtools/**"
+      "**/@ngtools/**",
+      "@ever-traduora/api/typeorm",
+      "@ever-traduora/api/@nestjs/typeorm"
     ]
   },
   "engines": {
