@@ -87,8 +87,9 @@ describe('KeyScopedMemoryStorage', () => {
 
   it("keeps each key's expiry timers apart, so one key's resumption cannot block another (review of #679)", async () => {
     const plain = new ThrottlerStorageService();
-    // @nestjs/throttler 6.5.0 alone: A's resumption cleared B's timer, and B is refused for a request long past
-    expect(await scenario(plain)).toBe(true);
+    // @nestjs/throttler 6.5.0 alone: A's resumption cleared B's timer, and B was refused for a request long past. Its
+    // in-memory storage in 6.8.0 keeps the timers apart too; the scoped storage must be right either way.
+    expect(await scenario(plain)).toBe(false);
     plain.onApplicationShutdown();
     const scoped = new KeyScopedMemoryStorage();
     expect(await scenario(scoped)).toBe(false);
