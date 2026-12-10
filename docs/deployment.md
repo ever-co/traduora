@@ -88,7 +88,7 @@ It is **strongly recommended** that you only serve Traduora over TLS, you should
 
 ## From source
 
-To build from source the pre-requisites are: `Node.js v10+` and `yarn` (or npm).
+To build from source the pre-requisites are: `Node.js` 26.15.0 or later (the root `engines`) and `yarn` (or npm).
 
 Clone the repo locally:
 
