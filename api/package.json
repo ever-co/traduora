@@ -126,7 +126,7 @@
   },
   "resolutions": {
     "**/@nestjs/cli/glob": "^14.0.6",
-    "**/nodemon/minimatch": "^11.0.9",
+    "**/nodemon/minimatch": "^11.0.12",
     "**/typeorm/glob": "^14.0.6",
     "@babel/core": "^7.29.16",
     "browserslist": "^4.29.6",
