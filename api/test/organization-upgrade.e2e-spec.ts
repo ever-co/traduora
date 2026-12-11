@@ -227,11 +227,19 @@ describe('Upgrade to organizations (e2e)', () => {
   it('makes a missing default organization once, inside the transaction of the first sign-ups', async () => {
     await dataSource.dropDatabase();
     await dataSource.runMigrations();
-    await dataSource.getRepository(Organization).delete({ isDefault: true });
-    const [one, two] = await Promise.all([signupTestUser(app, 'race-one@test.com'), signupTestUser(app, 'race-two@test.com')]);
-    const organizations = await dataSource.getRepository(Organization).find();
-    expect(organizations.map(o => [o.slug, o.isDefault])).toEqual([['default', true]]);
-    expect([...(await roleOf(one)), ...(await roleOf(two))].sort(byText)).toEqual(['member', 'owner']);
+    // Several rounds: the two sign-ups only collide when one inserts the organization between the other's insert and
+    // its read of the row, which deadlocked MySQL (503 Busy to one of them) once every few CI runs of a single round
+    for (let round = 1; round <= 8; round++) {
+      const existing = await dataSource.getRepository(Organization).findOneBy({ isDefault: true });
+      if (existing) {
+        await dataSource.getRepository(OrganizationUser).delete({ organizationId: existing.id });
+        await dataSource.getRepository(Organization).delete({ id: existing.id });
+      }
+      const [one, two] = await Promise.all([signupTestUser(app, `race-${round}-one@test.com`), signupTestUser(app, `race-${round}-two@test.com`)]);
+      const organizations = await dataSource.getRepository(Organization).find();
+      expect(organizations.map(o => [o.slug, o.isDefault])).toEqual([['default', true]]);
+      expect([...(await roleOf(one)), ...(await roleOf(two))].sort(byText)).toEqual(['member', 'owner']);
+    }
   });
 
   it('gives an empty database its default organization, which the first account owns', async () => {

@@ -51,8 +51,11 @@ export async function signupTestUser(app: INestApplication, email: string = 'e2e
       password: 'mysupersecretpassword',
       ...currentTerms(),
     });
+  if (res.status !== 200) {
+    throw new Error(`Sign-up of ${email} answered ${res.status}: ${JSON.stringify(res.body)}`);
+  }
   const result = res.body.data as TestingUser;
-  if (!result.id || !result.name || !result.email || !result.accessToken) {
+  if (!result?.id || !result.name || !result.email || !result.accessToken) {
     throw new Error('Malformed signup user response! Maybe fields need updating?');
   }
   if (verifyEmail) {
