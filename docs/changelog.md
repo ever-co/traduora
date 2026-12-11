@@ -30,6 +30,13 @@ To download the source code for each release, check out [GitHub](https://github.
   NGXS 22 and TypeScript 6. Building it needs Node ^22.22.3, ^24.15.0 or 26 and later (Angular 22's range). The unused
   protractor e2e setup and codelyzer are gone. Together with lockfile refreshes in the API, the docs and the root, this
   closes the open critical and high Dependabot alerts except tar (root release tooling, which still needs tar 7)
+- Sign-in API: `POST /api/v1/auth/token` with the password grant takes about as long for an email that has no account
+  as for a wrong password. Before, an unknown email was answered at once, while a known one waited for its password to
+  be checked, so the time of the 401 told whether an account has the email (as VulDB submission 1121962 reported for
+  forgot-password). An unknown email, and an account without a password (still 422), now check the password against a
+  hash of the same cost made at start-up. This evens out the bcrypt work, which takes most of a sign-in's time; a known
+  account still makes a few database writes that an unknown email does not, and an account at its attempt limit still
+  answers 429, which an unknown email never gets. The answers and the counting of sign-in attempts are unchanged
 
 ## 0.26.0
 

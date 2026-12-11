@@ -247,6 +247,42 @@ describe('UserService', () => {
       expect(users.row.loginAttempts).toBe(2);
     });
 
+    it('checks the password of an unknown email against a hash at the cost of a real one, and counts nothing', async () => {
+      const before = { ...users.row };
+      const compare = jest.spyOn(bcrypt, 'compare');
+
+      await expect(
+        service.authenticate({ grantType: GrantType.Password, email: 'nobody@example.test', password: 'a-wrong-password' }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      expect(compare).toHaveBeenCalledTimes(1);
+      const [attempt, hash] = compare.mock.calls[0] as unknown as [string, string];
+      expect(attempt).toBe('a-wrong-password');
+      // UserService.create hashes passwords at cost 10
+      expect(bcrypt.getRounds(hash)).toBe(10);
+      expect(users.row).toEqual(before);
+    });
+
+    it('checks no password for an unknown email signing in with a provider', async () => {
+      const compare = jest.spyOn(bcrypt, 'compare');
+
+      await expect(service.authenticate({ grantType: GrantType.Provider, email: 'nobody@example.test' })).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(compare).not.toHaveBeenCalled();
+    });
+
+    it('checks the password of an account without one against a hash at the cost of a real one, and still answers 422', async () => {
+      users.row = { ...users.row, encryptedPassword: null, loginAttempts: 1, lastLogin: new Date() };
+      const compare = jest.spyOn(bcrypt, 'compare');
+
+      await expect(signIn(password)).rejects.toBeInstanceOf(UnprocessableEntityException);
+
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(bcrypt.getRounds(compare.mock.calls[0][1] as string)).toBe(10);
+      expect(users.row.loginAttempts).toBe(2);
+    });
+
     it('does not count a sign-in with a published password, as before', async () => {
       const encryptedPassword = Buffer.from(await bcrypt.hash(publishedPassword, 4), 'utf-8');
       users.row = { ...users.row, encryptedPassword, loginAttempts: 1, lastLogin: new Date() };

@@ -52,6 +52,16 @@ const holdsRecentPasswordResetLink = (user: User): boolean => {
   return moment().diff(sentAt) < cooldownMs;
 };
 
+/**
+ * A bcrypt hash of a random value, made once at start-up at the cost of the password hashes (10). A sign-in for an email
+ * no account has, or for an account without a password, checks its password against it, so that it does the same bcrypt
+ * work as one with a wrong password, which takes most of the time of a sign-in. What still differs: a known account's
+ * few database writes for the attempt count, and the 429 of an account at its attempt limit, which answers before any
+ * bcrypt work. Its result is never used. Made here rather than written in the code, so that no password hash is in the
+ * source.
+ */
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
+
 const assertNotPublishedPassword = (password: string) => {
   if (isPublishedPassword(password)) {
     throw new PublishedPasswordException();
@@ -436,6 +446,11 @@ export class UserService {
     const user = await this.userRepo.findOneBy({ email: normalizedEmail });
 
     if (!user) {
+      // The same bcrypt work as a wrong password (see DUMMY_PASSWORD_HASH). Only for the password grant:
+      // a provider sign-in has no password, and its email comes from the provider
+      if (grantType === GrantType.Password) {
+        await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+      }
       throw new UnauthorizedException('invalid credentials');
     }
 
@@ -475,6 +490,8 @@ export class UserService {
   // The attempt was counted before this, so a wrong password or an account without one only throws
   private async handlePasswordAuthentication(user: User, password: string, userKey: string): Promise<void> {
     if (!user.encryptedPassword) {
+      // The same bcrypt work as a sign-in with a wrong password
+      await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
       throw new UnprocessableEntityException('No password for this user. Was this account created via a provider?');
     }
 
