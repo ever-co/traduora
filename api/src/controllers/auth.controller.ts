@@ -442,7 +442,9 @@ export class AuthController {
     // Nothing to send for an unknown email, or while a link sent moments ago still works: the answer is the same, so it
     // tells neither whether an account has this email nor whether an email went out
     if (reset) {
-      this.mailService.passwordResetToken(reset.user, reset.token);
+      // Not awaited: waiting for the mail server would make the answer slower when an account has the email. The send
+      // never rejects (MailService logs a failure)
+      void this.mailService.passwordResetToken(reset.user, reset.token);
     }
   }
 
