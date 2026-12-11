@@ -33,7 +33,7 @@
 | Hardening | The throttler's default limit `0` answers 429 to everything. It does not trust the proxy, so every user behind ingress shares one bucket. No helmet, CSP or HSTS. CORS is `origin:'*'` when on. Redis (`REDIS_HOST`) is used only for login attempts, with no database index option. |
 | Migrations | One file per change covering three engines: `switch (config.db.default.type)` with raw SQL. The newer Ever tables use the `TableSpec` renderer in `utils/ever-platform-tables.ts`. Column names are snake_case on Postgres and SQLite, camelCase on MySQL. CI runs every e2e suite on SQLite, Postgres 15 and MySQL 5.7. |
 | Timers | Ever Connect scheduler and Ever stats scheduler (both hold a DB lease), Ever ID session sweep (hourly, idempotent), in-memory login-attempt cleanup (only without Redis). |
-| Web app | Angular 19, NGXS. Routes `projects`, `projects/:projectId/{terms,labels,translations,team,api,import,export,settings}`, the auth pages, `ever-platform`. `ProjectsState.currentProject` is set from the route. The app bar has the Ever app switcher (PR #664) and no project or tenant switcher. |
+| Web app | Angular 22, NGXS. Routes `projects`, `projects/:projectId/{terms,labels,translations,team,api,import,export,settings}`, the auth pages, `ever-platform`. `ProjectsState.currentProject` is set from the route. The app bar has the Ever app switcher (PR #664) and no project or tenant switcher. |
 
 ## 3. Decisions
 

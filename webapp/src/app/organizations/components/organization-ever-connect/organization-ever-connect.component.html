@@ -31,9 +31,8 @@
             {{ organization?.name }} is connected to the Ever organization
             <span class="font-mono">{{ everOrganization(link) }}</span>
             @if (link.linkedAt) {
-              since {{ link.linkedAt | date: "mediumDate" }}
-            }
-            . Ever Platform shows Ever Traduora as in use there.
+              <ng-container> since {{ link.linkedAt | date: "mediumDate" }}</ng-container>
+            }. Ever Platform shows Ever Traduora as in use there.
           </p>
           @if (link.state === "suspended") {
             <p class="text-muted" data-test="ever-connect-suspended">

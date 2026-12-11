@@ -17,8 +17,12 @@ To download the source code for each release, check out [GitHub](https://github.
   waited for the project, which the page loads only after that check. In SaaS mode, the default organization's owner
   can save a new name in its settings; before, its reserved address `default` kept Save disabled
 - Node 26.15.0 in the Docker images (on Alpine 3.25) and in CI, up from 26.12.1. The release tooling at the repository
-  root (semantic-release 26, commitizen 6) now needs Node 26.15.0 or later; the API and the web app still run on the
-  Node versions they did before
+  root (semantic-release 26, commitizen 6) now needs Node 26.15.0 or later; the API still runs on the Node versions it
+  did before (for the web app, see the Angular 22 entry below)
+- Web app: Angular 22 (from 19), built with the esbuild application builder (`@angular/build`), with ng-bootstrap 21,
+  NGXS 22 and TypeScript 6. Building it needs Node ^22.22.3, ^24.15.0 or 26 and later (Angular 22's range). The unused
+  protractor e2e setup and codelyzer are gone. Together with lockfile refreshes in the API, the docs and the root, this
+  closes the open critical and high Dependabot alerts except tar (root release tooling, which still needs tar 7)
 
 ## 0.26.0
 

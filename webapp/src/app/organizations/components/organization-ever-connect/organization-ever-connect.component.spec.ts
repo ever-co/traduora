@@ -78,6 +78,18 @@ describe('OrganizationEverConnectComponent', () => {
     expect(testId(fixture, 'ever-connect-unavailable').nativeElement.textContent).toContain('waits for approval');
   });
 
+  it('says since when the organization is connected, and leaves the date out when there is none', () => {
+    const sentence = (fixture: ComponentFixture<OrganizationEverConnectComponent>) =>
+      testId(fixture, 'ever-connect-linked').nativeElement.textContent.replace(/\s+/g, ' ').trim();
+    expect(sentence(render(req => req.flush({ data: linked })))).toBe(
+      'Acme Translations is connected to the Ever organization ever.co/acme since Dec 6, 2026. Ever Platform shows Ever Traduora as in use there.',
+    );
+    const undated: OrganizationEverConnect = { ...linked, link: { ...linked.link, linkedAt: null } };
+    expect(sentence(render(req => req.flush({ data: undated })))).toBe(
+      'Acme Translations is connected to the Ever organization ever.co/acme. Ever Platform shows Ever Traduora as in use there.',
+    );
+  });
+
   it('connects the organization with a link code', () => {
     const fixture = render(req => req.flush({ data: unlinked }));
     expect(text(fixture)).toContain('Connect to Ever Platform');
