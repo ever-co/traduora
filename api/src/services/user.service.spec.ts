@@ -1,8 +1,8 @@
-import { NotFoundException, UnauthorizedException, UnprocessableEntityException } from '@nestjs/common';
+import { UnauthorizedException, UnprocessableEntityException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import Redis from 'ioredis';
 import * as moment from 'moment';
-import { EntityNotFoundError, FindOperator, Repository } from 'typeorm';
+import { FindOperator, Repository } from 'typeorm';
 import { config } from '../config';
 import { GrantType } from '../domain/http';
 import { User } from '../entity/user.entity';
@@ -41,13 +41,6 @@ class InMemoryUserRepository {
 
   async findOneBy(where: Partial<Record<keyof User, any>>): Promise<User | null> {
     return this.matchesRow(where) ? { ...this.row } : null;
-  }
-
-  async findOneOrFail({ where }: { where: Partial<Record<keyof User, any>> }): Promise<User> {
-    if (!this.matchesRow(where)) {
-      throw new EntityNotFoundError(User, where);
-    }
-    return { ...this.row };
   }
 
   async update(where: Partial<Record<keyof User, any>>, changes: Partial<User>): Promise<{ affected: number }> {
@@ -380,6 +373,15 @@ describe('UserService', () => {
         return hash(data, rounds);
       }) as any);
     };
+    // Runs an action after a forgot-password has read the account and before it writes the token
+    const afterLookup = (action: () => unknown) => {
+      const findOneBy = users.findOneBy.bind(users);
+      jest.spyOn(users, 'findOneBy').mockImplementationOnce(async where => {
+        const found = await findOneBy(where);
+        await action();
+        return found;
+      });
+    };
 
     beforeEach(async () => {
       users = new InMemoryUserRepository(await newUser());
@@ -389,24 +391,39 @@ describe('UserService', () => {
 
     afterEach(() => {
       config.passwordReset.cooldownSeconds = cooldownSeconds;
+      jest.restoreAllMocks();
     });
 
-    it('keeps a link sent less than the cooldown ago and gives no token to email', async () => {
+    it('keeps a link sent less than the cooldown ago and gives nothing to email', async () => {
       users.row = { ...users.row, ...(await linkSent(cooldownSeconds - 5)) };
       const held = users.row.encryptedPasswordResetToken;
 
-      const { user, token } = await service.forgotPassword(email);
-
-      expect(token).toBeNull();
-      expect(user.email).toBe(email);
+      expect(await service.forgotPassword(email)).toBeNull();
       expect(users.row.encryptedPasswordResetToken).toBe(held);
+    });
+
+    it('gives nothing to email for an unknown email, after the same bcrypt work as for an account', async () => {
+      const before = { ...users.row };
+      const hash = jest.spyOn(bcrypt, 'hash');
+
+      expect(await service.forgotPassword('nobody@example.test')).toBeNull();
+      expect(users.row).toEqual(before);
+
+      // An account in its cooldown and one that gets a new link hash once too, at the same cost
+      users.row = { ...users.row, ...(await linkSent(cooldownSeconds - 5)) };
+      expect(await service.forgotPassword(email)).toBeNull();
+      users.row = { ...users.row, ...(await linkSent(cooldownSeconds)) };
+      expect(await service.forgotPassword(email)).not.toBeNull();
+      // linkSent hashes at cost 4: those are the test's own
+      expect(hash.mock.calls.map(([, rounds]) => rounds)).toEqual([10, 4, 10, 4, 10]);
     });
 
     it('makes a new link once the cooldown has passed', async () => {
       users.row = { ...users.row, ...(await linkSent(cooldownSeconds)) };
 
-      const { token } = await service.forgotPassword(email);
+      const { user, token } = await service.forgotPassword(email);
 
+      expect(user.email).toBe(email);
       expect(token).toEqual(expect.any(String));
       expect(await bcrypt.compare(token, users.row.encryptedPasswordResetToken.toString('utf8'))).toBe(true);
     });
@@ -431,23 +448,31 @@ describe('UserService', () => {
       expect((await service.forgotPassword(email)).token).toEqual(expect.any(String));
     });
 
-    it('gives no token to a request that another one made at the same time got ahead of', async () => {
+    it('gives nothing to email to a request that another one made at the same time got ahead of', async () => {
+      let other: { token: string };
+      afterLookup(async () => {
+        other = await service.forgotPassword(email);
+      });
+
+      expect(await service.forgotPassword(email)).toBeNull();
+      expect(other.token).toEqual(expect.any(String));
+      expect(await bcrypt.compare(other.token, users.row.encryptedPasswordResetToken.toString('utf8'))).toBe(true);
+    });
+
+    it('keeps the link of a request that ended while this one made its token', async () => {
       let other: { token: string };
       duringTokenHash(async () => {
         other = await service.forgotPassword(email);
       });
 
-      const { token } = await service.forgotPassword(email);
-
-      expect(token).toBeNull();
-      expect(other.token).toEqual(expect.any(String));
+      expect(await service.forgotPassword(email)).toBeNull();
       expect(await bcrypt.compare(other.token, users.row.encryptedPasswordResetToken.toString('utf8'))).toBe(true);
     });
 
-    it('still answers not found when the email changed meanwhile', async () => {
-      duringTokenHash(() => (users.row = { ...users.row, email: 'changed@example.test' }));
+    it('gives nothing to email, as for an unknown email, when the email changed meanwhile', async () => {
+      afterLookup(() => (users.row = { ...users.row, email: 'changed@example.test' }));
 
-      await expect(service.forgotPassword(email)).rejects.toBeInstanceOf(NotFoundException);
+      expect(await service.forgotPassword(email)).toBeNull();
       expect(users.row.encryptedPasswordResetToken).toBeUndefined();
     });
   });

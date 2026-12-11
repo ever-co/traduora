@@ -295,6 +295,20 @@ describe('AuthController (e2e)', () => {
       });
   });
 
+  it('/api/v1/auth/forgot-password (POST) answers an unknown email as it answers a known one, and sends nothing', async () => {
+    const mail = app.get(MailService);
+    const reset = jest.spyOn(mail, 'passwordResetToken').mockResolvedValue(undefined);
+    const forgot = (email: string) => request(app.getHttpServer()).post('/api/v1/auth/forgot-password').send({ email });
+
+    const known = await forgot(testingUser.email).expect(200);
+    const unknown = await forgot('nobody-e2e@test.com').expect(200);
+
+    // The same status and body, so the answer does not tell whether an account has the email
+    expect(unknown.body).toEqual(known.body);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(reset.mock.calls[0][0].email).toBe(testingUser.email);
+  });
+
   it('/api/v1/auth/change-password (POST) should change the password if the old one is valid', async () => {
     const mail = app.get(MailService);
     jest.spyOn(mail, 'passwordChanged');
