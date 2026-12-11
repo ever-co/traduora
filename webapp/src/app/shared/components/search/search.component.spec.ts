@@ -1,7 +1,47 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { SearchComponent } from './search.component';
+
+// A page that lists items through the search component and keys them by name, like the terms and translations lists
+@Component({
+  standalone: false,
+  template: `
+    <app-search [items]="items$" [key]="key" [trackBy]="trackByName">
+      <ng-template #searchResultsItem let-item="result">
+        <p class="result">{{ item.name }}</p>
+      </ng-template>
+    </app-search>
+  `,
+})
+class ListPageComponent {
+  items$ = new BehaviorSubject([{ name: 'greeting' }, { name: 'farewell' }]);
+  key = (item: { name: string }) => item.name;
+  trackByName = (_index: number, item: { name: string }) => item.name;
+}
+
+describe('SearchComponent in a page', () => {
+  it("keeps each row when the list is reloaded with new objects for the same items (the page's trackBy)", fakeAsync(() => {
+    TestBed.configureTestingModule({ imports: [NgbPaginationModule], declarations: [SearchComponent, ListPageComponent] });
+    const fixture = TestBed.createComponent(ListPageComponent);
+    const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('p.result'));
+    fixture.detectChanges();
+    tick(50);
+    fixture.detectChanges();
+    const before = rows();
+    expect(before.map(row => row.textContent.trim())).toEqual(['greeting', 'farewell']);
+
+    // A reload after a save gives new objects: a row being edited must stay the same element
+    fixture.componentInstance.items$.next([{ name: 'greeting' }, { name: 'farewell' }]);
+    fixture.detectChanges();
+
+    expect(rows().length).toBe(2);
+    expect(rows()[0]).toBe(before[0]);
+    expect(rows()[1]).toBe(before[1]);
+    fixture.destroy();
+  }));
+});
 
 describe('SearchComponent', () => {
   let fixture: ComponentFixture<SearchComponent>;

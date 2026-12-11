@@ -59,4 +59,13 @@ export class SearchComponent {
   );
 
   searchResultsSize$ = this.searchResults$.pipe(map(results => (results ? results.length : 0)));
+
+  /**
+   * The key of a result in the `@for` of the template. `@for` keeps the track function it gets when the view is created,
+   * before the inputs are set: given `trackBy` itself it would key on the default (the object), and every reload of the
+   * list would rebuild every row, dropping edits in progress. This method reads the `trackBy` input on each call.
+   */
+  trackResult(index: number, result: unknown): unknown {
+    return this.trackBy(index, result);
+  }
 }

@@ -27,7 +27,7 @@
 <ng-container *ngTemplateOutlet="searchResultsHeader"></ng-container>
 
 <!-- Results -->
-@for (result of searchResults$ | async | slice: (page - 1) * pageSize : (page - 1) * pageSize + pageSize; track trackBy($index, result)) {
+@for (result of searchResults$ | async | slice: (page - 1) * pageSize : (page - 1) * pageSize + pageSize; track trackResult($index, result)) {
   <ng-container *ngTemplateOutlet="searchResultsItem; context: { result: result }"> </ng-container>
 }
 
