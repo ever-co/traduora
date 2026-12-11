@@ -4,19 +4,12 @@
 <div class="w-100 h-100">
   @if (project$ | async; as project) {
     <div class="h-100">
-      <div
-        class="d-flex mb-4 justify-content-between align-items-center section-title-row"
-      >
+      <div class="d-flex mb-4 justify-content-between align-items-center section-title-row">
         <h5 class="font-serif m-0">Terms</h5>
         <div class="filter-container">
           <div class="label-filter">
             <div class="label-filter__select">
-              <select
-                id="labelFilter"
-                class="form-control"
-                aria-label="Filter terms by label"
-                [formControl]="labelFilterControl"
-              >
+              <select id="labelFilter" class="form-control" aria-label="Filter terms by label" [formControl]="labelFilterControl">
                 <option value="" selected>Filter by Label</option>
                 @for (label of projectLabels$ | async; track label) {
                   <option [value]="label.id">
@@ -26,16 +19,12 @@
               </select>
             </div>
           </div>
-          @if (true | can: "AddTerm" | async) {
+          @if (true | can: 'AddTerm' | async) {
             <app-new-term [project]="project"></app-new-term>
           }
         </div>
       </div>
-      <app-search
-        [items]="filteredTerms$"
-        [key]="searchKey"
-        [trackBy]="trackElement"
-      >
+      <app-search [items]="filteredTerms$" [key]="searchKey" [trackBy]="trackElement">
         <ng-template #searchResultsItem let-term="result">
           <div class="card mb-3">
             <div class="card-body">
@@ -59,7 +48,7 @@
                   showLength="true"
                   (save)="updateTerm(project.id, term.id, term.value, $event)"
                 ></app-editable-text>
-                @if (true | can: "DeleteTerm" | async) {
+                @if (true | can: 'DeleteTerm' | async) {
                   <button
                     type="button"
                     class="ml-3 btn bg-transparent text-dark btn-sm"
@@ -67,12 +56,7 @@
                     [attr.aria-label]="'Delete term ' + term.value"
                     (click)="deleteTerm(project.id, term.id)"
                   >
-                    <i
-                      class="material-icons"
-                      style="font-size: 1.25rem"
-                      aria-hidden="true"
-                      >close</i
-                    >
+                    <i class="material-icons" style="font-size: 1.25rem" aria-hidden="true">close</i>
                   </button>
                 }
               </div>
@@ -93,15 +77,9 @@
             <i class="material-icons mr-3">info</i>
             <div>
               <h4 class="font-serif">Project terms are empty</h4>
-              <p>
-                You haven't yet created any terms for this project. Add a new
-                term to get started!
-              </p>
-              @if (true | can: "AddTerm" | async) {
-                <app-new-term
-                  [project]="project"
-                  btnClass="btn-primary"
-                ></app-new-term>
+              <p>You haven't yet created any terms for this project. Add a new term to get started!</p>
+              @if (true | can: 'AddTerm' | async) {
+                <app-new-term [project]="project" btnClass="btn-primary"></app-new-term>
               }
             </div>
           </div>

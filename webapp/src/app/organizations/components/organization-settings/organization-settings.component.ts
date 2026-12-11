@@ -88,12 +88,7 @@ export class OrganizationSettingsComponent implements OnInit {
     this.errorMessage = undefined;
     this.saved = false;
     this.store
-      .dispatch(
-        new UpdateOrganization(this.organization.id, {
-          name: (name as string).trim(),
-          slug: slug as string,
-        }),
-      )
+      .dispatch(new UpdateOrganization(this.organization.id, { name: (name as string).trim(), slug: slug as string }))
       .pipe(finalize(() => (this.busy = false)))
       .subscribe({
         next: () => {
@@ -105,9 +100,7 @@ export class OrganizationSettingsComponent implements OnInit {
           }
           if (slugChanged) {
             // The address of this page changed with the slug
-            this.router.navigate(['/orgs', slug, 'settings'], {
-              replaceUrl: true,
-            });
+            this.router.navigate(['/orgs', slug, 'settings'], { replaceUrl: true });
           }
         },
         error: () => (this.errorMessage = this.store.selectSnapshot(OrganizationsState.errorMessage)),

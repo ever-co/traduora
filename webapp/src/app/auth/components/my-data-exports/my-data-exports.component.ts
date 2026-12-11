@@ -51,12 +51,7 @@ export class MyDataExportsComponent implements OnInit {
     this.everPlatform.myExport(row.jobId).subscribe({
       next: bundle => {
         this.downloading = null;
-        this.save(
-          new Blob([JSON.stringify(bundle, null, 2)], {
-            type: 'application/json',
-          }),
-          exportFileName(row),
-        );
+        this.save(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }), exportFileName(row));
       },
       error: error => {
         this.downloading = null;

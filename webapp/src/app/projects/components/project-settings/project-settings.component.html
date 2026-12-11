@@ -3,19 +3,13 @@
 }
 @if (project$ | async; as project) {
   <div class="w-100 h-100">
-    <div
-      class="mb-4 d-flex justify-content-between align-items-center section-title-row"
-    >
+    <div class="mb-4 d-flex justify-content-between align-items-center section-title-row">
       <h5 class="font-serif m-0">Project Settings</h5>
     </div>
     <div class="card">
       <div class="card-body">
         <h5 class="font-serif">Details</h5>
-        <form
-          [formGroup]="detailsForm"
-          (ngSubmit)="onSubmit(project.id)"
-          novalidate
-        >
+        <form [formGroup]="detailsForm" (ngSubmit)="onSubmit(project.id)" novalidate>
           <div class="form-group">
             <label for="nameInput">Project Name</label>
             <input
@@ -29,10 +23,10 @@
               [ngClass]="{ 'is-invalid': name.touched && name.invalid }"
             />
             <div class="invalid-feedback">
-              @if (name.getError("required")) {
+              @if (name.getError('required')) {
                 <div>Name is required.</div>
               }
-              @if (name.getError("pattern")) {
+              @if (name.getError('pattern')) {
                 <div>Cannot be only whitespace.</div>
               }
             </div>
@@ -50,15 +44,9 @@
               maxlength="255"
             />
           </div>
-          @if (true | can: "EditProject" | async) {
+          @if (true | can: 'EditProject' | async) {
             <div class="d-flex justify-content-end">
-              <button
-                type="button"
-                class="btn btn-sm btn-link-secondary mr-3"
-                [routerLink]="['/projects', project.id]"
-              >
-                Cancel
-              </button>
+              <button type="button" class="btn btn-sm btn-link-secondary mr-3" [routerLink]="['/projects', project.id]">Cancel</button>
               <button
                 type="submit"
                 [disabled]="!detailsForm.valid || (isLoading$ | async)"
@@ -76,40 +64,25 @@
             <h5 class="font-serif">Plan</h5>
             <p class="mb-0">
               Plan name:
-              <span class="text-secondary font-weight-bold">{{
-                project.plan.name
-              }}</span>
+              <span class="text-secondary font-weight-bold">{{ project.plan.name }}</span>
             </p>
             <p class="mb-0">
               Current usage:
-              <span class="text-secondary font-weight-bold"
-                >{{ currentUsage(project) | number }} /
-                {{ project.plan.maxStrings | number }}</span
-              >
+              <span class="text-secondary font-weight-bold">{{ currentUsage(project) | number }} / {{ project.plan.maxStrings | number }}</span>
             </p>
             <p class="mb-0">
               <ng-container>Reference code: </ng-container>
-              <span class="text-secondary font-weight-bold">{{
-                project.plan.code
-              }}</span>
+              <span class="text-secondary font-weight-bold">{{ project.plan.code }}</span>
             </p>
             <p class="mb-0">
               <ng-container>Current usage is calculated as </ng-container>
-              <span class="text-secondary font-weight-bold"
-                >terms * locales</span
-              >
+              <span class="text-secondary font-weight-bold">terms * locales</span>
             </p>
           </div>
         }
         <hr />
-        @if (true | can: "EditProject" | async) {
-          <button
-            [disabled]="isLoading$ | async"
-            (click)="onDelete(project)"
-            class="btn btn-danger btn-sm float-right"
-          >
-            Delete project
-          </button>
+        @if (true | can: 'EditProject' | async) {
+          <button [disabled]="isLoading$ | async" (click)="onDelete(project)" class="btn btn-danger btn-sm float-right">Delete project</button>
         }
       </div>
     </div>

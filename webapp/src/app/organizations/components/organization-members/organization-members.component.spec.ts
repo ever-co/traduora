@@ -21,24 +21,9 @@ describe('OrganizationMembersComponent', () => {
     adminsSeeAllProjects: true,
     role: 'owner',
   };
-  const owner: OrganizationMember = {
-    userId: 'u1',
-    name: 'Ada',
-    email: 'ada@example.test',
-    role: 'owner',
-  };
-  const member: OrganizationMember = {
-    userId: 'u2',
-    name: 'Bo',
-    email: 'bo@example.test',
-    role: 'member',
-  };
-  const pending: OrganizationInvite = {
-    id: 'i1',
-    email: 'cy@example.test',
-    role: 'admin',
-    status: 'sent',
-  };
+  const owner: OrganizationMember = { userId: 'u1', name: 'Ada', email: 'ada@example.test', role: 'owner' };
+  const member: OrganizationMember = { userId: 'u2', name: 'Bo', email: 'bo@example.test', role: 'member' };
+  const pending: OrganizationInvite = { id: 'i1', email: 'cy@example.test', role: 'admin', status: 'sent' };
   const usage: OrganizationUsage = {
     plan: { code: 'starter', name: 'Starter' },
     seats: { used: 3, included: 15 },
@@ -52,21 +37,8 @@ describe('OrganizationMembersComponent', () => {
   const render = (role: Organization['role'], self = owner) => {
     store.reset({
       ...store.snapshot(),
-      auth: {
-        ...store.snapshot().auth,
-        user: {
-          id: self.userId,
-          name: self.name,
-          email: self.email,
-          emailVerified: true,
-        },
-      },
-      organizations: {
-        ...store.snapshot().organizations,
-        organizations: [{ ...organization, role }],
-        loaded: true,
-        currentOrganizationId: 'o1',
-      },
+      auth: { ...store.snapshot().auth, user: { id: self.userId, name: self.name, email: self.email, emailVerified: true } },
+      organizations: { ...store.snapshot().organizations, organizations: [{ ...organization, role }], loaded: true, currentOrganizationId: 'o1' },
     });
     const fixture = TestBed.createComponent(OrganizationMembersComponent);
     fixture.detectChanges();
@@ -96,15 +68,7 @@ describe('OrganizationMembersComponent', () => {
   it('lists no members of the default organization, and asks the API for none', () => {
     store.reset({
       ...store.snapshot(),
-      auth: {
-        ...store.snapshot().auth,
-        user: {
-          id: owner.userId,
-          name: owner.name,
-          email: owner.email,
-          emailVerified: true,
-        },
-      },
+      auth: { ...store.snapshot().auth, user: { id: owner.userId, name: owner.name, email: owner.email, emailVerified: true } },
       organizations: {
         ...store.snapshot().organizations,
         organizations: [{ ...organization, isDefault: true }],
@@ -122,21 +86,8 @@ describe('OrganizationMembersComponent', () => {
   it('offers a retry when the lists cannot be loaded, and loads them again', () => {
     store.reset({
       ...store.snapshot(),
-      auth: {
-        ...store.snapshot().auth,
-        user: {
-          id: owner.userId,
-          name: owner.name,
-          email: owner.email,
-          emailVerified: true,
-        },
-      },
-      organizations: {
-        ...store.snapshot().organizations,
-        organizations: [organization],
-        loaded: true,
-        currentOrganizationId: 'o1',
-      },
+      auth: { ...store.snapshot().auth, user: { id: owner.userId, name: owner.name, email: owner.email, emailVerified: true } },
+      organizations: { ...store.snapshot().organizations, organizations: [organization], loaded: true, currentOrganizationId: 'o1' },
     });
     const fixture = TestBed.createComponent(OrganizationMembersComponent);
     fixture.detectChanges();
@@ -197,18 +148,9 @@ describe('OrganizationMembersComponent', () => {
     fixture.detectChanges();
     fixture.nativeElement.querySelector('form.org-invite button[type="submit"]').click();
     const post = http.expectOne(`${endpoint}/organizations/o1/invites`);
-    expect(post.request.body).toEqual({
-      email: 'dee@example.test',
-      role: 'member',
-    });
+    expect(post.request.body).toEqual({ email: 'dee@example.test', role: 'member' });
     post.flush({
-      data: {
-        id: 'i2',
-        email: 'dee@example.test',
-        role: 'member',
-        status: 'sent',
-        inviteUrl: 'http://localhost/signup?invite=t&kind=organization',
-      },
+      data: { id: 'i2', email: 'dee@example.test', role: 'member', status: 'sent', inviteUrl: 'http://localhost/signup?invite=t&kind=organization' },
     });
     flushUsage({ ...usage, seats: { used: 4, included: 15 } });
     fixture.detectChanges();
@@ -232,10 +174,7 @@ describe('OrganizationMembersComponent', () => {
 
   it('keeps a meter within its range over the limit, and says the real figure', () => {
     const fixture = render('owner');
-    fixture.componentInstance.usage = {
-      ...usage,
-      seats: { used: 20, included: 15 },
-    };
+    fixture.componentInstance.usage = { ...usage, seats: { used: 20, included: 15 } };
     fixture.detectChanges();
     const seats: HTMLProgressElement = fixture.nativeElement.querySelector('[data-test="usage-seats"] progress');
     expect([seats.value, seats.max, seats.getAttribute('aria-valuetext')]).toEqual([15, 15, '20 of 15']);
@@ -246,21 +185,8 @@ describe('OrganizationMembersComponent', () => {
   it('still lists the members and the invites when the usage cannot be read', () => {
     store.reset({
       ...store.snapshot(),
-      auth: {
-        ...store.snapshot().auth,
-        user: {
-          id: owner.userId,
-          name: owner.name,
-          email: owner.email,
-          emailVerified: true,
-        },
-      },
-      organizations: {
-        ...store.snapshot().organizations,
-        organizations: [organization],
-        loaded: true,
-        currentOrganizationId: 'o1',
-      },
+      auth: { ...store.snapshot().auth, user: { id: owner.userId, name: owner.name, email: owner.email, emailVerified: true } },
+      organizations: { ...store.snapshot().organizations, organizations: [organization], loaded: true, currentOrganizationId: 'o1' },
     });
     const fixture = TestBed.createComponent(OrganizationMembersComponent);
     fixture.detectChanges();
@@ -316,10 +242,7 @@ describe('OrganizationMembersComponent', () => {
 
   it('says what the plan allows when an invite is refused by its limit, and reads the usage again', () => {
     const fixture = render('owner');
-    fixture.componentInstance.form.setValue({
-      email: 'dee@example.test',
-      role: 'member',
-    });
+    fixture.componentInstance.form.setValue({ email: 'dee@example.test', role: 'member' });
     fixture.detectChanges();
     fixture.nativeElement.querySelector('form.org-invite button[type="submit"]').click();
     http.expectOne(`${endpoint}/organizations/o1/invites`).flush(

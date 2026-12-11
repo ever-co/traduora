@@ -23,10 +23,7 @@ describe('NoAuthGuard', () => {
       providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     store = TestBed.inject(Store);
-    store.reset({
-      ...store.snapshot(),
-      auth: { ...store.snapshot().auth, isAuthenticated: true },
-    });
+    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: true } });
     dispatched = [];
     spyOn(store, 'dispatch').and.callFake((action: unknown) => {
       dispatched.push(action);

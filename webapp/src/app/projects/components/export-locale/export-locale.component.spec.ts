@@ -86,11 +86,7 @@ describe('ExportLocaleComponent export errors', () => {
     fixture = TestBed.createComponent(ExportLocaleComponent);
     component = fixture.componentInstance;
     component.project = { id: 'p1' } as Project;
-    component.selectedLocale = {
-      code: 'de_DE',
-      language: 'German',
-      region: 'Germany',
-    };
+    component.selectedLocale = { code: 'de_DE', language: 'German', region: 'Germany' };
     component.selectedFormat = EXPORT_FORMATS.find(format => format.code === 'jsonnested');
     spyOn(console, 'error');
   });
@@ -109,11 +105,7 @@ describe('ExportLocaleComponent export errors', () => {
       'Nested JSON cannot hold the term "app" together with "app.title": a key cannot have both a value and sub keys. ' +
       'Rename the term or export in a flat format.';
 
-    await exportFailingWith(
-      new Blob([JSON.stringify({ error: { code: 'BadRequest', message } })], {
-        type: 'application/json',
-      }),
-    );
+    await exportFailingWith(new Blob([JSON.stringify({ error: { code: 'BadRequest', message } })], { type: 'application/json' }));
 
     expect(component.errorMessage).toBe(message);
     expect(component.loading).toBe(false);

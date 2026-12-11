@@ -48,10 +48,7 @@ describe('ConnectionComponent', () => {
     fixture.componentInstance.displayName = 'Our translations';
     fixture.componentInstance.connect();
     const req = http.expectOne(`${endpoint}/connect`);
-    expect(req.request.body).toEqual({
-      code: 'EVC-TEST-0000-0001',
-      displayName: 'Our translations',
-    });
+    expect(req.request.body).toEqual({ code: 'EVC-TEST-0000-0001', displayName: 'Our translations' });
     req.flush({ data: { ...notConnected, connected: true, status: 'active' } });
     http.expectOne(`${endpoint}/status`).flush({ data: { ...notConnected, connected: true, status: 'active' } });
     http.expectOne(`${endpoint}/audit`).flush({ data: [] });
@@ -66,9 +63,7 @@ describe('EverPlatformService.pages', () => {
   const url = `${environment.apiEndpoint}/ever-platform/status`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
-    });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     service = TestBed.inject(EverPlatformService);
   });

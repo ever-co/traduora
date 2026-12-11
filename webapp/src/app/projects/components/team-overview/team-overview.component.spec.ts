@@ -42,9 +42,7 @@ describe('TeamOverviewComponent error message', () => {
     TestBed.configureTestingModule({
       imports: [
         // AuthState is not registered here: its selector reads undefined, as in AppModule (suppressErrors)
-        NgxsModule.forRoot([ProjectUserState, ProjectInviteState], {
-          selectorOptions: { suppressErrors: true },
-        }),
+        NgxsModule.forRoot([ProjectUserState, ProjectInviteState], { selectorOptions: { suppressErrors: true } }),
         AllowAllPipe,
       ],
       declarations: [TeamOverviewComponent, ErrorMessageComponent],
@@ -54,15 +52,10 @@ describe('TeamOverviewComponent error message', () => {
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TeamOverviewComponent);
-    Object.defineProperty(fixture.componentInstance, 'project$', {
-      value: of({ id: 'p1' }),
-      configurable: true,
-    });
+    Object.defineProperty(fixture.componentInstance, 'project$', { value: of({ id: 'p1' }), configurable: true });
     fixture.detectChanges();
     http.expectOne(`${projectUrl}/users`).flush({ data: [] });
-    http.expectOne(`${projectUrl}/invites`).flush({
-      data: [{ id: 'i1', email: 'new@example.test', role: ProjectRole.Editor }],
-    });
+    http.expectOne(`${projectUrl}/invites`).flush({ data: [{ id: 'i1', email: 'new@example.test', role: ProjectRole.Editor }] });
     fixture.detectChanges();
   });
 

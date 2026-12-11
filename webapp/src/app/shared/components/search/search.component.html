@@ -32,7 +32,7 @@
 }
 
 <!-- A polite live region (what role="status" means), always in the page: screen readers announce the notice when it is
-added into it. A status region that appears with its text already in it is often not announced. -->
+     added into it. A status region that appears with its text already in it is often not announced. -->
 <div aria-live="polite" aria-atomic="true">
   @if (((searchResultsSize$ | async) || 0) === 0 && searchText | async) {
     <div class="alert alert-secondary p-5 d-flex flex-row">

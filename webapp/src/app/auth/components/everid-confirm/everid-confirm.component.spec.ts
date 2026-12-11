@@ -11,10 +11,7 @@ describe('EverIdConfirmComponent', () => {
   let store: Store;
 
   const render = (pendingSignup: any) => {
-    store.reset({
-      ...store.snapshot(),
-      auth: { ...store.snapshot().auth, pendingSignup },
-    });
+    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, pendingSignup } });
     const fixture = TestBed.createComponent(EverIdConfirmComponent);
     fixture.detectChanges();
     return fixture;

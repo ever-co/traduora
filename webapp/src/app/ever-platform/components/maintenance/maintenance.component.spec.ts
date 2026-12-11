@@ -53,18 +53,8 @@ describe('MaintenanceComponent', () => {
     const component = fixture.componentInstance;
     expect(text(fixture)).toContain('Maintenance operations');
     expect(component.optIn).toBe(true);
-    expect(component.kinds).toEqual({
-      health_report: true,
-      backup: true,
-      restore_check: false,
-    });
-    expect(component.windows).toEqual([
-      {
-        days: [true, false, false, false, false, false, true],
-        from: '02:00',
-        to: '04:00',
-      },
-    ]);
+    expect(component.kinds).toEqual({ health_report: true, backup: true, restore_check: false });
+    expect(component.windows).toEqual([{ days: [true, false, false, false, false, false, true], from: '02:00', to: '04:00' }]);
     expect(component.changed).toBe(false);
     expect(button(fixture, 'Save').nativeElement.disabled).toBe(true);
   });
@@ -87,12 +77,7 @@ describe('MaintenanceComponent', () => {
     fixture.detectChanges();
     const fields = fixture.debugElement.query(By.css('form > fieldset')).nativeElement as HTMLFieldSetElement;
     expect(fields.disabled).toBe(true);
-    req.flush({
-      data: view({
-        kinds: ['health_report', 'backup', 'restore_check'],
-        windows: [{ days: [0, 1, 6], from: '02:00', to: '04:00' }],
-      }),
-    });
+    req.flush({ data: view({ kinds: ['health_report', 'backup', 'restore_check'], windows: [{ days: [0, 1, 6], from: '02:00', to: '04:00' }] }) });
     fixture.detectChanges();
     expect(fields.disabled).toBe(false);
     expect(component.message).toBe('Saved.');
@@ -189,15 +174,9 @@ describe('MaintenanceComponent', () => {
     const component = fixture.componentInstance;
     component.optIn = false;
     component.save();
-    http.expectOne(url).flush(
-      {
-        error: {
-          code: 'invalid_managed',
-          message: 'The backup directory is an absolute path',
-        },
-      },
-      { status: 400, statusText: 'Bad Request' },
-    );
+    http
+      .expectOne(url)
+      .flush({ error: { code: 'invalid_managed', message: 'The backup directory is an absolute path' } }, { status: 400, statusText: 'Bad Request' });
     expect(component.errorMessage).toBe('This installation cannot use these settings. The backup directory is an absolute path.');
     expect(component.busy).toBe(false);
     // The form keeps what the operator entered

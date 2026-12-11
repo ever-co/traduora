@@ -24,9 +24,7 @@ describe('AuthService provider redirects', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
-    });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     service = TestBed.inject(AuthService);
     sessionStorage.removeItem(PENDING_AUTHORIZATION_KEY);
   });

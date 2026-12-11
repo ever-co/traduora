@@ -93,11 +93,7 @@ export class OrganizationProjectsComponent implements OnInit {
     this.creating = true;
     const { name, description } = this.form.getRawValue();
     this.projects
-      .create({
-        name: name as string,
-        description: (description as string) || undefined,
-        organizationId: this.organization.id,
-      })
+      .create({ name: name as string, description: (description as string) || undefined, organizationId: this.organization.id })
       .pipe(finalize(() => (this.creating = false)))
       .subscribe({
         next: project => {

@@ -123,11 +123,7 @@ export class MaintenanceComponent implements OnInit {
 
   addWindow(): void {
     if (this.windows.length < MAX_WINDOWS) {
-      this.windows.push({
-        days: DAYS.map(() => false),
-        from: '02:00',
-        to: '04:00',
-      });
+      this.windows.push({ days: DAYS.map(() => false), from: '02:00', to: '04:00' });
     }
   }
 

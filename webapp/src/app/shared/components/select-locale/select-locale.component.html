@@ -1,26 +1,17 @@
 <div>
   @if (label) {
-    <label [attr.for]="availableLocales().length ? searchId : null">{{
-      label
-    }}</label>
+    <label [attr.for]="availableLocales().length ? searchId : null">{{ label }}</label>
   }
   @if (selection) {
-    <div
-      class="card p-3 mb-3 d-flex flex-column justify-content-start align-items-start"
-    >
+    <div class="card p-3 mb-3 d-flex flex-column justify-content-start align-items-start">
       <p class="m-0 text-muted">Selected:</p>
-      <div
-        class="w-100 d-flex flex-row justify-content-between align-items-center"
-      >
+      <div class="w-100 d-flex flex-row justify-content-between align-items-center">
         <p class="m-0">
           {{ selection.language }}
           @if (selection.region) {
             <span class="text-muted text-sm">{{ selection.region }}</span>
           }
-          <app-country-flag
-            class="ml-1 text-sm"
-            [locale]="selection"
-          ></app-country-flag>
+          <app-country-flag class="ml-1 text-sm" [locale]="selection"></app-country-flag>
         </p>
         <span class="flex-1"></span>
         <span class="ml-1 badge badge-secondary">{{ selection.code }}</span>
@@ -30,9 +21,7 @@
   @if (availableLocales().length; as localeCount) {
     <div class="input-group input-group mb-3">
       <div class="input-group-prepend">
-        <span class="input-group-text"
-          ><i class="material-icons" aria-hidden="true">search</i></span
-        >
+        <span class="input-group-text"><i class="material-icons" aria-hidden="true">search</i></span>
       </div>
       <input
         [id]="searchId"
@@ -54,11 +43,7 @@
       [ngStyle]="{ 'min-height': preserveHeight ? limit * 50 + 'px' : 0 }"
     >
       @if (!loading && ((results$ | async) || defaultLocales()).length === 0) {
-        <div
-          class="m-0 alert alert-secondary d-flex justify-content-start align-items-center"
-        >
-          No locales found
-        </div>
+        <div class="m-0 alert alert-secondary d-flex justify-content-start align-items-center">No locales found</div>
       }
       @for (locale of (results$ | async) || defaultLocales(); track locale) {
         <button
@@ -67,9 +52,7 @@
           [ngClass]="{
             active: selection ? selection.code === locale.code : false,
           }"
-          [attr.aria-pressed]="
-            selection ? selection.code === locale.code : false
-          "
+          [attr.aria-pressed]="selection ? selection.code === locale.code : false"
           (click)="select(locale)"
         >
           <h5 class="m-0">
@@ -77,10 +60,7 @@
             @if (locale.region) {
               <span class="text-muted text-sm">{{ locale.region }}</span>
             }
-            <app-country-flag
-              class="ml-1 text-sm"
-              [locale]="locale"
-            ></app-country-flag>
+            <app-country-flag class="ml-1 text-sm" [locale]="locale"></app-country-flag>
           </h5>
           <span class="flex-1"></span>
           <span class="ml-1 badge badge-secondary">{{ locale.code }}</span>
@@ -89,8 +69,7 @@
     </div>
     <div class="d-flex w-100 justify-content-end">
       <p class="text-sm text-muted m-0">
-        <span class="font-weight-bold">{{ availableLocales().length }}</span>
-        available locales
+        <span class="font-weight-bold">{{ availableLocales().length }}</span> available locales
       </p>
     </div>
   </div>

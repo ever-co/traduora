@@ -19,11 +19,9 @@
 
 @if (status) {
   <p class="text-muted">
-    Connect this installation to your organization on Ever Platform with a
-    connect code from app.ever.co. Nothing is sent before you connect.
-    Integrations start only after an owner or admin of your organization
-    consents to each one in app.ever.co, and you can switch any of them off here
-    or disconnect at any time.
+    Connect this installation to your organization on Ever Platform with a connect code from app.ever.co. Nothing is sent before
+    you connect. Integrations start only after an owner or admin of your organization consents to each one in app.ever.co, and
+    you can switch any of them off here or disconnect at any time.
   </p>
   @if (!status.connected) {
     @if (status.status === "revoked") {
@@ -52,22 +50,9 @@
       </div>
       <div class="form-group">
         <label for="everConnectName">Name shown to your organization</label>
-        <input
-          id="everConnectName"
-          name="displayName"
-          class="form-control"
-          type="text"
-          maxlength="120"
-          [(ngModel)]="displayName"
-        />
+        <input id="everConnectName" name="displayName" class="form-control" type="text" maxlength="120" [(ngModel)]="displayName" />
       </div>
-      <button
-        type="submit"
-        class="btn btn-primary btn-sm"
-        [disabled]="busy || !code.trim()"
-      >
-        Connect
-      </button>
+      <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy || !code.trim()">Connect</button>
     </form>
   }
   @if (status.connected) {

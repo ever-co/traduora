@@ -39,18 +39,8 @@ describe('NewOrganizationComponent', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture.componentInstance.create();
     const post = http.expectOne(`${endpoint}/organizations`);
-    expect(post.request.body).toEqual({
-      name: 'Acme Translations Ltd',
-      slug: 'acme',
-    });
-    post.flush({
-      data: {
-        id: 'o1',
-        name: 'Acme Translations Ltd',
-        slug: 'acme',
-        role: 'owner',
-      },
-    });
+    expect(post.request.body).toEqual({ name: 'Acme Translations Ltd', slug: 'acme' });
+    post.flush({ data: { id: 'o1', name: 'Acme Translations Ltd', slug: 'acme', role: 'owner' } });
     expect(navigate).toHaveBeenCalledWith(['/orgs', 'acme', 'projects']);
   });
 

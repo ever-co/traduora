@@ -2,9 +2,7 @@
   <app-logo class="mb-4"></app-logo>
   <div class="card auth-card">
     <div class="card-body">
-      <h4 class="card-title font-serif">
-        {{ changed ? 'Our terms have changed' : 'Accept the terms to continue' }}
-      </h4>
+      <h4 class="card-title font-serif">{{ changed ? 'Our terms have changed' : 'Accept the terms to continue' }}</h4>
       <p class="card-text text-muted">To keep using Traduora, please read and accept the current versions of these documents.</p>
 
       @if (legal) {

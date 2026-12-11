@@ -17,29 +17,11 @@ describe('CanPipe and CanGuard', () => {
       ...store.snapshot(),
       projects: {
         ...store.snapshot().projects,
-        currentProject: projectRole
-          ? {
-              id: 'p1',
-              name: 'Site',
-              role: projectRole,
-              termsCount: 0,
-              localesCount: 0,
-            }
-          : undefined,
+        currentProject: projectRole ? { id: 'p1', name: 'Site', role: projectRole, termsCount: 0, localesCount: 0 } : undefined,
       },
       projectUsers: {
         ...store.snapshot().projectUsers,
-        users: memberRole
-          ? [
-              {
-                userId: 'u1',
-                name: 'Ada',
-                email: 'ada@example.test',
-                role: memberRole,
-                isSelf: true,
-              },
-            ]
-          : [],
+        users: memberRole ? [{ userId: 'u1', name: 'Ada', email: 'ada@example.test', role: memberRole, isSelf: true }] : [],
       },
     });
 
@@ -72,11 +54,7 @@ describe('CanPipe and CanGuard', () => {
   it('opens a page for the effective role once the project is loaded', async () => {
     given('admin', undefined);
     const guard = TestBed.inject(CanGuard);
-    const route: any = {
-      data: { roles: ['admin', 'editor'] },
-      paramMap: new Map(),
-      parent: { paramMap: new Map([['projectId', 'p1']]) },
-    };
+    const route: any = { data: { roles: ['admin', 'editor'] }, paramMap: new Map(), parent: { paramMap: new Map([['projectId', 'p1']]) } };
     expect(await firstValueFrom(guard.canActivate(route))).toBe(true);
     given('viewer', 'admin');
     expect(await firstValueFrom(guard.canActivate(route))).toBe(false);

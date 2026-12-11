@@ -1,7 +1,5 @@
 <div class="h-100 overflow-scroll">
-  <div
-    class="d-flex flex-1 flex-column justify-content-start align-items-center py-5 mb-5"
-  >
+  <div class="d-flex flex-1 flex-column justify-content-start align-items-center py-5 mb-5">
     <div class="card w-100" style="max-width: 480px">
       <div class="card-body">
         @if (user$ | async; as user) {
@@ -14,11 +12,7 @@
               <div class="alert alert-success">{{ statusMessage }}</div>
             }
             <h5 class="font-serif">Your Profile</h5>
-            <form
-              [formGroup]="userDataForm"
-              (ngSubmit)="updateUserData()"
-              novalidate
-            >
+            <form [formGroup]="userDataForm" (ngSubmit)="updateUserData()" novalidate>
               <div class="form-group">
                 <label for="nameInput">Name</label>
                 <input
@@ -31,7 +25,7 @@
                   autocomplete="name"
                 />
                 <div class="invalid-feedback">
-                  @if (name.hasError("required")) {
+                  @if (name.hasError('required')) {
                     <div>Name is required.</div>
                   }
                 </div>
@@ -48,23 +42,22 @@
                   autocomplete="email"
                 />
                 <div class="invalid-feedback">
-                  @if (email.getError("required")) {
+                  @if (email.getError('required')) {
                     <div>Email is required.</div>
                   }
-                  @if (email.getError("email")) {
+                  @if (email.getError('email')) {
                     <div>Must be a valid email</div>
                   }
                 </div>
                 @if (user.emailVerified === false) {
                   <small class="form-text text-muted">
-                    @if (verificationEmail === "unsent") {
+                    @if (verificationEmail === 'unsent') {
                       Not confirmed yet: open the link we emailed to you.
                     }
-                    @if (verificationEmail === "sent") {
-                      We sent a new link to {{ user.email }}. It replaces the
-                      previous one.
+                    @if (verificationEmail === 'sent') {
+                      We sent a new link to {{ user.email }}. It replaces the previous one.
                     }
-                    @if (verificationEmail === "failed") {
+                    @if (verificationEmail === 'failed') {
                       Could not send a new link, please try again later.
                     }
                     <button
@@ -73,35 +66,19 @@
                       [disabled]="verificationEmail === 'sending'"
                       (click)="resendVerificationEmail()"
                     >
-                      {{
-                        verificationEmail === "sending"
-                          ? "Sending a new link..."
-                          : "Send a new link"
-                      }}
+                      {{ verificationEmail === 'sending' ? 'Sending a new link...' : 'Send a new link' }}
                     </button>
                   </small>
                 }
               </div>
-              <button
-                class="btn btn-primary w-100"
-                [disabled]="
-                  !userDataForm.dirty ||
-                  !userDataForm.valid ||
-                  (isLoading$ | async)
-                "
-                type="submit"
-              >
+              <button class="btn btn-primary w-100" [disabled]="!userDataForm.dirty || !userDataForm.valid || (isLoading$ | async)" type="submit">
                 Save changes
               </button>
             </form>
             <br />
             <hr />
             <h5 class="font-serif">Change Your Password</h5>
-            <form
-              [formGroup]="userPasswordForm"
-              (ngSubmit)="changePassword()"
-              novalidate
-            >
+            <form [formGroup]="userPasswordForm" (ngSubmit)="changePassword()" novalidate>
               <div class="form-group">
                 <label for="oldPasswordInput">Current Password</label>
                 <input
@@ -116,10 +93,10 @@
                   autocomplete="off"
                 />
                 <div class="invalid-feedback">
-                  @if (oldPassword.getError("required")) {
+                  @if (oldPassword.getError('required')) {
                     <div>Password is required.</div>
                   }
-                  @if (oldPassword.getError("minlength")) {
+                  @if (oldPassword.getError('minlength')) {
                     <div>Password must be at least 8 characters.</div>
                   }
                 </div>
@@ -138,21 +115,17 @@
                   autocomplete="off"
                 />
                 <div class="invalid-feedback">
-                  @if (newPassword.getError("required")) {
+                  @if (newPassword.getError('required')) {
                     <div>Password is required.</div>
                   }
-                  @if (newPassword.getError("minlength")) {
+                  @if (newPassword.getError('minlength')) {
                     <div>Password must be at least 8 characters.</div>
                   }
                 </div>
               </div>
               <button
                 class="btn btn-primary w-100"
-                [disabled]="
-                  !userPasswordForm.dirty ||
-                  !userPasswordForm.valid ||
-                  (isLoading$ | async)
-                "
+                [disabled]="!userPasswordForm.dirty || !userPasswordForm.valid || (isLoading$ | async)"
                 type="submit"
               >
                 Change password
@@ -164,10 +137,7 @@
               <h5 class="font-serif">Connected sign-in methods</h5>
               @if (pendingConnect$ | async; as connection) {
                 <div class="alert alert-info">
-                  <p class="mb-2">
-                    Connect this Ever ID to your Traduora account? You can then
-                    sign in with either.
-                  </p>
+                  <p class="mb-2">Connect this Ever ID to your Traduora account? You can then sign in with either.</p>
                   <ul class="mb-2 pl-3">
                     <li>
                       Traduora account:
@@ -177,39 +147,21 @@
                       Ever ID: <strong>{{ connection.emails.everId }}</strong>
                     </li>
                   </ul>
-                  <button
-                    class="btn btn-primary btn-sm mr-2"
-                    type="button"
-                    [disabled]="isLoading$ | async"
-                    (click)="confirmConnect()"
-                  >
+                  <button class="btn btn-primary btn-sm mr-2" type="button" [disabled]="isLoading$ | async" (click)="confirmConnect()">
                     Connect
                   </button>
-                  <button
-                    class="btn btn-link btn-sm"
-                    type="button"
-                    (click)="cancelConnect()"
-                  >
-                    Cancel
-                  </button>
+                  <button class="btn btn-link btn-sm" type="button" (click)="cancelConnect()">Cancel</button>
                 </div>
               }
               @if ((identities$ | async)?.length) {
                 <ul class="list-group mb-3">
                   @for (identity of identities$ | async; track identity) {
-                    <li
-                      class="list-group-item d-flex justify-content-between align-items-center"
-                    >
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
                       <span>
                         Ever ID<br />
                         <small class="text-muted">{{ identity.email }}</small>
                       </span>
-                      <button
-                        class="btn btn-outline-danger btn-sm"
-                        type="button"
-                        [disabled]="isLoading$ | async"
-                        (click)="disconnect(identity)"
-                      >
+                      <button class="btn btn-outline-danger btn-sm" type="button" [disabled]="isLoading$ | async" (click)="disconnect(identity)">
                         Disconnect
                       </button>
                     </li>
@@ -217,12 +169,7 @@
                 </ul>
               }
               @if (canConnectEverId$ | async) {
-                <button
-                  class="btn btn-outline-dark w-100"
-                  type="button"
-                  [disabled]="isLoading$ | async"
-                  (click)="connectEverId(everIdProvider)"
-                >
+                <button class="btn btn-outline-dark w-100" type="button" [disabled]="isLoading$ | async" (click)="connectEverId(everIdProvider)">
                   Connect Ever ID
                 </button>
               }
@@ -231,11 +178,7 @@
             <app-my-data-exports></app-my-data-exports>
             <br />
             <hr />
-            <button
-              class="btn btn-danger btn-sm float-right"
-              [disabled]="isLoading$ | async"
-              (click)="deleteAccount(user)"
-            >
+            <button class="btn btn-danger btn-sm float-right" [disabled]="isLoading$ | async" (click)="deleteAccount(user)">
               Permanently delete my account
             </button>
           </div>

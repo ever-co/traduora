@@ -60,9 +60,7 @@ describe('StatisticsComponent', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ enabled: false });
     req.flush({ data: { enabled: false } });
-    http.expectOne(`${endpoint}/status`).flush({
-      data: status({ enabled: false, toggleEnabled: false, reason: 'ui' }),
-    });
+    http.expectOne(`${endpoint}/status`).flush({ data: status({ enabled: false, toggleEnabled: false, reason: 'ui' }) });
     http.expectOne(`${endpoint}/reports`).flush({ data: [] });
   });
 
@@ -83,9 +81,7 @@ describe('EverStatsService.isAvailable', () => {
   const url = `${environment.apiEndpoint}/ever-stats/status`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
-    });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     service = TestBed.inject(EverStatsService);
   });

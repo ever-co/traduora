@@ -129,12 +129,7 @@ export class ProvisionComponent implements OnInit, OnDestroy {
   /** Signs in with Ever ID and comes back to this page (the intent is kept for this tab meanwhile). */
   continueWithEverId(): void {
     if (this.everId) {
-      this.store.dispatch(
-        new RedirectToAuthProvider(this.everId, {
-          intent: 'signin',
-          returnTo: PROVISION_PATH,
-        }),
-      );
+      this.store.dispatch(new RedirectToAuthProvider(this.everId, { intent: 'signin', returnTo: PROVISION_PATH }));
     }
   }
 

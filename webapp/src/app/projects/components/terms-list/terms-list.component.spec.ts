@@ -48,9 +48,7 @@ describe('TermsListComponent label filter', () => {
       } else if (url === `${projectUrl}/terms`) {
         req.flush({ data: terms });
       } else if (url === `${projectUrl}/terms/filter-by-label`) {
-        req.flush({
-          data: terms.filter(t => t.labels.some(l => l.id === params.get('labelId'))),
-        });
+        req.flush({ data: terms.filter(t => t.labels.some(l => l.id === params.get('labelId'))) });
       } else if (url === `${projectUrl}/labels`) {
         req.flush({ data: [labelA, labelB] });
       }
@@ -80,10 +78,7 @@ describe('TermsListComponent label filter', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TermsListComponent);
-    Object.defineProperty(fixture.componentInstance, 'project$', {
-      value: of({ id: 'p1' }),
-      configurable: true,
-    });
+    Object.defineProperty(fixture.componentInstance, 'project$', { value: of({ id: 'p1' }), configurable: true });
     fixture.detectChanges();
     sub = fixture.componentInstance.filteredTerms$.subscribe(list => (shown = list));
     settle();
@@ -112,12 +107,7 @@ describe('TermsListComponent label filter', () => {
     expect(shownIds()).toEqual(['t1']);
 
     fixture.componentInstance.unlabelTerm('p1', 't1', labelA);
-    http
-      .expectOne({
-        method: 'DELETE',
-        url: `${projectUrl}/labels/${labelA.id}/terms/t1`,
-      })
-      .flush(null);
+    http.expectOne({ method: 'DELETE', url: `${projectUrl}/labels/${labelA.id}/terms/t1` }).flush(null);
     settle();
 
     expect(shownIds()).toEqual([]);
@@ -151,12 +141,7 @@ describe('TermsListComponent label filter', () => {
     expect(shownIds()).toEqual(['t1']);
 
     fixture.componentInstance.labelTerm('p1', 't3', labelA);
-    http
-      .expectOne({
-        method: 'POST',
-        url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-      })
-      .flush(null);
+    http.expectOne({ method: 'POST', url: `${projectUrl}/labels/${labelA.id}/terms/t3` }).flush(null);
     settle();
 
     expect(shownIds()).toEqual(['t1', 't3']);
@@ -172,12 +157,7 @@ describe('TermsListComponent label filter', () => {
 
     const failLabel = () => {
       fixture.componentInstance.labelTerm('p1', 't3', labelA);
-      http
-        .expectOne({
-          method: 'POST',
-          url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-        })
-        .flush(null, notFound);
+      http.expectOne({ method: 'POST', url: `${projectUrl}/labels/${labelA.id}/terms/t3` }).flush(null, notFound);
       settle();
     };
 
@@ -190,12 +170,7 @@ describe('TermsListComponent label filter', () => {
 
     it('puts a label it could not remove back on the term and shows the error', fakeAsync(() => {
       fixture.componentInstance.unlabelTerm('p1', 't1', labelA);
-      http
-        .expectOne({
-          method: 'DELETE',
-          url: `${projectUrl}/labels/${labelA.id}/terms/t1`,
-        })
-        .flush(null, notFound);
+      http.expectOne({ method: 'DELETE', url: `${projectUrl}/labels/${labelA.id}/terms/t1` }).flush(null, notFound);
       settle();
 
       expect(labelIds('t1')).toEqual(jasmine.arrayWithExactContents([labelA.id, labelB.id]));
@@ -206,18 +181,8 @@ describe('TermsListComponent label filter', () => {
     it('keeps a label off the term when adding it and removing it again both fail', fakeAsync(() => {
       fixture.componentInstance.labelTerm('p1', 't3', labelA);
       fixture.componentInstance.unlabelTerm('p1', 't3', labelA);
-      http
-        .expectOne({
-          method: 'POST',
-          url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-        })
-        .flush(null, notFound);
-      http
-        .expectOne({
-          method: 'DELETE',
-          url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-        })
-        .flush(null, notFound);
+      http.expectOne({ method: 'POST', url: `${projectUrl}/labels/${labelA.id}/terms/t3` }).flush(null, notFound);
+      http.expectOne({ method: 'DELETE', url: `${projectUrl}/labels/${labelA.id}/terms/t3` }).flush(null, notFound);
       settle();
 
       expect(labelIds('t3')).toEqual([]);
@@ -227,18 +192,8 @@ describe('TermsListComponent label filter', () => {
     it('keeps a label that was added on the term when removing it again fails', fakeAsync(() => {
       fixture.componentInstance.labelTerm('p1', 't3', labelA);
       fixture.componentInstance.unlabelTerm('p1', 't3', labelA);
-      http
-        .expectOne({
-          method: 'POST',
-          url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-        })
-        .flush(null);
-      http
-        .expectOne({
-          method: 'DELETE',
-          url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-        })
-        .flush(null, notFound);
+      http.expectOne({ method: 'POST', url: `${projectUrl}/labels/${labelA.id}/terms/t3` }).flush(null);
+      http.expectOne({ method: 'DELETE', url: `${projectUrl}/labels/${labelA.id}/terms/t3` }).flush(null, notFound);
       settle();
 
       expect(labelIds('t3')).toEqual([labelA.id]);
@@ -272,18 +227,12 @@ describe('TermsListComponent label filter', () => {
 
     it('does not show on the next visit the error of a label that failed after the page was left', fakeAsync(() => {
       fixture.componentInstance.labelTerm('p1', 't3', labelA);
-      const request = http.expectOne({
-        method: 'POST',
-        url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-      });
+      const request = http.expectOne({ method: 'POST', url: `${projectUrl}/labels/${labelA.id}/terms/t3` });
       fixture.destroy();
       request.flush(null, notFound);
 
       fixture = TestBed.createComponent(TermsListComponent);
-      Object.defineProperty(fixture.componentInstance, 'project$', {
-        value: of({ id: 'p1' }),
-        configurable: true,
-      });
+      Object.defineProperty(fixture.componentInstance, 'project$', { value: of({ id: 'p1' }), configurable: true });
       fixture.detectChanges();
       settle();
 
@@ -294,17 +243,12 @@ describe('TermsListComponent label filter', () => {
     // label that another session added to t3 meanwhile
     const reloadTermsWithLabelOnT3 = () => {
       TestBed.inject(Store).dispatch(new GetTerms('p1'));
-      http.expectOne({ method: 'GET', url: `${projectUrl}/terms` }).flush({
-        data: terms.map(t => (t.id === 't3' ? { ...t, labels: [labelA] } : t)),
-      });
+      http.expectOne({ method: 'GET', url: `${projectUrl}/terms` }).flush({ data: terms.map(t => (t.id === 't3' ? { ...t, labels: [labelA] } : t)) });
     };
 
     it('keeps a label that the terms loaded again show when adding it fails', fakeAsync(() => {
       fixture.componentInstance.labelTerm('p1', 't3', labelA);
-      const request = http.expectOne({
-        method: 'POST',
-        url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-      });
+      const request = http.expectOne({ method: 'POST', url: `${projectUrl}/labels/${labelA.id}/terms/t3` });
       reloadTermsWithLabelOnT3();
       // A lost connection
       request.error(new ProgressEvent('error'));
@@ -316,19 +260,11 @@ describe('TermsListComponent label filter', () => {
 
     it('puts back a label that the terms loaded again show when removing it fails', fakeAsync(() => {
       fixture.componentInstance.labelTerm('p1', 't3', labelA);
-      const add = http.expectOne({
-        method: 'POST',
-        url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-      });
+      const add = http.expectOne({ method: 'POST', url: `${projectUrl}/labels/${labelA.id}/terms/t3` });
       reloadTermsWithLabelOnT3();
       fixture.componentInstance.unlabelTerm('p1', 't3', labelA);
       add.error(new ProgressEvent('error'));
-      http
-        .expectOne({
-          method: 'DELETE',
-          url: `${projectUrl}/labels/${labelA.id}/terms/t3`,
-        })
-        .error(new ProgressEvent('error'));
+      http.expectOne({ method: 'DELETE', url: `${projectUrl}/labels/${labelA.id}/terms/t3` }).error(new ProgressEvent('error'));
       settle();
 
       expect(labelIds('t3')).toEqual([labelA.id]);
@@ -357,10 +293,7 @@ describe('TermsListComponent delete buttons', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TermsListComponent);
-    Object.defineProperty(fixture.componentInstance, 'project$', {
-      value: of({ id: 'p1' }),
-      configurable: true,
-    });
+    Object.defineProperty(fixture.componentInstance, 'project$', { value: of({ id: 'p1' }), configurable: true });
     fixture.detectChanges();
     http.expectOne({ method: 'GET', url: `${projectUrl}/terms` }).flush({ data: terms });
     http.expectOne({ method: 'GET', url: `${projectUrl}/labels` }).flush({ data: [] });
@@ -415,10 +348,7 @@ describe('TermsListComponent field names', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TermsListComponent);
-    Object.defineProperty(fixture.componentInstance, 'project$', {
-      value: of({ id: 'p1' }),
-      configurable: true,
-    });
+    Object.defineProperty(fixture.componentInstance, 'project$', { value: of({ id: 'p1' }), configurable: true });
     fixture.detectChanges();
     http.expectOne({ method: 'GET', url: `${projectUrl}/terms` }).flush({ data: terms });
     http.expectOne({ method: 'GET', url: `${projectUrl}/labels` }).flush({ data: [] });

@@ -55,9 +55,7 @@ describe('organization guards', () => {
   it("sends /projects to the current organization's list in SaaS mode, or to /orgs/new without one", async () => {
     const result = run(projectsRedirectGuard);
     http.expectOne(`${endpoint}/auth/providers`).flush({ data: [], saas: true });
-    http.expectOne(`${endpoint}/organizations`).flush({
-      data: [{ id: 'o1', slug: 'acme', name: 'Acme', role: 'owner' }],
-    });
+    http.expectOne(`${endpoint}/organizations`).flush({ data: [{ id: 'o1', slug: 'acme', name: 'Acme', role: 'owner' }] });
     expect(url(await result)).toBe('/orgs/acme/projects');
 
     const none = run(projectsRedirectGuard);

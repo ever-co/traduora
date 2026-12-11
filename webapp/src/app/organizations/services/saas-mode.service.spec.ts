@@ -10,9 +10,7 @@ describe('SaasModeService', () => {
   let service: SaasModeService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
-    });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     service = TestBed.inject(SaasModeService);
   });
@@ -39,10 +37,7 @@ describe('SaasModeService', () => {
   });
 
   it('reads the Turnstile site key and the legal documents from the same answer', () => {
-    const legal = {
-      terms: { version: '1.1.0', url: 'https://traduora.co/tos' },
-      privacy: { version: '1.0.2', url: 'https://traduora.co/privacy' },
-    };
+    const legal = { terms: { version: '1.1.0', url: 'https://traduora.co/tos' }, privacy: { version: '1.0.2', url: 'https://traduora.co/privacy' } };
     const seen: unknown[] = [];
     service.settings$.subscribe(settings => seen.push(settings));
     http.expectOne(url).flush({ data: [], saas: true, turnstileSiteKey: 'site-key', legal });

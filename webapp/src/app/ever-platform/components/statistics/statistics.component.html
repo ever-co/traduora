@@ -5,12 +5,9 @@
 @if (status) {
   <h5 class="font-serif">Anonymous usage statistics</h5>
   <p class="text-muted">
-    Once a day this installation sends a few counts (users, projects, terms,
-    translations, locales and API clients) and two settings, signed with its own
-    key. It never sends a name, an e-mail address, a project, a term, a
-    translation or a key. Turn it off here, or set
-    <code>TR_EVER_STATS_ENABLED=false</code> on the server and restart the API
-    (the setting is read at startup).
+    Once a day this installation sends a few counts (users, projects, terms, translations, locales and API clients) and two
+    settings, signed with its own key. It never sends a name, an e-mail address, a project, a term, a translation or a key.
+    Turn it off here, or set <code>TR_EVER_STATS_ENABLED=false</code> on the server and restart the API (the setting is read at startup).
   </p>
   @if (message) {
     <div class="alert alert-success">{{ message }}</div>
@@ -89,28 +86,11 @@
     <dd class="col-sm-8">{{ status.country }}</dd>
   </dl>
   <div class="d-flex flex-wrap mb-3">
-    <button
-      type="button"
-      class="btn btn-outline-primary btn-sm mr-2 mb-2"
-      [disabled]="busy"
-      (click)="showPreview()"
-    >
-      What is sent
-    </button>
-    <button
-      type="button"
-      class="btn btn-outline-primary btn-sm mr-2 mb-2"
-      [disabled]="busy || !status.enabled"
-      (click)="sendNow()"
-    >
+    <button type="button" class="btn btn-outline-primary btn-sm mr-2 mb-2" [disabled]="busy" (click)="showPreview()">What is sent</button>
+    <button type="button" class="btn btn-outline-primary btn-sm mr-2 mb-2" [disabled]="busy || !status.enabled" (click)="sendNow()">
       Send now
     </button>
-    <button
-      type="button"
-      class="btn btn-outline-danger btn-sm mb-2"
-      [disabled]="busy"
-      (click)="confirmingReset = true"
-    >
+    <button type="button" class="btn btn-outline-danger btn-sm mb-2" [disabled]="busy" (click)="confirmingReset = true">
       Reset instance identity
     </button>
   </div>
@@ -140,9 +120,7 @@
   }
   @if (preview) {
     <h6 class="font-serif">What is sent</h6>
-    <p class="small text-muted">
-      The report this installation would send now. Nothing was sent.
-    </p>
+    <p class="small text-muted">The report this installation would send now. Nothing was sent.</p>
     <pre class="bg-light p-2 small">{{ pretty(preview.payload) }}</pre>
   }
   <h6 class="font-serif">Last payload</h6>

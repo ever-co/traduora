@@ -4,9 +4,7 @@
     <div class="card-body">
       <h4 class="card-title font-serif">Check your inbox</h4>
       <p class="card-text mb-1">We sent a confirmation link to</p>
-      <p class="inbox-address font-mono" data-test="address">
-        {{ email || '…' }}
-      </p>
+      <p class="inbox-address font-mono" data-test="address">{{ email || '…' }}</p>
       <p class="card-text text-muted">Open it to confirm that this address is yours. Your projects open once it is confirmed.</p>
 
       @if (message) {

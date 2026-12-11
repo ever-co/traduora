@@ -18,10 +18,7 @@ describe('accountReadyGuard', () => {
   };
   const signedIn = (yes: boolean) => {
     const store = TestBed.inject(Store);
-    store.reset({
-      ...store.snapshot(),
-      auth: { ...store.snapshot().auth, isAuthenticated: yes },
-    });
+    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: yes } });
   };
 
   beforeEach(() => {

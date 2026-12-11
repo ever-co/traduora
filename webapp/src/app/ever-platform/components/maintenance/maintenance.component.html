@@ -15,9 +15,8 @@
   @if (view) {
     <p class="text-muted">
       An owner or admin of your organization can ask this installation, from app.ever.co, for a health report, a backup or a check of a backup.
-      Nothing runs unless your organization enabled maintenance operations there
-      <strong>and</strong> you allow them here, for that kind, inside one of your windows. Ever Platform receives the status, the version and sizes
-      only, never a path or a file name.
+      Nothing runs unless your organization enabled maintenance operations there <strong>and</strong> you allow them here, for that kind, inside one
+      of your windows. Ever Platform receives the status, the version and sizes only, never a path or a file name.
     </p>
     <form (ngSubmit)="save()" novalidate>
       <!-- Locked while a save runs: its answer replaces the form, so nothing typed meanwhile would be kept -->

@@ -4,10 +4,7 @@
     #focusTarget
     type="text"
     class="form-control form-control-sm rounded"
-    [ngClass]="{
-      'rounded-bl-0 is-editing': isEditing && !readOnly,
-      readonly: readOnly,
-    }"
+    [ngClass]="{ 'rounded-bl-0 is-editing': isEditing && !readOnly, readonly: readOnly }"
     [attr.aria-label]="ariaLabel"
     [value]="current"
     (input)="onInput($event.target.value)"

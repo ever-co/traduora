@@ -1,25 +1,16 @@
 <div>
   @if (selection) {
-    <div
-      class="card p-3 mb-3 d-flex flex-column justify-content-start align-items-start"
-    >
+    <div class="card p-3 mb-3 d-flex flex-column justify-content-start align-items-start">
       <p class="m-0 text-muted">Selected:</p>
-      <div
-        class="w-100 d-flex flex-row justify-content-between align-items-center"
-      >
-        <app-label
-          class="m-1 d-flex align-items-center justify-content-center"
-          [label]="selection"
-        ></app-label>
+      <div class="w-100 d-flex flex-row justify-content-between align-items-center">
+        <app-label class="m-1 d-flex align-items-center justify-content-center" [label]="selection"></app-label>
       </div>
     </div>
   }
   @if (availableLabels().length; as labelCount) {
     <div class="input-group input-group mb-3">
       <div class="input-group-prepend">
-        <span class="input-group-text"
-          ><i class="material-icons" aria-hidden="true">search</i></span
-        >
+        <span class="input-group-text"><i class="material-icons" aria-hidden="true">search</i></span>
       </div>
       <input
         id="labelsSearch"
@@ -34,16 +25,9 @@
     </div>
   }
   <div class="d-flex flex-column">
-    <div
-      class="list-group w-100 mb-2"
-      [ngStyle]="{ 'min-height': preserveHeight ? limit * 50 + 'px' : 0 }"
-    >
+    <div class="list-group w-100 mb-2" [ngStyle]="{ 'min-height': preserveHeight ? limit * 50 + 'px' : 0 }">
       @if (!loading && ((results$ | async) || defaultLabels()).length === 0) {
-        <div
-          class="m-0 alert alert-secondary d-flex justify-content-start align-items-center"
-        >
-          No labels available
-        </div>
+        <div class="m-0 alert alert-secondary d-flex justify-content-start align-items-center">No labels available</div>
       }
       @for (label of (results$ | async) || defaultLabels(); track label) {
         <button
@@ -53,17 +37,13 @@
           [attr.aria-pressed]="selection ? selection.id === label.id : false"
           (click)="select(label)"
         >
-          <app-label
-            class="m-1 d-flex align-items-center justify-content-center"
-            [label]="label"
-          ></app-label>
+          <app-label class="m-1 d-flex align-items-center justify-content-center" [label]="label"></app-label>
         </button>
       }
     </div>
     <div class="d-flex w-100 justify-content-end">
       <p class="text-sm text-muted m-0">
-        <span class="font-weight-bold">{{ availableLabels().length }}</span>
-        available labels
+        <span class="font-weight-bold">{{ availableLabels().length }}</span> available labels
       </p>
     </div>
   </div>

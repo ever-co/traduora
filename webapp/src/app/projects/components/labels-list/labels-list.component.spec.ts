@@ -38,10 +38,7 @@ describe('LabelsListComponent delete buttons', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LabelsListComponent);
-    Object.defineProperty(fixture.componentInstance, 'project$', {
-      value: of({ id: 'p1' }),
-      configurable: true,
-    });
+    Object.defineProperty(fixture.componentInstance, 'project$', { value: of({ id: 'p1' }), configurable: true });
     fixture.detectChanges();
     http.expectOne({ method: 'GET', url: `${projectUrl}/labels` }).flush({ data: labels });
     // The search box debounces its results

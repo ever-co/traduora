@@ -43,10 +43,7 @@ describe('AuthCallbackComponent', () => {
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: Store, useValue: { dispatch } },
-        {
-          provide: Router,
-          useValue: { navigate: jasmine.createSpy('navigate') },
-        },
+        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -78,12 +75,7 @@ describe('AuthCallbackComponent', () => {
     const action = dispatch.calls.mostRecent().args[0] as ReceiveAuthProviderCode;
     expect(action).toEqual(jasmine.any(ReceiveAuthProviderCode));
     expect(action.code).toBe('everid-code');
-    expect(action.oidc).toEqual({
-      provider: 'everid',
-      state,
-      nonce: pending.nonce,
-      code_verifier: pending.codeVerifier,
-    });
+    expect(action.oidc).toEqual({ provider: 'everid', state, nonce: pending.nonce, code_verifier: pending.codeVerifier });
     // Used once
     expect(sessionStorage.getItem(PENDING_AUTHORIZATION_KEY)).toBeNull();
   });
@@ -99,10 +91,7 @@ describe('AuthCallbackComponent', () => {
 
   it('returns where an Ever ID sign-in was started', async () => {
     const url = await TestBed.inject(AuthService).oidcAuthorizeUrl(everid, 'signin', '/ever-connect/provision');
-    createWith({
-      code: 'everid-code',
-      state: new URL(url).searchParams.get('state'),
-    });
+    createWith({ code: 'everid-code', state: new URL(url).searchParams.get('state') });
     const action = dispatch.calls.mostRecent().args[0] as ReceiveAuthProviderCode;
     expect(action.returnTo).toBe('/ever-connect/provision');
   });

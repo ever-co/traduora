@@ -1,12 +1,7 @@
 <ng-template #content let-modal>
   <div class="modal-header">
     <h4 class="modal-title font-serif">Assigned labels</h4>
-    <button
-      type="button"
-      class="close"
-      aria-label="Close"
-      (click)="modal.dismiss()"
-    >
+    <button type="button" class="close" aria-label="Close" (click)="modal.dismiss()">
       <i class="material-icons">close</i>
     </button>
   </div>
@@ -17,45 +12,21 @@
     <p class="text-muted">
       {{ hint }}
     </p>
-    <app-select-label
-      class="mb-5"
-      [labels]="availableLabels"
-      [exclude]="labels"
-      [limit]="5"
-      (selectLabel)="selectedLabel = $event"
-    >
+    <app-select-label class="mb-5" [labels]="availableLabels" [exclude]="labels" [limit]="5" (selectLabel)="selectedLabel = $event">
     </app-select-label>
   </div>
   <div class="modal-footer">
-    @if (true | can: "AddLabel" | async) {
-      <app-new-label
-        btnClass="bg-transparent"
-        [project]="project$ | async"
-        buttonLabel="Create a new label"
-      ></app-new-label>
+    @if (true | can: 'AddLabel' | async) {
+      <app-new-label btnClass="bg-transparent" [project]="project$ | async" buttonLabel="Create a new label"></app-new-label>
     }
     <div class="flex-1"></div>
-    <button
-      type="button"
-      class="btn btn-link no-underline"
-      (click)="modal.close()"
-      ngbAutofocus
-    >
-      Cancel
-    </button>
-    <button
-      type="button"
-      class="btn btn-primary"
-      (click)="confirmSelection()"
-      [disabled]="!isValid()"
-    >
-      Add selected
-    </button>
+    <button type="button" class="btn btn-link no-underline" (click)="modal.close()" ngbAutofocus>Cancel</button>
+    <button type="button" class="btn btn-primary" (click)="confirmSelection()" [disabled]="!isValid()">Add selected</button>
   </div>
 </ng-template>
 
 <div class="d-flex flex-row justify-content-start align-items-center flex-wrap">
-  @if (editable && (true | can: "EditLabel" | async)) {
+  @if (editable && (true | can: 'EditLabel' | async)) {
     <button
       (click)="open(content)"
       class="m-1 btn btn-sm btn-outline-secondary d-flex justify-content-center align-items-center"
