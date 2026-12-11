@@ -52,6 +52,13 @@ const holdsRecentPasswordResetLink = (user: User): boolean => {
   return moment().diff(sentAt) < cooldownMs;
 };
 
+/**
+ * A bcrypt hash of a random value, at the cost of the password hashes (10). A sign-in for an email no account has, or
+ * for an account without a password, checks its password against it, so that it takes about as long as one with a
+ * wrong password: the time of the answer does not tell whether an account has the email. Its result is never used.
+ */
+const DUMMY_PASSWORD_HASH = '$2b$10$h/G8MM/9oUVpmEfF5mR2QuX49jPEnry2nAqWjVo9uHmse2Lmbq8bu';
+
 const assertNotPublishedPassword = (password: string) => {
   if (isPublishedPassword(password)) {
     throw new PublishedPasswordException();
@@ -437,6 +444,11 @@ export class UserService {
     const user = await this.userRepo.findOneBy({ email: normalizedEmail });
 
     if (!user) {
+      // The same bcrypt work as a wrong password, so that the time does not tell either. Only for the password grant:
+      // a provider sign-in has no password, and its email comes from the provider
+      if (grantType === GrantType.Password) {
+        await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+      }
       throw new UnauthorizedException('invalid credentials');
     }
 
@@ -476,6 +488,8 @@ export class UserService {
   // The attempt was counted before this, so a wrong password or an account without one only throws
   private async handlePasswordAuthentication(user: User, password: string, userKey: string): Promise<void> {
     if (!user.encryptedPassword) {
+      // As long as a sign-in with a wrong password
+      await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
       throw new UnprocessableEntityException('No password for this user. Was this account created via a provider?');
     }
 
