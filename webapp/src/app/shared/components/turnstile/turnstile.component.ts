@@ -1,5 +1,16 @@
-import { NgIf } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, EventEmitter, Injectable, Input, NgZone, OnDestroy, Output, ViewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Injectable,
+  Input,
+  NgZone,
+  OnDestroy,
+  Output,
+  ViewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 
 /** The part of Cloudflare's `window.turnstile` this app uses (explicit rendering). */
 export interface TurnstileApi {
@@ -67,7 +78,9 @@ export class TurnstileLoader {
   selector: 'app-turnstile',
   template: `
     <div #slot class="turnstile-slot"></div>
-    <p *ngIf="unavailable" class="text-sm text-muted mb-0">The bot check could not load. Reload the page to try again</p>
+    @if (unavailable) {
+      <p class="text-sm text-muted mb-0">The bot check could not load. Reload the page to try again</p>
+    }
   `,
   styles: [
     `
@@ -76,7 +89,8 @@ export class TurnstileLoader {
       }
     `,
   ],
-  imports: [NgIf],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [],
 })
 export class TurnstileComponent implements AfterViewInit, OnDestroy {
   @Input({ required: true }) siteKey!: string;

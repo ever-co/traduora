@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { Observable } from 'rxjs';
 import { ProviderSignupConfirmation } from '../../models/identity';
@@ -11,13 +11,14 @@ import { AuthState, CancelProviderSignup, ConfirmProviderSignup } from '../../st
 @Component({
   standalone: false,
   selector: 'app-everid-confirm',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './everid-confirm.component.html',
 })
 export class EverIdConfirmComponent {
   @Select(AuthState.pendingSignup)
   pendingSignup$: Observable<ProviderSignupConfirmation | undefined>;
 
-  @Select(state => state.auth.isLoading)
+  @Select(state => state.auth?.isLoading)
   isLoading$: Observable<boolean>;
 
   readonly acceptedInvites = new Set<string>();

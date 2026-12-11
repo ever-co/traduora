@@ -1,7 +1,7 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { Navigate } from '@ngxs/router-plugin';
 import { Store } from '@ngxs/store';
-import * as _ from 'lodash';
+import _ from 'lodash';
 import { errorToMessage } from '../../../shared/util/api-error';
 import { ImportFormat, ImportResult, IMPORT_FORMATS } from '../../models/import';
 import { Locale } from '../../models/locale';
@@ -13,6 +13,7 @@ import { RefreshProjectStats } from '../../stores/projects.state';
   standalone: false,
   selector: 'app-import-locale',
   templateUrl: './import-locale.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./import-locale.component.css'],
 })
 export class ImportLocaleComponent implements OnChanges {

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, merge, Observable, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
 import { Locale } from '../../../projects/models/locale';
@@ -9,6 +9,7 @@ let nextSearchId = 0;
   standalone: false,
   selector: 'app-select-locale',
   templateUrl: './select-locale.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./select-locale.component.css'],
 })
 export class SelectLocaleComponent implements OnChanges {

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -57,7 +57,7 @@ describe('OrganizationMembersComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [OrganizationMembersComponent, NgxsModule.forRoot([AuthState, OrganizationsState])],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([])],
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);
@@ -214,7 +214,9 @@ describe('OrganizationMembersComponent', () => {
 
   it('shows the latest usage read, whatever order the answers come in', () => {
     const fixture = render('owner');
-    const component = fixture.componentInstance as unknown as { refreshUsage(): void };
+    const component = fixture.componentInstance as unknown as {
+      refreshUsage(): void;
+    };
     component.refreshUsage();
     component.refreshUsage();
     const [older, newer] = http.match(`${endpoint}/organizations/o1/usage`);

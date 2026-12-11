@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -40,7 +40,7 @@ describe('AuthCallbackComponent', () => {
     TestBed.configureTestingModule({
       declarations: [AuthCallbackComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: Store, useValue: { dispatch } },
         { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },

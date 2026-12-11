@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 
 /** Whether the page was served by a demo install (`TR_DEMO=true`): the API then adds this tag to index.html. */
@@ -13,6 +13,7 @@ export const isDemoInstall = (doc: Document = document): boolean =>
   standalone: false,
   selector: 'app-demo-banner',
   templateUrl: './demo-banner.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./demo-banner.component.css'],
 })
 export class DemoBannerComponent {

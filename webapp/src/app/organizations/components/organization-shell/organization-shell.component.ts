@@ -1,5 +1,5 @@
-import { AsyncPipe, NgIf } from '@angular/common';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -11,8 +11,9 @@ import { GetOrganizations, OrganizationsState, SetCurrentOrganization } from '..
 /** The frame of the organization pages (/orgs/:slug/...): the organization's name, its address and the tabs. */
 @Component({
   selector: 'app-organization-shell',
-  imports: [NgIf, AsyncPipe, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [AsyncPipe, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './organization-shell.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-shell.component.css'],
 })
 export class OrganizationShellComponent implements OnInit {

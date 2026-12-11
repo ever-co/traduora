@@ -1,4 +1,4 @@
-import { Component, ContentChild, Input, TemplateRef } from '@angular/core';
+import { Component, ContentChild, Input, TemplateRef, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { debounceTime, distinctUntilChanged, mergeMap, map } from 'rxjs/operators';
 
@@ -6,6 +6,7 @@ import { debounceTime, distinctUntilChanged, mergeMap, map } from 'rxjs/operator
   standalone: false,
   selector: 'app-search',
   templateUrl: './search.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./search.component.css'],
 })
 export class SearchComponent {
@@ -16,7 +17,7 @@ export class SearchComponent {
   key: (item: any) => string;
 
   @Input()
-  trackBy: (item: any) => any;
+  trackBy: (index: number, item: any) => any = (_index, item) => item;
 
   @Input()
   pageSize = 10;
@@ -58,4 +59,13 @@ export class SearchComponent {
   );
 
   searchResultsSize$ = this.searchResults$.pipe(map(results => (results ? results.length : 0)));
+
+  /**
+   * The key of a result in the `@for` of the template. `@for` keeps the track function it gets when the view is created,
+   * before the inputs are set: given `trackBy` itself it would key on the default (the object), and every reload of the
+   * list would rebuild every row, dropping edits in progress. This method reads the `trackBy` input on each call.
+   */
+  trackResult(index: number, result: unknown): unknown {
+    return this.trackBy(index, result);
+  }
 }

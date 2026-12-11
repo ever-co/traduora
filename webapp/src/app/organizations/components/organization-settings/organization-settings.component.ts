@@ -1,5 +1,4 @@
-import { NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,8 +13,9 @@ import { OrganizationEverConnectComponent } from '../organization-ever-connect/o
 /** /orgs/:slug/settings: the name and the address (owner, admin), and the transfer of ownership (owner). */
 @Component({
   selector: 'app-organization-settings',
-  imports: [NgIf, NgFor, ReactiveFormsModule, OrganizationEverConnectComponent],
+  imports: [ReactiveFormsModule, OrganizationEverConnectComponent],
   templateUrl: './organization-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-settings.component.css'],
 })
 export class OrganizationSettingsComponent implements OnInit {

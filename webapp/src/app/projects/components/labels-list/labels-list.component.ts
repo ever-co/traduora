@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
@@ -18,6 +18,7 @@ import { TAG_COLORS } from '../../models/label';
   standalone: false,
   selector: 'app-labels-list',
   templateUrl: './labels-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./labels-list.component.css'],
 })
 export class LabelsListComponent implements OnInit, OnDestroy {
@@ -30,7 +31,7 @@ export class LabelsListComponent implements OnInit, OnDestroy {
   @Select(ProjectLabelState.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.projectLabels.errorMessage)
+  @Select(state => state.projectLabels?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   newValue = '';

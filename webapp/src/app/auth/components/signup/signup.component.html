@@ -2,14 +2,20 @@
   <app-logo class="mb-4"></app-logo>
   <div class="card auth-card">
     <div class="card-body">
-      <div *ngIf="errorMessage$ | async as errorMessage" class="alert alert-danger">{{ errorMessage }}</div>
+      @if (errorMessage$ | async; as errorMessage) {
+        <div class="alert alert-danger">{{ errorMessage }}</div>
+      }
 
-      <div *ngIf="inviteOnly && !inviteToken" class="alert alert-warning">Traduora is currently invite-only</div>
+      @if (inviteOnly && !inviteToken) {
+        <div class="alert alert-warning">Traduora is currently invite-only</div>
+      }
 
-      <div *ngIf="settingsStatus === 'failed'" class="alert alert-danger" role="alert">
-        The sign-up form could not load its settings.
-        <button type="button" class="btn btn-link p-0 align-baseline" (click)="retrySettings()">Try again</button>
-      </div>
+      @if (settingsStatus === 'failed') {
+        <div class="alert alert-danger" role="alert">
+          The sign-up form could not load its settings.
+          <button type="button" class="btn btn-link p-0 align-baseline" (click)="retrySettings()">Try again</button>
+        </div>
+      }
 
       <h4 class="card-title font-serif">Create an account</h4>
 
@@ -26,7 +32,9 @@
             autocomplete="name"
           />
           <div class="invalid-feedback">
-            <div *ngIf="name.hasError('required')">Name is required</div>
+            @if (name.hasError('required')) {
+              <div>Name is required</div>
+            }
           </div>
         </div>
 
@@ -42,8 +50,12 @@
             autocomplete="email"
           />
           <div class="invalid-feedback">
-            <div *ngIf="email.hasError('required')">Email is required</div>
-            <div *ngIf="email.hasError('email')">Must be a valid email</div>
+            @if (email.hasError('required')) {
+              <div>Email is required</div>
+            }
+            @if (email.hasError('email')) {
+              <div>Must be a valid email</div>
+            }
           </div>
         </div>
 
@@ -60,62 +72,87 @@
             autocomplete="new-password"
           />
           <div class="invalid-feedback">
-            <div *ngIf="password.hasError('required')">Password is required</div>
-            <div *ngIf="password.hasError('minlength')">Password must be at least {{ passwordMinLength }} characters long</div>
+            @if (password.hasError('required')) {
+              <div>Password is required</div>
+            }
+            @if (password.hasError('minlength')) {
+              <div>Password must be at least {{ passwordMinLength }} characters long</div>
+            }
           </div>
         </div>
 
-        <div *ngIf="(saas$ | async) && !inviteToken" class="form-group">
-          <label for="organizationNameInput">Organization <span class="text-muted">(optional)</span></label>
-          <input
-            id="organizationNameInput"
-            class="form-control"
-            type="text"
-            formControlName="organizationName"
-            [placeholder]="organizationPlaceholder"
-            autocomplete="organization"
-            maxlength="80"
-          />
-          <small class="form-text text-muted">Your projects and team live here. You can rename it later</small>
-        </div>
-
-        <div *ngIf="settings?.legal as legal" class="form-group terms">
-          <div class="custom-control custom-checkbox">
+        @if ((saas$ | async) && !inviteToken) {
+          <div class="form-group">
+            <label for="organizationNameInput">Organization <span class="text-muted">(optional)</span></label>
             <input
-              id="acceptTermsInput"
-              class="custom-control-input"
-              type="checkbox"
-              formControlName="acceptTerms"
-              [ngClass]="{ 'is-invalid': acceptTerms.touched && acceptTerms.invalid }"
+              id="organizationNameInput"
+              class="form-control"
+              type="text"
+              formControlName="organizationName"
+              [placeholder]="organizationPlaceholder"
+              autocomplete="organization"
+              maxlength="80"
             />
-            <label class="custom-control-label" for="acceptTermsInput">
-              I agree to the <a [href]="legal.terms.url" target="_blank" rel="noopener">terms of service</a> and the
-              <a [href]="legal.privacy.url" target="_blank" rel="noopener">privacy policy</a>
-            </label>
+            <small class="form-text text-muted">Your projects and team live here. You can rename it later</small>
           </div>
-        </div>
+        }
 
-        <div *ngIf="settings?.turnstileSiteKey as siteKey" class="form-group">
-          <app-turnstile [siteKey]="siteKey" action="signup" (token)="turnstileToken = $event"></app-turnstile>
-        </div>
+        @if (settings?.legal; as legal) {
+          <div class="form-group terms">
+            <div class="custom-control custom-checkbox">
+              <input
+                id="acceptTermsInput"
+                class="custom-control-input"
+                type="checkbox"
+                formControlName="acceptTerms"
+                [ngClass]="{
+                  'is-invalid': acceptTerms.touched && acceptTerms.invalid,
+                }"
+              />
+              <label class="custom-control-label" for="acceptTermsInput">
+                I agree to the
+                <a [href]="legal.terms.url" target="_blank" rel="noopener">terms of service</a>
+                and the
+                <a [href]="legal.privacy.url" target="_blank" rel="noopener">privacy policy</a>
+              </label>
+            </div>
+          </div>
+        }
+
+        @if (settings?.turnstileSiteKey; as siteKey) {
+          <div class="form-group">
+            <app-turnstile [siteKey]="siteKey" action="signup" (token)="turnstileToken = $event"></app-turnstile>
+          </div>
+        }
 
         <button type="submit" [disabled]="!ready || (isLoading$ | async)" class="btn btn-primary w-100">Get started</button>
       </form>
 
-      <div *ngIf="(providers$ | async)?.length" class="text-center border-top mt-4">
-        <div class="mt-3" *ngFor="let provider of providers$ | async">
-          <app-sign-in-with [provider]="provider"></app-sign-in-with>
+      @if ((providers$ | async)?.length) {
+        <div class="text-center border-top mt-4">
+          @for (provider of providers$ | async; track provider) {
+            <div class="mt-3">
+              <app-sign-in-with [provider]="provider"></app-sign-in-with>
+            </div>
+          }
         </div>
-      </div>
+      }
     </div>
   </div>
   <div class="text-center mt-3">
-    <p *ngIf="inviteToken" class="text-sm">
-      Already have an account?
-      <a class="btn btn-link text-sm p-0" routerLink="/accept-invite" [queryParams]="{ invite: inviteToken, kind: inviteKind }"
-        >Sign in to accept the invitation</a
-      >
-    </p>
-    <p *ngIf="!inviteToken" class="text-sm">Already have an account? <a class="btn btn-link text-sm p-0" routerLink="/login">Sign in</a></p>
+    @if (inviteToken) {
+      <p class="text-sm">
+        Already have an account?
+        <a class="btn btn-link text-sm p-0" routerLink="/accept-invite" [queryParams]="{ invite: inviteToken, kind: inviteKind }"
+          >Sign in to accept the invitation</a
+        >
+      </p>
+    }
+    @if (!inviteToken) {
+      <p class="text-sm">
+        Already have an account?
+        <a class="btn btn-link text-sm p-0" routerLink="/login">Sign in</a>
+      </p>
+    }
   </div>
 </div>

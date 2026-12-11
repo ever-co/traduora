@@ -1,9 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AutoheightDirective } from './autoheight.directive';
 
 @Component({
   standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div [style.width.px]="width">
       <textarea appAutoheight [value]="value" style="width: 100%; box-sizing: border-box"></textarea>

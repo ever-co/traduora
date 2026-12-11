@@ -1,16 +1,20 @@
-<div *ngIf="errorMessage" class="mb-3">
-  <div class="alert alert-danger d-flex justify-content-start mb-0" role="alert">
-    <i class="material-icons mr-3" aria-hidden="true">warning</i>
-    <p class="m-0">{{ errorMessage }}</p>
+@if (errorMessage) {
+  <div class="mb-3">
+    <div class="alert alert-danger d-flex justify-content-start mb-0" role="alert">
+      <i class="material-icons mr-3" aria-hidden="true">warning</i>
+      <p class="m-0">{{ errorMessage }}</p>
+    </div>
   </div>
-</div>
-<div *ngIf="selectedLocaleAlreadyExists() && !result" class="mb-3">
-  <div class="alert alert-warning d-flex justify-content-start mb-3">
-    <i class="material-icons mr-3">warning</i>
-    <p class="m-0">Please note that if the destination locale already exists, the import will overwrite existing translations.</p>
+}
+@if (selectedLocaleAlreadyExists() && !result) {
+  <div class="mb-3">
+    <div class="alert alert-warning d-flex justify-content-start mb-3">
+      <i class="material-icons mr-3">warning</i>
+      <p class="m-0">Please note that if the destination locale already exists, the import will overwrite existing translations.</p>
+    </div>
   </div>
-</div>
-<ng-container *ngIf="result; else noResultTemplate">
+}
+@if (result) {
   <p>File imported successfully! Here's a summary of what changed:</p>
   <h5 class="display-5 mb-3">Terms</h5>
   <ul class="list-group mb-4">
@@ -27,36 +31,39 @@
       <span>Upserted</span><span class="mx-2 badge badge-secondary badge-pill"> {{ result.translations.upserted }} </span>
     </li>
   </ul>
-
   <hr />
-
   <div class="d-flex align-content-center justify-content-end">
     <button class="btn btn-link no-underline mr-3" (click)="reset()">Import another file</button>
     <button type="button" class="btn btn-primary" (click)="navigateToImportedLocale()" ngbAutofocus>Go to imported locale</button>
   </div>
-</ng-container>
-<ng-template #noResultTemplate>
-  <ng-container *ngIf="files && files.length > 0; else elseTemplate">
-    <div *ngIf="!hasExactlyOneFile()" class="alert alert-danger d-flex justify-content-start mb-3">
-      <i class="material-icons mr-3">warning</i>
-      <p class="m-0">You may only import one file at a time, please remove the additional files below.</p>
-    </div>
+} @else {
+  @if (files && files.length > 0) {
+    @if (!hasExactlyOneFile()) {
+      <div class="alert alert-danger d-flex justify-content-start mb-3">
+        <i class="material-icons mr-3">warning</i>
+        <p class="m-0">You may only import one file at a time, please remove the additional files below.</p>
+      </div>
+    }
     <p>Uploaded files</p>
     <ul class="list-group mb-3">
-      <li class="list-group-item d-flex" *ngFor="let file of files">
-        <i class="text-secondary material-icons mr-2">insert_drive_file</i>
-        <span class="flex-1">{{ file.name }}</span>
-        <button type="button" class="close" aria-label="Remove" (click)="removeFile(file)">
-          <i class="material-icons">close</i>
-        </button>
-      </li>
+      @for (file of files; track file) {
+        <li class="list-group-item d-flex">
+          <i class="text-secondary material-icons mr-2">insert_drive_file</i>
+          <span class="flex-1">{{ file.name }}</span>
+          <button type="button" class="close" aria-label="Remove" (click)="removeFile(file)">
+            <i class="material-icons">close</i>
+          </button>
+        </li>
+      }
     </ul>
     <div class="form-group">
       <label for="exportFormat">Select an import format</label>
       <div class="input-group">
         <select id="exportFormat" class="custom-select" [(ngModel)]="selectedFormat" [disabled]="loading">
           <option selected [value]="undefined">File format...</option>
-          <option *ngFor="let format of availableFormats" [ngValue]="format">{{ format.displayName }}</option>
+          @for (format of availableFormats; track format) {
+            <option [ngValue]="format">{{ format.displayName }}</option>
+          }
         </select>
       </div>
     </div>
@@ -71,15 +78,12 @@
         (selectLocale)="onSelectLocale($event)"
       ></app-select-locale>
     </div>
-
     <hr />
-
     <div class="d-flex align-content-center justify-content-end">
       <button type="button" class="btn btn-link no-underline mr-3" (click)="reset()" ngbAutofocus>Cancel</button>
       <button type="button" class="btn btn-primary" (click)="import()" [disabled]="!canImport()">Import</button>
     </div>
-  </ng-container>
-  <ng-template #elseTemplate>
+  } @else {
     <p>Please select the translation file to import below.</p>
     <div class="file-drop-area" appDropzone [class.hovering]="isHovering" (dropped)="dropFiles($event)" (hovered)="setHover($event)">
       <label for="file" class="text-secondary d-flex flex-column flex-md-row justify-content-center align-items-center">
@@ -89,5 +93,5 @@
       </label>
       <input id="file" class="inputfile" type="file" (change)="dropFiles($event.target.files)" />
     </div>
-  </ng-template>
-</ng-template>
+  }
+}

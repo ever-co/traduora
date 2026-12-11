@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { BehaviorSubject, combineLatest, defer, Observable, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map, startWith, switchMap, tap } from 'rxjs/operators';
@@ -14,6 +14,7 @@ import { FormControl } from '@angular/forms';
   standalone: false,
   selector: 'app-terms-list',
   templateUrl: './terms-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./terms-list.component.css'],
 })
 export class TermsListComponent implements OnInit, OnDestroy {
@@ -26,7 +27,7 @@ export class TermsListComponent implements OnInit, OnDestroy {
   @Select(ProjectLabelState.labels)
   projectLabels$: Observable<Label[]>;
 
-  @Select(state => state.terms.isLoading)
+  @Select(state => state.terms?.isLoading)
   isLoading$: Observable<boolean>;
 
   // A failed label of a term writes its error to the labels store (the dialog that picked the label is closed by then)

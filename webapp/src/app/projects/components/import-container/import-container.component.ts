@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Select, Store } from '@ngxs/store';
 import { Observable, Subscription } from 'rxjs';
@@ -13,6 +13,7 @@ import { ClearMessages, GetKnownLocales, GetProjectLocales, TranslationsState } 
   standalone: false,
   selector: 'app-import-container',
   templateUrl: './import-container.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./import-container.component.css'],
 })
 export class ImportContainerComponent implements OnInit, OnDestroy {

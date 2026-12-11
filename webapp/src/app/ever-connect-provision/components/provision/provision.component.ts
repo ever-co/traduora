@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { Subscription } from 'rxjs';
@@ -53,6 +53,7 @@ type Step = 'loading' | 'missing' | 'confirm' | 'created' | 'exists' | 'refused'
 @Component({
   standalone: false,
   selector: 'app-ever-connect-provision',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './provision.component.html',
 })
 export class ProvisionComponent implements OnInit, OnDestroy {

@@ -8,7 +8,7 @@
         </p>
       </div>
 
-      <ng-container *ngIf="canEdit; else elseTemplate">
+      @if (canEdit) {
         <div ngbDropdown class="d-flex" placement="bottom-right">
           <button
             type="button"
@@ -19,26 +19,28 @@
             {{ projectClient.role | titlecase }}
           </button>
           <div ngbDropdownMenu>
-            <button *ngFor="let role of projectRoles" class="dropdown-item" (click)="edit.emit(withRole(projectClient, role))">
-              {{ role | titlecase }}
-            </button>
+            @for (role of projectRoles; track role) {
+              <button class="dropdown-item" (click)="edit.emit(withRole(projectClient, role))">
+                {{ role | titlecase }}
+              </button>
+            }
           </div>
         </div>
-      </ng-container>
-      <ng-template #elseTemplate>
+      } @else {
         <span class="badge badge-secondary">{{ projectClient.role | titlecase }}</span>
-      </ng-template>
+      }
 
-      <button
-        *ngIf="canDelete"
-        type="button"
-        class="ml-3 btn bg-transparent text-dark btn-sm"
-        style="max-height: 2rem"
-        [attr.aria-label]="'Revoke API client ' + projectClient.name"
-        (click)="remove.emit(projectClient)"
-      >
-        <i class="material-icons" style="font-size: 1.25rem" aria-hidden="true">close</i>
-      </button>
+      @if (canDelete) {
+        <button
+          type="button"
+          class="ml-3 btn bg-transparent text-dark btn-sm"
+          style="max-height: 2rem"
+          [attr.aria-label]="'Revoke API client ' + projectClient.name"
+          (click)="remove.emit(projectClient)"
+        >
+          <i class="material-icons" style="font-size: 1.25rem" aria-hidden="true">close</i>
+        </button>
+      }
     </div>
 
     <div class="d-flex flex-row h-100 w-100 justify-content-start align-items-center py-3">

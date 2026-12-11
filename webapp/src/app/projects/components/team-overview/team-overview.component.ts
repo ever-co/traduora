@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { sortBy } from 'lodash';
 import { combineLatest, Observable, Subscription } from 'rxjs';
@@ -27,6 +27,7 @@ import { ProjectsState } from '../../stores/projects.state';
   standalone: false,
   selector: 'app-team-overview',
   templateUrl: './team-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./team-overview.component.css'],
 })
 export class TeamOverviewComponent implements OnInit, OnDestroy {

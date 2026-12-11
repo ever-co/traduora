@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { Component, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { Select, Store } from '@ngxs/store';
@@ -11,6 +11,7 @@ import { AddProjectInvite, ClearMessages, ProjectInviteState } from '../../store
   standalone: false,
   selector: 'app-add-team-member',
   templateUrl: './add-team-member.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./add-team-member.component.css'],
 })
 export class AddTeamMemberComponent implements OnDestroy {
@@ -21,7 +22,7 @@ export class AddTeamMemberComponent implements OnDestroy {
   projectId: string;
 
   // Inviting goes through the invite state, so its errors and progress are the ones to show
-  @Select(state => state.projectInvites.errorMessage)
+  @Select(state => state.projectInvites?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   @Select(ProjectInviteState.isLoading)

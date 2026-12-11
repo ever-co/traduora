@@ -1,14 +1,15 @@
 <div class="h-100 w-100 p-4 container overflow-auto">
   <form class="card org-new" [formGroup]="form" (ngSubmit)="create()" novalidate>
     <h4 class="font-serif mb-1">New organization</h4>
-    <p class="text-muted mb-4" *ngIf="(organizations$ | async)?.length === 0; else more">
-      You are not in an organization yet. Create one to start a project, then invite your team.
-    </p>
-    <ng-template #more>
+    @if ((organizations$ | async)?.length === 0) {
+      <p class="text-muted mb-4">You are not in an organization yet. Create one to start a project, then invite your team.</p>
+    } @else {
       <p class="text-muted mb-4">An organization has its own projects, members and plan. You become its owner.</p>
-    </ng-template>
+    }
 
-    <div *ngIf="errorMessage$ | async as errorMessage" class="alert alert-danger">{{ errorMessage }}</div>
+    @if (errorMessage$ | async; as errorMessage) {
+      <div class="alert alert-danger">{{ errorMessage }}</div>
+    }
 
     <div class="form-group">
       <label for="newOrgName">Name</label>

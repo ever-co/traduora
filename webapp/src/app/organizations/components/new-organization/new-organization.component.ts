@@ -1,5 +1,5 @@
-import { AsyncPipe, NgIf } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -11,8 +11,9 @@ import { ClearOrganizationMessages, CreateOrganization, GetOrganizations, Organi
 /** /orgs/new: another organization, with the person as its owner on the Starter plan. */
 @Component({
   selector: 'app-new-organization',
-  imports: [NgIf, AsyncPipe, ReactiveFormsModule, RouterLink],
+  imports: [AsyncPipe, ReactiveFormsModule, RouterLink],
   templateUrl: './new-organization.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./new-organization.component.css'],
 })
 export class NewOrganizationComponent implements OnInit, OnDestroy {

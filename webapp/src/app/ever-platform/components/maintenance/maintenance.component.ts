@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import {
   EverManagedOperation,
   EverManagedUpdate,
@@ -74,6 +74,7 @@ const HISTORY_SHOWN = 10;
 @Component({
   standalone: false,
   selector: 'app-ever-platform-maintenance',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './maintenance.component.html',
 })
 export class MaintenanceComponent implements OnInit {
