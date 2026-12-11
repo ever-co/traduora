@@ -238,7 +238,16 @@ describe('Upgrade to organizations (e2e)', () => {
         await dataSource.getRepository(OrganizationUser).delete({ organizationId: existing.id });
         await dataSource.getRepository(Organization).delete({ id: existing.id });
       }
-      const [one, two] = await Promise.all([signupTestUser(app, `race-${round}-one@test.com`), signupTestUser(app, `race-${round}-two@test.com`)]);
+      // Both settle before the round ends, so that a failed one leaves no request running into the next round
+      const settled = await Promise.allSettled([
+        signupTestUser(app, `race-${round}-one@test.com`),
+        signupTestUser(app, `race-${round}-two@test.com`),
+      ]);
+      const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+      if (failed) {
+        throw failed.reason;
+      }
+      const [one, two] = settled.map(result => (result as PromiseFulfilledResult<TestingUser>).value);
       const organizations = await dataSource.getRepository(Organization).find();
       expect(organizations.map(o => [o.slug, o.isDefault])).toEqual([['default', true]]);
       expect([...(await roleOf(one)), ...(await roleOf(two))].sort(byText)).toEqual(['member', 'owner']);
