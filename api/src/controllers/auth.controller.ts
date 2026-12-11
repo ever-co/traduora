@@ -430,16 +430,21 @@ export class AuthController {
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request reset password email' })
-  @ApiResponse({ status: HttpStatus.OK, description: 'Email sent' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Request taken; a reset link is emailed when an account has this email (the answer is the same either way)',
+  })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Bad request; turnstile_failed (bot check)' })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'No user with such email found' })
   async forgotPassword(@Body() payload: ForgotPasswordRequest, @Ip() ip: string) {
     // Before the account is looked up: a request that fails the bot check learns nothing about the email
     await this.turnstile.assertHuman(payload.turnstileToken, ip, 'forgot-password');
-    const { user, token } = await this.userService.forgotPassword(payload.email);
-    // No token while a link sent moments ago still works: the answer is the same, so it does not tell
-    if (token) {
-      this.mailService.passwordResetToken(user, token);
+    const reset = await this.userService.forgotPassword(payload.email);
+    // Nothing to send for an unknown email, or while a link sent moments ago still works: the answer is the same, so it
+    // tells neither whether an account has this email nor whether an email went out
+    if (reset) {
+      // Not awaited: waiting for the mail server would make the answer slower when an account has the email. The send
+      // never rejects (MailService logs a failure)
+      void this.mailService.passwordResetToken(reset.user, reset.token);
     }
   }
 

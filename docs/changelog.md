@@ -8,6 +8,13 @@ To download the source code for each release, check out [GitHub](https://github.
 
 ## next
 
+- Password reset API: `POST /api/v1/auth/forgot-password` answers 200 with the same body whether or not an account has
+  the email, and sends an email only when one does. Before, an unknown email was answered 404 "No user with such email
+  found", so anyone could check whether an email has an account here (VulDB submission 1121962). The token is now made
+  and hashed before the account is looked up, so an unknown email takes about as long to answer as a known one. The web
+  app's message after the request says a link is on its way if an account uses the email, instead of saying one was
+  sent. A client that took 404 to mean "no account" now gets 200 for it
+
 - Organizations (SaaS mode): removing a member also ends their pending invitation to the organization. Before, someone
   who had joined through a project invite kept it, and accepting it after the removal made them a member again with
   its role. An owner or admin who loses that role while a role change, a removal, an invitation or a revoke of theirs

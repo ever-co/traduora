@@ -140,20 +140,15 @@ export class UserService {
   }
 
   /**
-   * Makes a new password reset token for the account with this email and returns it, to be emailed. While the account
-   * holds a link sent less than TR_PASSWORD_RESET_COOLDOWN seconds ago, that link stays the one that works and no token
-   * is returned: whoever knows the email can neither flood its owner with reset emails nor void the link they got.
+   * Makes a new password reset token for the account with this email and returns it with the account, to be emailed.
+   * Returns null when no email is to be sent: no account has this email, or the account holds a link sent less than
+   * TR_PASSWORD_RESET_COOLDOWN seconds ago, which stays the one that works. Whoever knows the email can neither flood
+   * its owner with reset emails nor void the link they got, and the caller answers both cases the same way, so the
+   * answer does not tell whether an account exists.
    */
-  async forgotPassword(email: string): Promise<{ user: User; token: string | null }> {
-    const normalizedEmail = normalizeEmail(email);
-    const user = await this.userRepo.findOneOrFail({
-      where: { email: normalizedEmail },
-    });
-
-    if (holdsRecentPasswordResetLink(user)) {
-      return { user, token: null };
-    }
-
+  async forgotPassword(email: string): Promise<{ user: User; token: string } | null> {
+    // The token and its hash are made before the account is looked up, on every request: bcrypt takes most of the time
+    // of a request, so an unknown email, an account in its cooldown and one that gets a new link take about as long
     const token = await new Promise<string>((resolve, reject) => {
       crypto.randomBytes(32, (err, buf) => {
         if (err) {
@@ -163,9 +158,15 @@ export class UserService {
         }
       });
     });
+    const encryptedPasswordResetToken = Buffer.from(await bcrypt.hash(token, 10), 'utf-8');
+
+    const user = await this.userRepo.findOneBy({ email: normalizeEmail(email) });
+    if (!user || holdsRecentPasswordResetLink(user)) {
+      return null;
+    }
 
     const changes = {
-      encryptedPasswordResetToken: Buffer.from(await bcrypt.hash(token, 10), 'utf-8'),
+      encryptedPasswordResetToken,
       passwordResetExpires: moment().add(PASSWORD_RESET_VALID_HOURS, 'hours').toDate(),
     };
 
@@ -177,12 +178,10 @@ export class UserService {
       { id: user.id, email: user.email, encryptedPasswordResetToken: user.encryptedPasswordResetToken ?? IsNull() },
       changes,
     );
+    // Not written: the email changed meanwhile (no email then, as for an unknown address), or another request replaced
+    // the token meanwhile and its email is the one that goes out
     if (!affected) {
-      if (!(await this.userRepo.findOneBy({ id: user.id, email: user.email }))) {
-        throw new NotFoundException('user not found');
-      }
-      // Another request replaced the token meanwhile: its email is the one that goes out
-      return { user, token: null };
+      return null;
     }
 
     return { user: { ...user, ...changes }, token };
