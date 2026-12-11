@@ -224,12 +224,15 @@ describe('Upgrade to organizations (e2e)', () => {
     expect(await dataSource.getRepository(Organization).count()).toBe(1);
   });
 
-  it('makes a missing default organization once, inside the transaction of the first sign-ups', async () => {
-    await dataSource.dropDatabase();
-    await dataSource.runMigrations();
+  describe('two first sign-ups at the same moment', () => {
+    beforeAll(async () => {
+      await dataSource.dropDatabase();
+      await dataSource.runMigrations();
+    });
+
     // Several rounds: the two sign-ups only collide when one inserts the organization between the other's insert and
     // its read of the row, which deadlocked MySQL (503 Busy to one of them) once every few CI runs of a single round
-    for (let round = 1; round <= 8; round++) {
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])('make a missing default organization once, inside their transactions (round %i)', async round => {
       const existing = await dataSource.getRepository(Organization).findOneBy({ isDefault: true });
       if (existing) {
         await dataSource.getRepository(OrganizationUser).delete({ organizationId: existing.id });
@@ -239,7 +242,7 @@ describe('Upgrade to organizations (e2e)', () => {
       const organizations = await dataSource.getRepository(Organization).find();
       expect(organizations.map(o => [o.slug, o.isDefault])).toEqual([['default', true]]);
       expect([...(await roleOf(one)), ...(await roleOf(two))].sort(byText)).toEqual(['member', 'owner']);
-    }
+    });
   });
 
   it('gives an empty database its default organization, which the first account owns', async () => {
