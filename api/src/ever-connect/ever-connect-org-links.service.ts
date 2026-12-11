@@ -401,7 +401,6 @@ export class EverConnectOrgLinksService {
    * that was interrupted, or from a link of an earlier connection. Answers the claim token.
    */
   private async claim(organizationId: string, started: EverConnectConnection): Promise<string> {
-    const now = Date.now();
     const token = randomUUID();
     const registryInstanceId = started.registryInstanceId;
     // Under the connection's row, locked for share: a disconnect or a revocation (which change that row and end every
@@ -421,6 +420,8 @@ export class EverConnectOrgLinksService {
       // MySQL when InnoDB still held the row deleted and unpurged: each locked that row (or the gap the lock moved to once
       // the row was purged), for the update or for the insert's duplicate check, and each then waited for the other's
       await lockOrganization(manager, organizationId);
+      // The claim's time is read once it holds the lock: a claim that waited long is not stored as already stale
+      const now = Date.now();
       const { affected } = await manager
         .createQueryBuilder()
         .update(EverConnectOrgLink)
