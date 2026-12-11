@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import { HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -81,8 +82,10 @@ describe('OrganizationEverConnectComponent', () => {
   it('says since when the organization is connected, and leaves the date out when there is none', () => {
     const sentence = (fixture: ComponentFixture<OrganizationEverConnectComponent>) =>
       testId(fixture, 'ever-connect-linked').nativeElement.textContent.replace(/\s+/g, ' ').trim();
+    // The page shows the date in the browser's time zone
+    const since = formatDate(linked.link.linkedAt, 'mediumDate', 'en-US');
     expect(sentence(render(req => req.flush({ data: linked })))).toBe(
-      'Acme Translations is connected to the Ever organization ever.co/acme since Dec 6, 2026. Ever Platform shows Ever Traduora as in use there.',
+      `Acme Translations is connected to the Ever organization ever.co/acme since ${since}. Ever Platform shows Ever Traduora as in use there.`,
     );
     const undated: OrganizationEverConnect = { ...linked, link: { ...linked.link, linkedAt: null } };
     expect(sentence(render(req => req.flush({ data: undated })))).toBe(
