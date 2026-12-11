@@ -53,11 +53,12 @@ const holdsRecentPasswordResetLink = (user: User): boolean => {
 };
 
 /**
- * A bcrypt hash of a random value, at the cost of the password hashes (10). A sign-in for an email no account has, or
- * for an account without a password, checks its password against it, so that it takes about as long as one with a
- * wrong password: the time of the answer does not tell whether an account has the email. Its result is never used.
+ * A bcrypt hash of a random value, made once at start-up at the cost of the password hashes (10). A sign-in for an email
+ * no account has, or for an account without a password, checks its password against it, so that it takes about as long
+ * as one with a wrong password: the time of the answer does not tell whether an account has the email. Its result is
+ * never used. Made here rather than written in the code, so that no password hash is in the source.
  */
-const DUMMY_PASSWORD_HASH = '$2b$10$h/G8MM/9oUVpmEfF5mR2QuX49jPEnry2nAqWjVo9uHmse2Lmbq8bu';
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
 
 const assertNotPublishedPassword = (password: string) => {
   if (isPublishedPassword(password)) {
