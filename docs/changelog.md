@@ -37,6 +37,11 @@ To download the source code for each release, check out [GitHub](https://github.
   hash of the same cost made at start-up. This evens out the bcrypt work, which takes most of a sign-in's time; a known
   account still makes a few database writes that an unknown email does not, and an account at its attempt limit still
   answers 429, which an unknown email never gets. The answers and the counting of sign-in attempts are unchanged
+- Ever Platform organization links on MySQL: two link requests for one organization at the same moment no longer
+  deadlock (one answered 503) when the organization's row was deleted but InnoDB had not purged it yet. The link
+  requests of one organization now take its row one at a time, under the organization's lock, and a request that waited
+  sees the row as the other one left it. Seen in the API's two-process lock tests, which delete the row between rounds.
+  The answers are unchanged on every database
 
 ## 0.26.0
 

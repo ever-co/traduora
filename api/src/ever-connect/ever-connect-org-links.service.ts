@@ -8,6 +8,7 @@ import { EverConnectOrgLink, unlinkedOrgLink } from '../entity/ever-connect-org-
 import { EverPlatformException } from '../errors';
 import { EverInstanceKeyError } from '../ever-instance/key-wrap';
 import { isUniqueViolation } from '../services/ever-id-session.service';
+import { lockOrganization } from '../services/organization/organization-membership';
 import { readCommittedTransaction } from '../utils/database-locks';
 import { DbType, isDbType } from '../utils/database-type-helper';
 import { EverConnectAuditService } from './ever-connect-audit.service';
@@ -414,9 +415,12 @@ export class EverConnectOrgLinksService {
       if (!sameConnection(current, started)) {
         throw refuse(HttpStatus.CONFLICT, 'not_connected', 'This installation was disconnected from Ever Platform meanwhile');
       }
-      // The row is locked for update only, never for share first: MySQL's INSERT IGNORE of a row that exists locks it for
-      // share, and two claims that each held it so deadlocked when each then updated it. An update that waited for another
-      // claim sees the row as that claim committed it
+      // Claims of one organization run one at a time, under the organization's lock, taken before any lock on its link row
+      // (as deleting the organization does) and after the connection's (nothing locks an organization and then the
+      // connection). A claim that waited sees the row as the other one committed it. Without it, two claims deadlocked on
+      // MySQL when InnoDB still held the row deleted and unpurged: each locked that row (or the gap the lock moved to once
+      // the row was purged), for the update or for the insert's duplicate check, and each then waited for the other's
+      await lockOrganization(manager, organizationId);
       const { affected } = await manager
         .createQueryBuilder()
         .update(EverConnectOrgLink)
@@ -430,8 +434,7 @@ export class EverConnectOrgLinksService {
         .execute();
       if (affected) return true;
       if (await manager.findOne(EverConnectOrgLink, { where: { organizationId } })) return false;
-      // The organization's first claim adds its row, taken. A claim that adds it at the same moment adds nothing (it waits
-      // for the other one), and the row keeps the other claim's token
+      // The organization's first claim adds its row, taken
       await manager
         .createQueryBuilder()
         .insert()
