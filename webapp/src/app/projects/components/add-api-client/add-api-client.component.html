@@ -7,7 +7,9 @@
       </button>
     </div>
     <div class="modal-body">
-      <app-error-message *ngIf="errorMessage$ | async as errorMessage" [message]="errorMessage"></app-error-message>
+      @if (errorMessage$ | async; as errorMessage) {
+        <app-error-message [message]="errorMessage"></app-error-message>
+      }
       <div class="form-group">
         <label for="nameInput">Name</label>
         <input
@@ -21,7 +23,9 @@
         />
 
         <div class="invalid-feedback">
-          <div *ngIf="name.getError('required')">Name is required.</div>
+          @if (name.getError('required')) {
+            <div>Name is required.</div>
+          }
         </div>
       </div>
 
@@ -29,7 +33,9 @@
         <label for="projectRole">Project role</label>
         <div class="input-group">
           <select id="projectRole" class="custom-select" formControlName="role">
-            <option *ngFor="let role of projectRoles" [ngValue]="role">{{ role | titlecase }}</option>
+            @for (role of projectRoles; track role) {
+              <option [ngValue]="role">{{ role | titlecase }}</option>
+            }
           </select>
         </div>
       </div>
@@ -47,27 +53,24 @@
   </div>
 
   <div class="modal-body">
-    <ng-container *ngIf="client; else elseTemplate">
+    @if (client) {
       <p>
-        Below is your API client's ID and secret. The secret will <strong>only be shown once</strong>, store it safely as there is no way to recover
-        it afterwards!
+        Below is your API client's ID and secret. The secret will
+        <strong>only be shown once</strong>, store it safely as there is no way to recover it afterwards!
       </p>
-
       <div class="d-flex flex-row h-100 w-100 justify-content-between align-items-center py-3">
         <p class="text-dark m-0 mr-3">Client ID:</p>
         <span class="bg-light text-dark rounded p-1 mr-3">{{ client.id }}</span>
         <button class="btn btn-dark btn-sm" (click)="copyToClipboard(client.id)">Copy</button>
       </div>
-
       <div class="d-flex flex-row h-100 w-100 justify-content-between align-items-center py-3">
         <p class="text-dark m-0 mr-3">Secret:</p>
         <span class="bg-light text-dark rounded p-1 mr-3">{{ client.secret }}</span>
         <button class="btn btn-dark btn-sm" (click)="copyToClipboard(client.secret)">Copy</button>
       </div>
-    </ng-container>
-    <ng-template #elseTemplate>
+    } @else {
       <p>Something went wrong while retrying the newly created API client, please try again or contact us if the problem persists</p>
-    </ng-template>
+    }
   </div>
 
   <div class="modal-footer">

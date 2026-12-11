@@ -20,7 +20,7 @@ describe('SearchComponent', () => {
     const component = fixture.componentInstance;
     component.items = of([{ name: 'greeting' }, { name: 'farewell' }]);
     component.key = item => item.name;
-    component.trackBy = item => item.name;
+    component.trackBy = (_index, item) => item.name;
     if (placeholder !== undefined) {
       component.placeholder = placeholder;
     }

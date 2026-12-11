@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Navigate } from '@ngxs/router-plugin';
 import { Select, Store } from '@ngxs/store';
@@ -44,6 +44,7 @@ interface TranslationView {
   standalone: false,
   selector: 'app-translations-list',
   templateUrl: './translations-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./translations-list.component.css'],
 })
 export class TranslationsListComponent implements OnInit, OnDestroy {
@@ -62,7 +63,7 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
   @Select(TranslationsState.projectLocales)
   projectLocales$: Observable<ProjectLocale[]>;
 
-  @Select(state => state.terms.isLoading)
+  @Select(state => state.terms?.isLoading)
   isLoading$: Observable<boolean>;
 
   // A failed save writes its error to the translations store, a failed load of the terms to the terms store,
@@ -203,15 +204,15 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
   // The list shows a label change before the API answers: when it fails, the locale is loaded again,
   // so a label that was not added (or removed) does not look saved and can be picked again
   labelTranslation(projectId, termId, label, localeCode) {
-    this.store
-      .dispatch(new LabelTranslation(projectId, label, termId, localeCode))
-      .subscribe({ error: () => this.store.dispatch(new GetTranslations(projectId, localeCode)) });
+    this.store.dispatch(new LabelTranslation(projectId, label, termId, localeCode)).subscribe({
+      error: () => this.store.dispatch(new GetTranslations(projectId, localeCode)),
+    });
   }
 
   unlabelTranslation(projectId, termId, label, localeCode) {
-    this.store
-      .dispatch(new UnlabelTranslation(projectId, label, termId, localeCode))
-      .subscribe({ error: () => this.store.dispatch(new GetTranslations(projectId, localeCode)) });
+    this.store.dispatch(new UnlabelTranslation(projectId, label, termId, localeCode)).subscribe({
+      error: () => this.store.dispatch(new GetTranslations(projectId, localeCode)),
+    });
   }
 
   concatLabels(view: TranslationView) {

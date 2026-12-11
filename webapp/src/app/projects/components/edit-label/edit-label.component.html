@@ -6,7 +6,9 @@
         <i class="material-icons">close</i>
       </button>
     </div>
-    <app-error-message class="mt-1" *ngIf="errorMessage$ | async as errorMessage" [message]="errorMessage"></app-error-message>
+    @if (errorMessage$ | async; as errorMessage) {
+      <app-error-message class="mt-1" [message]="errorMessage"></app-error-message>
+    }
   </div>
 
   <div class="modal-body">
@@ -25,8 +27,12 @@
           autocomplete="off"
         />
         <div class="invalid-feedback">
-          <div *ngIf="value.getError('required')">Value is required.</div>
-          <div *ngIf="value.getError('pattern')">Cannot be only whitespace.</div>
+          @if (value.getError('required')) {
+            <div>Value is required.</div>
+          }
+          @if (value.getError('pattern')) {
+            <div>Cannot be only whitespace.</div>
+          }
         </div>
       </div>
 
@@ -45,8 +51,12 @@
               autocomplete="off"
             />
             <div class="invalid-feedback">
-              <div *ngIf="color.getError('required')">Color value is required.</div>
-              <div *ngIf="color.getError('pattern')">Invalid HEX color.</div>
+              @if (color.getError('required')) {
+                <div>Color value is required.</div>
+              }
+              @if (color.getError('pattern')) {
+                <div>Invalid HEX color.</div>
+              }
             </div>
           </span>
           <button

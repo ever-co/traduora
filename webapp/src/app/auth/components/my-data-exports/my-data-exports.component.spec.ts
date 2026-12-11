@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -35,7 +35,7 @@ describe('MyDataExportsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       declarations: [MyDataExportsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
       schemas: [NO_ERRORS_SCHEMA],
     });
     http = TestBed.inject(HttpTestingController);
@@ -111,18 +111,30 @@ describe('MyDataExportsComponent', () => {
   });
 
   it('names the file after the day the export was made and its id only', () => {
-    expect(exportFileName({ jobId: 'a/b..c', createdAt: made, expiresAt: made + 7 * day })).toBe('traduora-export-2026-11-18-abc.json');
+    expect(
+      exportFileName({
+        jobId: 'a/b..c',
+        createdAt: made,
+        expiresAt: made + 7 * day,
+      }),
+    ).toBe('traduora-export-2026-11-18-abc.json');
   });
 });
 
 describe('EverPlatformService.myExports', () => {
   /** The service over an HttpClient that fails every request with `error`. */
-  const failingWith = (error: HttpErrorResponse) => new EverPlatformService({ get: () => throwError(() => error) } as unknown as HttpClient);
+  const failingWith = (error: HttpErrorResponse) =>
+    new EverPlatformService({
+      get: () => throwError(() => error),
+    } as unknown as HttpClient);
 
   const answer = (service: EverPlatformService) => {
     let result: unknown = 'unset';
     let failed: unknown = null;
-    service.myExports().subscribe({ next: value => (result = value), error: error => (failed = error) });
+    service.myExports().subscribe({
+      next: value => (result = value),
+      error: error => (failed = error),
+    });
     return { result, failed };
   };
 
@@ -131,13 +143,25 @@ describe('EverPlatformService.myExports', () => {
     const parseError = new HttpErrorResponse({
       status: 200,
       statusText: 'OK',
-      error: { error: new SyntaxError('Unexpected token <'), text: '<!doctype html>' },
+      error: {
+        error: new SyntaxError('Unexpected token <'),
+        text: '<!doctype html>',
+      },
     });
-    expect(answer(failingWith(parseError))).toEqual({ result: null, failed: null });
+    expect(answer(failingWith(parseError))).toEqual({
+      result: null,
+      failed: null,
+    });
   });
 
   it('passes other errors on', () => {
-    const serverError = new HttpErrorResponse({ status: 500, statusText: 'Server Error' });
-    expect(answer(failingWith(serverError))).toEqual({ result: 'unset', failed: serverError });
+    const serverError = new HttpErrorResponse({
+      status: 500,
+      statusText: 'Server Error',
+    });
+    expect(answer(failingWith(serverError))).toEqual({
+      result: 'unset',
+      failed: serverError,
+    });
   });
 });

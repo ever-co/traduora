@@ -1,5 +1,5 @@
-import { NgClass, NgIf } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { NgClass } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -19,8 +19,9 @@ import { GetUserInfo, Logout, SetUserInfo } from '../../stores/auth.state';
  */
 @Component({
   selector: 'app-check-inbox',
-  imports: [NgIf, NgClass, ReactiveFormsModule, SharedModule],
+  imports: [NgClass, ReactiveFormsModule, SharedModule],
   templateUrl: './check-inbox.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./check-inbox.component.css'],
 })
 export class CheckInboxComponent implements OnInit {
@@ -32,7 +33,9 @@ export class CheckInboxComponent implements OnInit {
   changing = false;
   message: { kind: 'info' | 'error'; text: string } | undefined;
 
-  readonly emailForm = this.fb.group({ email: ['', [Validators.required, Validators.email]] });
+  readonly emailForm = this.fb.group({
+    email: ['', [Validators.required, Validators.email]],
+  });
 
   constructor(
     private readonly authService: AuthService,
@@ -50,7 +53,10 @@ export class CheckInboxComponent implements OnInit {
 
   resend(): void {
     this.run(this.authService.resendVerificationEmail(), () => {
-      this.message = { kind: 'info', text: `We sent a new link to ${this.email}. It replaces the one before.` };
+      this.message = {
+        kind: 'info',
+        text: `We sent a new link to ${this.email}. It replaces the one before.`,
+      };
     });
   }
 
@@ -70,16 +76,27 @@ export class CheckInboxComponent implements OnInit {
       return;
     }
     const before = this.email;
-    this.run(this.authService.updateUserSelf({ email: this.emailForm.controls.email.value as string }), user => {
-      this.email = user.email;
-      this.changing = false;
-      this.store.dispatch(new GetUserInfo());
-      // The same address changes nothing: no new link, and the one sent still works
-      this.message =
-        user.email === before
-          ? { kind: 'info', text: `${user.email} is already the address of your account. The link we sent to it still works.` }
-          : { kind: 'info', text: `We sent a link to ${user.email}. The one sent to the old address no longer works.` };
-    });
+    this.run(
+      this.authService.updateUserSelf({
+        email: this.emailForm.controls.email.value as string,
+      }),
+      user => {
+        this.email = user.email;
+        this.changing = false;
+        this.store.dispatch(new GetUserInfo());
+        // The same address changes nothing: no new link, and the one sent still works
+        this.message =
+          user.email === before
+            ? {
+                kind: 'info',
+                text: `${user.email} is already the address of your account. The link we sent to it still works.`,
+              }
+            : {
+                kind: 'info',
+                text: `We sent a link to ${user.email}. The one sent to the old address no longer works.`,
+              };
+      },
+    );
   }
 
   signOut(): void {
@@ -98,13 +115,18 @@ export class CheckInboxComponent implements OnInit {
       this.store.dispatch(new SetUserInfo(user));
       if (user.pending === 'email_not_verified') {
         if (tell) {
-          this.message = { kind: 'info', text: 'Not confirmed yet. Open the link in the email we sent, then try again.' };
+          this.message = {
+            kind: 'info',
+            text: 'Not confirmed yet. Open the link in the email we sent, then try again.',
+          };
         }
         return;
       }
       this.store.dispatch(new GetUserInfo());
       if (user.pending === 'terms_not_accepted') {
-        void this.router.navigate([PENDING_STEP_PAGES.terms_not_accepted], { queryParams: { returnTo: this.returnTo } });
+        void this.router.navigate([PENDING_STEP_PAGES.terms_not_accepted], {
+          queryParams: { returnTo: this.returnTo },
+        });
       } else {
         void this.router.navigateByUrl(this.returnTo);
       }
@@ -115,7 +137,11 @@ export class CheckInboxComponent implements OnInit {
     this.busy = true;
     request.pipe(finalize(() => (this.busy = false))).subscribe({
       next: done,
-      error: error => (this.message = { kind: 'error', text: errorToMessage(error, 'CheckInbox') }),
+      error: error =>
+        (this.message = {
+          kind: 'error',
+          text: errorToMessage(error, 'CheckInbox'),
+        }),
     });
   }
 }

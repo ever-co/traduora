@@ -1,5 +1,4 @@
-import { NgFor, NgIf } from '@angular/common';
-import { Component, ElementRef, HostListener, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { NgbDropdown, NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { Options } from '@popperjs/core';
 import { buildEverAppSwitcher, EverAppSwitcher, parseEverAppLinks, readEverAppLinks } from './ever-apps';
@@ -21,8 +20,9 @@ const MIN_PANEL_HEIGHT = 1;
  */
 @Component({
   selector: 'app-ever-app-switcher',
-  imports: [NgIf, NgFor, NgbDropdownModule],
+  imports: [NgbDropdownModule],
   templateUrl: './ever-app-switcher.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./ever-app-switcher.component.css'],
 })
 export class EverAppSwitcherComponent {

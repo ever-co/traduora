@@ -1,5 +1,5 @@
-import { AsyncPipe, DecimalPipe, NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, OnInit, TemplateRef } from '@angular/core';
+import { AsyncPipe, DecimalPipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, TemplateRef, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -16,8 +16,9 @@ import { OrganizationsState } from '../../stores/organizations.state';
 /** /orgs/:slug/projects: the projects of the organization that the person can see, and "New project" there. */
 @Component({
   selector: 'app-organization-projects',
-  imports: [NgIf, NgFor, AsyncPipe, DecimalPipe, RouterLink, ReactiveFormsModule],
+  imports: [AsyncPipe, DecimalPipe, RouterLink, ReactiveFormsModule],
   templateUrl: './organization-projects.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-projects.component.css'],
 })
 export class OrganizationProjectsComponent implements OnInit {
@@ -92,7 +93,11 @@ export class OrganizationProjectsComponent implements OnInit {
     this.creating = true;
     const { name, description } = this.form.getRawValue();
     this.projects
-      .create({ name: name as string, description: (description as string) || undefined, organizationId: this.organization.id })
+      .create({
+        name: name as string,
+        description: (description as string) || undefined,
+        organizationId: this.organization.id,
+      })
       .pipe(finalize(() => (this.creating = false)))
       .subscribe({
         next: project => {

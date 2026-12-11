@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { Locale } from '../../../projects/models/locale';
 
@@ -6,6 +6,7 @@ import { Locale } from '../../../projects/models/locale';
   standalone: false,
   selector: 'app-select-locale-modal',
   templateUrl: './select-locale-modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./select-locale-modal.component.css'],
 })
 export class SelectLocaleModalComponent {

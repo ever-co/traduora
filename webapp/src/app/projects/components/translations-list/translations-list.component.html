@@ -1,154 +1,315 @@
-<app-error-message *ngIf="errorMessage$ | async as errorMessage" [message]="errorMessage"></app-error-message>
-<div *ngIf="currentLocale$ | async as currentLocale" class="w-100 h-100">
-  <div *ngIf="project$ | async as project" class="h-100">
-    <div class="d-flex justify-content-center align-items-center mb-4 section-title-row">
-      <h5 class="m-0 font-serif">Translations</h5>
-      <span class="flex-1"></span>
-      <div class="form-check text-sm mr-3">
-        <input class="form-check-input" type="checkbox" value="" (change)="onFiltersChanged($event.target.checked)" id="untranslatedFilter" />
-        <label class="form-check-label" for="untranslatedFilter">Hide translated</label>
-      </div>
-      <div ngbDropdown placement="bottom-right" *ngIf="true | can: 'DeleteTranslation' | async">
-        <button type="button" id="dropdownConfig" class="btn m-0 p-0 bg-transparent btn-sm d-flex" aria-label="Language settings" ngbDropdownToggle>
-          <i class="text-secondary material-icons" aria-hidden="true">settings</i>
-        </button>
-        <div ngbDropdownMenu aria-labelledby="dropdownConfig">
-          <button (click)="deleteProjectLocale(project.id, currentLocale.code)" class="dropdown-item">Delete language</button>
-        </div>
-      </div>
-    </div>
-
-    <app-search *ngIf="(translations$ | async).length > 0" [items]="translations$" [key]="searchKey" [trackBy]="trackElement">
-      <div class="mb-3 mx-3" *ngIf="projectLocales$ | async as projectLocales">
-        <ng-template #searchResultsItem let-translationView="result">
-          <div class="card mb-3">
-            <div class="card-body">
-              <div class="d-flex flex-column w-100 align-items-start justify-content-center">
-                <div class="d-flex flex-column mb-3 w-100">
-                  <p class="m-0 mb-1 mr-3 truncate text-sm"><span class="text-muted">Term:</span> {{ translationView.term.value }}</p>
-                  <p class="m-0 mb-1 mr-3 truncate text-sm"><span class="text-muted">Context:</span> {{ translationView.term.context || '' }}</p>
-                  <app-assigned-labels
-                    hint="Hint: You can use term labels if you'd like to assign a label to all related translations."
-                    [labels]="translationView.labels"
-                    [availableLabels]="projectLabels$ | async"
-                    (add)="labelTranslation(project.id, translationView.term.id, $event, currentLocale.code)"
-                    (remove)="unlabelTranslation(project.id, translationView.term.id, $event, currentLocale.code)"
-                  ></app-assigned-labels>
-                </div>
-                <div class="w-100">
-                  <div class="border-top my-3"></div>
-                </div>
-                <div class="d-flex flex-row mb-3 w-100">
-                  <app-select-locale-modal
-                    class="mr-4"
-                    [readonly]="false"
-                    [currentLocale]="currentLocale"
-                    [exclude]="[currentLocale]"
-                    [locales]="asLocales(projectLocales)"
-                    (select)="setCurrentLocale(project, $event)"
-                  >
-                  </app-select-locale-modal>
-                  <app-editable-text
-                    [readOnly]="!(true | can: 'EditTranslation' | async)"
-                    class="flex-1"
-                    showLength="true"
-                    [value]="translationView.value"
-                    [saveTarget]="currentLocale.code"
-                    [ariaLabel]="'Translation of ' + translationView.term.value + ' in ' + currentLocale.code"
-                    placeholder="Not translated yet"
-                    (save)="updateTranslation(project.id, currentLocale.code, translationView.term.id, $event)"
-                  >
-                  </app-editable-text>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-link text-secondary m-0 p-0 ml-1 d-flex"
-                    style="height: 2rem"
-                    aria-label="Copy translation to clipboard"
-                    title="Copy translation"
-                    (click)="copyTranslation(cellKey('main', currentLocale.code, translationView.term.id), translationView.value)"
-                  >
-                    <i class="material-icons" style="font-size: 18px" aria-hidden="true">content_copy</i>
-                  </button>
-                  <span role="status" class="text-sm text-success ml-1 align-self-center">{{
-                    copiedCell === cellKey('main', currentLocale.code, translationView.term.id) ? 'Copied' : ''
-                  }}</span>
-                </div>
-                <div class="d-flex flex-row mb-3 w-100 align-items-start">
-                  <app-select-locale-modal
-                    class="mr-1"
-                    noSelectionLabel="Pick a reference locale"
-                    [currentLocale]="referenceLocale$ | async"
-                    [exclude]="[currentLocale]"
-                    [locales]="asLocales(projectLocales)"
-                    (select)="setReferenceLocale(project, $event)"
-                  >
-                  </app-select-locale-modal>
-                  <button
-                    *ngIf="referenceLocale$ | async"
-                    type="button"
-                    class="close m-0 p-0 mr-1"
-                    style="height: 2rem"
-                    aria-label="Remove reference locale"
-                    (click)="removeReferenceLocale(project)"
-                  >
-                    <i class="material-icons" style="font-size: 18px" aria-hidden="true">close</i>
-                  </button>
-                  <app-editable-text
-                    *ngIf="referenceLocale$ | async as referenceLocale"
-                    [readOnly]="!(true | can: 'EditTranslation' | async)"
-                    class="flex-1"
-                    showLength="true"
-                    [value]="translationView.valueRef"
-                    [saveTarget]="referenceLocale.code"
-                    [ariaLabel]="'Translation of ' + translationView.term.value + ' in ' + referenceLocale.code"
-                    placeholder="Not translated yet"
-                    (save)="updateTranslation(project.id, referenceLocale.code, translationView.term.id, $event)"
-                  >
-                  </app-editable-text>
-                  <ng-container *ngIf="referenceLocale$ | async as refLocale">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-link text-secondary m-0 p-0 ml-1 d-flex"
-                      style="height: 2rem"
-                      aria-label="Copy reference translation to clipboard"
-                      title="Copy reference translation"
-                      (click)="copyTranslation(cellKey('ref', refLocale.code, translationView.term.id), translationView.valueRef)"
-                    >
-                      <i class="material-icons" style="font-size: 18px" aria-hidden="true">content_copy</i>
-                    </button>
-                    <span role="status" class="text-sm text-success ml-1 align-self-center">{{
-                      copiedCell === cellKey('ref', refLocale.code, translationView.term.id) ? 'Copied' : ''
-                    }}</span>
-                  </ng-container>
-                </div>
+@if (errorMessage$ | async; as errorMessage) {
+  <app-error-message [message]="errorMessage"></app-error-message>
+}
+@if (currentLocale$ | async; as currentLocale) {
+  <div class="w-100 h-100">
+    @if (project$ | async; as project) {
+      <div class="h-100">
+        <div
+          class="d-flex justify-content-center align-items-center mb-4 section-title-row"
+        >
+          <h5 class="m-0 font-serif">Translations</h5>
+          <span class="flex-1"></span>
+          <div class="form-check text-sm mr-3">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              value=""
+              (change)="onFiltersChanged($event.target.checked)"
+              id="untranslatedFilter"
+            />
+            <label class="form-check-label" for="untranslatedFilter"
+              >Hide translated</label
+            >
+          </div>
+          @if (true | can: "DeleteTranslation" | async) {
+            <div ngbDropdown placement="bottom-right">
+              <button
+                type="button"
+                id="dropdownConfig"
+                class="btn m-0 p-0 bg-transparent btn-sm d-flex"
+                aria-label="Language settings"
+                ngbDropdownToggle
+              >
+                <i class="text-secondary material-icons" aria-hidden="true"
+                  >settings</i
+                >
+              </button>
+              <div ngbDropdownMenu aria-labelledby="dropdownConfig">
+                <button
+                  (click)="deleteProjectLocale(project.id, currentLocale.code)"
+                  class="dropdown-item"
+                >
+                  Delete language
+                </button>
               </div>
             </div>
+          }
+        </div>
+        @if ((translations$ | async).length > 0) {
+          <app-search
+            [items]="translations$"
+            [key]="searchKey"
+            [trackBy]="trackElement"
+          >
+            @if (projectLocales$ | async; as projectLocales) {
+              <div class="mb-3 mx-3">
+                <ng-template #searchResultsItem let-translationView="result">
+                  <div class="card mb-3">
+                    <div class="card-body">
+                      <div
+                        class="d-flex flex-column w-100 align-items-start justify-content-center"
+                      >
+                        <div class="d-flex flex-column mb-3 w-100">
+                          <p class="m-0 mb-1 mr-3 truncate text-sm">
+                            <span class="text-muted">Term:</span>
+                            {{ translationView.term.value }}
+                          </p>
+                          <p class="m-0 mb-1 mr-3 truncate text-sm">
+                            <span class="text-muted">Context:</span>
+                            {{ translationView.term.context || "" }}
+                          </p>
+                          <app-assigned-labels
+                            hint="Hint: You can use term labels if you'd like to assign a label to all related translations."
+                            [labels]="translationView.labels"
+                            [availableLabels]="projectLabels$ | async"
+                            (add)="
+                              labelTranslation(
+                                project.id,
+                                translationView.term.id,
+                                $event,
+                                currentLocale.code
+                              )
+                            "
+                            (remove)="
+                              unlabelTranslation(
+                                project.id,
+                                translationView.term.id,
+                                $event,
+                                currentLocale.code
+                              )
+                            "
+                          ></app-assigned-labels>
+                        </div>
+                        <div class="w-100">
+                          <div class="border-top my-3"></div>
+                        </div>
+                        <div class="d-flex flex-row mb-3 w-100">
+                          <app-select-locale-modal
+                            class="mr-4"
+                            [readonly]="false"
+                            [currentLocale]="currentLocale"
+                            [exclude]="[currentLocale]"
+                            [locales]="asLocales(projectLocales)"
+                            (select)="setCurrentLocale(project, $event)"
+                          >
+                          </app-select-locale-modal>
+                          <app-editable-text
+                            [readOnly]="
+                              !(true | can: 'EditTranslation' | async)
+                            "
+                            class="flex-1"
+                            showLength="true"
+                            [value]="translationView.value"
+                            [saveTarget]="currentLocale.code"
+                            [ariaLabel]="
+                              'Translation of ' +
+                              translationView.term.value +
+                              ' in ' +
+                              currentLocale.code
+                            "
+                            placeholder="Not translated yet"
+                            (save)="
+                              updateTranslation(
+                                project.id,
+                                currentLocale.code,
+                                translationView.term.id,
+                                $event
+                              )
+                            "
+                          >
+                          </app-editable-text>
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-link text-secondary m-0 p-0 ml-1 d-flex"
+                            style="height: 2rem"
+                            aria-label="Copy translation to clipboard"
+                            title="Copy translation"
+                            (click)="
+                              copyTranslation(
+                                cellKey(
+                                  'main',
+                                  currentLocale.code,
+                                  translationView.term.id
+                                ),
+                                translationView.value
+                              )
+                            "
+                          >
+                            <i
+                              class="material-icons"
+                              style="font-size: 18px"
+                              aria-hidden="true"
+                              >content_copy</i
+                            >
+                          </button>
+                          <span
+                            role="status"
+                            class="text-sm text-success ml-1 align-self-center"
+                            >{{
+                              copiedCell ===
+                              cellKey(
+                                "main",
+                                currentLocale.code,
+                                translationView.term.id
+                              )
+                                ? "Copied"
+                                : ""
+                            }}</span
+                          >
+                        </div>
+                        <div
+                          class="d-flex flex-row mb-3 w-100 align-items-start"
+                        >
+                          <app-select-locale-modal
+                            class="mr-1"
+                            noSelectionLabel="Pick a reference locale"
+                            [currentLocale]="referenceLocale$ | async"
+                            [exclude]="[currentLocale]"
+                            [locales]="asLocales(projectLocales)"
+                            (select)="setReferenceLocale(project, $event)"
+                          >
+                          </app-select-locale-modal>
+                          @if (referenceLocale$ | async) {
+                            <button
+                              type="button"
+                              class="close m-0 p-0 mr-1"
+                              style="height: 2rem"
+                              aria-label="Remove reference locale"
+                              (click)="removeReferenceLocale(project)"
+                            >
+                              <i
+                                class="material-icons"
+                                style="font-size: 18px"
+                                aria-hidden="true"
+                                >close</i
+                              >
+                            </button>
+                          }
+                          @if (referenceLocale$ | async; as referenceLocale) {
+                            <app-editable-text
+                              [readOnly]="
+                                !(true | can: 'EditTranslation' | async)
+                              "
+                              class="flex-1"
+                              showLength="true"
+                              [value]="translationView.valueRef"
+                              [saveTarget]="referenceLocale.code"
+                              [ariaLabel]="
+                                'Translation of ' +
+                                translationView.term.value +
+                                ' in ' +
+                                referenceLocale.code
+                              "
+                              placeholder="Not translated yet"
+                              (save)="
+                                updateTranslation(
+                                  project.id,
+                                  referenceLocale.code,
+                                  translationView.term.id,
+                                  $event
+                                )
+                              "
+                            >
+                            </app-editable-text>
+                          }
+                          @if (referenceLocale$ | async; as refLocale) {
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-link text-secondary m-0 p-0 ml-1 d-flex"
+                              style="height: 2rem"
+                              aria-label="Copy reference translation to clipboard"
+                              title="Copy reference translation"
+                              (click)="
+                                copyTranslation(
+                                  cellKey(
+                                    'ref',
+                                    refLocale.code,
+                                    translationView.term.id
+                                  ),
+                                  translationView.valueRef
+                                )
+                              "
+                            >
+                              <i
+                                class="material-icons"
+                                style="font-size: 18px"
+                                aria-hidden="true"
+                                >content_copy</i
+                              >
+                            </button>
+                            <span
+                              role="status"
+                              class="text-sm text-success ml-1 align-self-center"
+                              >{{
+                                copiedCell ===
+                                cellKey(
+                                  "ref",
+                                  refLocale.code,
+                                  translationView.term.id
+                                )
+                                  ? "Copied"
+                                  : ""
+                              }}</span
+                            >
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </ng-template>
+              </div>
+            }
+          </app-search>
+        }
+        @if (
+          (filterTranslated$ | async) === false &&
+          (isLoading$ | async) === false &&
+          (translations$ | async).length === 0
+        ) {
+          <div class="alert alert-secondary p-5 d-flex flex-row">
+            <i class="material-icons mr-3">info</i>
+            <div>
+              <h4 class="font-serif">No project terms yet</h4>
+              <p>
+                You haven't created any terms for this project yet. Add a new
+                project term to get started!
+              </p>
+              <button
+                class="btn btn-sm btn-primary"
+                [routerLink]="['/projects', project.id, 'terms']"
+              >
+                Go to project terms
+              </button>
+            </div>
           </div>
-        </ng-template>
+        }
+        @if (
+          (filterTranslated$ | async) === true &&
+          (isLoading$ | async) === false &&
+          (translations$ | async).length === 0
+        ) {
+          <div class="alert alert-secondary p-5 d-flex flex-row">
+            <i class="material-icons mr-3">info</i>
+            <div>
+              <h4 class="font-serif">All done!</h4>
+              <p>
+                It looks like you have translated all terms for this locale.
+              </p>
+            </div>
+          </div>
+        }
       </div>
-    </app-search>
-
-    <div
-      *ngIf="(filterTranslated$ | async) === false && (isLoading$ | async) === false && (translations$ | async).length === 0"
-      class="alert alert-secondary p-5 d-flex flex-row"
-    >
-      <i class="material-icons mr-3">info</i>
-      <div>
-        <h4 class="font-serif">No project terms yet</h4>
-        <p>You haven't created any terms for this project yet. Add a new project term to get started!</p>
-        <button class="btn btn-sm btn-primary" [routerLink]="['/projects', project.id, 'terms']">Go to project terms</button>
-      </div>
-    </div>
-
-    <div
-      *ngIf="(filterTranslated$ | async) === true && (isLoading$ | async) === false && (translations$ | async).length === 0"
-      class="alert alert-secondary p-5 d-flex flex-row"
-    >
-      <i class="material-icons mr-3">info</i>
-      <div>
-        <h4 class="font-serif">All done!</h4>
-        <p>It looks like you have translated all terms for this locale.</p>
-      </div>
-    </div>
+    }
   </div>
-</div>
+}

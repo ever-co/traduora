@@ -1,5 +1,5 @@
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -28,8 +28,9 @@ import { GetOrganizations, OrganizationsState } from '../../stores/organizations
  */
 @Component({
   selector: 'app-organization-members',
-  imports: [NgIf, NgFor, AsyncPipe, ReactiveFormsModule],
+  imports: [AsyncPipe, ReactiveFormsModule],
   templateUrl: './organization-members.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-members.component.css'],
 })
 export class OrganizationMembersComponent implements OnInit {

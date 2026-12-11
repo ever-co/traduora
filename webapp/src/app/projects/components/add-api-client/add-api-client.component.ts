@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { Component, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { Select, Store } from '@ngxs/store';
@@ -12,6 +12,7 @@ import { AddProjectClient, ClearMessages } from '../../stores/project-client.sta
   standalone: false,
   selector: 'app-add-api-client',
   templateUrl: './add-api-client.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./add-api-client.component.css'],
 })
 export class AddApiClientComponent implements OnDestroy {
@@ -21,10 +22,10 @@ export class AddApiClientComponent implements OnDestroy {
   @Input()
   projectId: string;
 
-  @Select(state => state.projectClients.errorMessage)
+  @Select(state => state.projectClients?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
-  @Select(state => state.projectClients.isLoading)
+  @Select(state => state.projectClients?.isLoading)
   isLoading$: Observable<boolean>;
 
   modal: NgbModalRef | undefined;
@@ -70,8 +71,9 @@ export class AddApiClientComponent implements OnDestroy {
     const roleString = this.role.value as string;
     const role = ProjectRole[$enum(ProjectRole).getKeyOrThrow(roleString)];
     if (this.projectId && name && role) {
-      const stateAfter = await this.store.dispatch(new AddProjectClient(this.projectId, name, role)).toPromise();
-      const clients = stateAfter.projectClients.clients;
+      await this.store.dispatch(new AddProjectClient(this.projectId, name, role)).toPromise();
+      // Since NGXS 18, dispatch() emits nothing: read the state once the action is done
+      const clients = this.store.selectSnapshot(state => state.projectClients.clients);
 
       // Just added API client will be first element in state.
       if (clients && clients.length > 0) {

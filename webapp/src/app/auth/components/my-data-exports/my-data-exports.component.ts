@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { saveAs } from 'file-saver';
 import { EverPersonExport, EverPlatformService } from '../../../ever-platform/services/ever-platform.service';
 
@@ -17,6 +17,7 @@ export function exportFileName(row: EverPersonExport): string {
 @Component({
   standalone: false,
   selector: 'app-my-data-exports',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './my-data-exports.component.html',
 })
 export class MyDataExportsComponent implements OnInit {
@@ -50,7 +51,12 @@ export class MyDataExportsComponent implements OnInit {
     this.everPlatform.myExport(row.jobId).subscribe({
       next: bundle => {
         this.downloading = null;
-        this.save(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }), exportFileName(row));
+        this.save(
+          new Blob([JSON.stringify(bundle, null, 2)], {
+            type: 'application/json',
+          }),
+          exportFileName(row),
+        );
       },
       error: error => {
         this.downloading = null;

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, UrlTree } from '@angular/router';
@@ -18,14 +18,17 @@ describe('accountReadyGuard', () => {
   };
   const signedIn = (yes: boolean) => {
     const store = TestBed.inject(Store);
-    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: yes } });
+    store.reset({
+      ...store.snapshot(),
+      auth: { ...store.snapshot().auth, isAuthenticated: yes },
+    });
   };
 
   beforeEach(() => {
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['getUserSelf']);
     TestBed.configureTestingModule({
       imports: [NgxsModule.forRoot([AuthState])],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([]), { provide: AuthService, useValue: auth }],
     });
   });
 

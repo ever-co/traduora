@@ -1,4 +1,4 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Select, Store } from '@ngxs/store';
@@ -9,6 +9,7 @@ import { ClearMessages, ResetPassword } from '../../stores/auth.state';
   standalone: false,
   selector: 'app-reset-password',
   templateUrl: './reset-password.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./reset-password.component.css'],
 })
 export class ResetPasswordComponent implements OnDestroy {
@@ -19,13 +20,13 @@ export class ResetPasswordComponent implements OnDestroy {
     newPassword: ['', [Validators.required, Validators.minLength(this.passwordMinLength)]],
   });
 
-  @Select(state => state.auth.statusMessage)
+  @Select(state => state.auth?.statusMessage)
   statusMessage$: Observable<string | undefined>;
 
-  @Select(state => state.auth.errorMessage)
+  @Select(state => state.auth?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
-  @Select(state => state.auth.isLoading)
+  @Select(state => state.auth?.isLoading)
   isLoading$: Observable<boolean>;
 
   tokenIsInvalid = false;

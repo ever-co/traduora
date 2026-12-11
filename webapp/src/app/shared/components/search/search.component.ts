@@ -1,4 +1,4 @@
-import { Component, ContentChild, Input, TemplateRef } from '@angular/core';
+import { Component, ContentChild, Input, TemplateRef, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { debounceTime, distinctUntilChanged, mergeMap, map } from 'rxjs/operators';
 
@@ -6,6 +6,7 @@ import { debounceTime, distinctUntilChanged, mergeMap, map } from 'rxjs/operator
   standalone: false,
   selector: 'app-search',
   templateUrl: './search.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./search.component.css'],
 })
 export class SearchComponent {
@@ -16,7 +17,7 @@ export class SearchComponent {
   key: (item: any) => string;
 
   @Input()
-  trackBy: (item: any) => any;
+  trackBy: (index: number, item: any) => any = (_index, item) => item;
 
   @Input()
   pageSize = 10;

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -19,11 +19,20 @@ describe('OrganizationEverConnectComponent', () => {
     adminsSeeAllProjects: true,
     role: 'owner',
   };
-  const unlinked: OrganizationEverConnect = { connected: true, connectionStatus: 'active', link: null };
+  const unlinked: OrganizationEverConnect = {
+    connected: true,
+    connectionStatus: 'active',
+    link: null,
+  };
   const linked: OrganizationEverConnect = {
     connected: true,
     connectionStatus: 'active',
-    link: { state: 'active', everOrgId: '01JMQCK0RG000000000000000B', everOrgHandle: 'acme', linkedAt: Date.UTC(2026, 11, 6, 9, 30) },
+    link: {
+      state: 'active',
+      everOrgId: '01JMQCK0RG000000000000000B',
+      everOrgHandle: 'acme',
+      linkedAt: Date.UTC(2026, 11, 6, 9, 30),
+    },
   };
   let http: HttpTestingController;
 
@@ -45,7 +54,7 @@ describe('OrganizationEverConnectComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [OrganizationEverConnectComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -71,10 +80,26 @@ describe('OrganizationEverConnectComponent', () => {
   });
 
   it('says why the organization cannot be connected while the installation is not', () => {
-    let fixture = render(req => req.flush({ data: { connected: false, connectionStatus: 'not_connected', link: null } }));
+    let fixture = render(req =>
+      req.flush({
+        data: {
+          connected: false,
+          connectionStatus: 'not_connected',
+          link: null,
+        },
+      }),
+    );
     expect(testId(fixture, 'ever-connect-unavailable').nativeElement.textContent).toContain('Its operator connects it first');
     expect(testId(fixture, 'ever-connect-form')).toBeNull();
-    fixture = render(req => req.flush({ data: { connected: false, connectionStatus: 'pending_approval', link: null } }));
+    fixture = render(req =>
+      req.flush({
+        data: {
+          connected: false,
+          connectionStatus: 'pending_approval',
+          link: null,
+        },
+      }),
+    );
     expect(testId(fixture, 'ever-connect-unavailable').nativeElement.textContent).toContain('waits for approval');
   });
 
@@ -145,7 +170,11 @@ describe('OrganizationEverConnectComponent', () => {
 
   it('reads the link of another organization when the page is reused for it', () => {
     const fixture = render(req => req.flush({ data: linked }));
-    fixture.componentRef.setInput('organization', { ...acme, id: 'o2', name: 'Globex' });
+    fixture.componentRef.setInput('organization', {
+      ...acme,
+      id: 'o2',
+      name: 'Globex',
+    });
     fixture.detectChanges();
     // Nothing of the previous organization is shown meanwhile
     expect(text(fixture).trim()).toBe('');
@@ -153,7 +182,11 @@ describe('OrganizationEverConnectComponent', () => {
     fixture.detectChanges();
     expect(text(fixture)).toContain('Connect Globex to your organization on Ever Platform');
     // The same organization again (the store answered a new object) is not read again
-    fixture.componentRef.setInput('organization', { ...acme, id: 'o2', name: 'Globex' });
+    fixture.componentRef.setInput('organization', {
+      ...acme,
+      id: 'o2',
+      name: 'Globex',
+    });
     fixture.detectChanges();
     http.expectNone(url('o2'));
   });
@@ -164,7 +197,11 @@ describe('OrganizationEverConnectComponent', () => {
     component.form.controls.code.setValue('EVL-TEST-0000-0001');
     component.link();
     const pending = http.expectOne(req => req.method === 'POST');
-    fixture.componentRef.setInput('organization', { ...acme, id: 'o2', name: 'Globex' });
+    fixture.componentRef.setInput('organization', {
+      ...acme,
+      id: 'o2',
+      name: 'Globex',
+    });
     fixture.detectChanges();
     expect(component.busy).toBe(false);
     http.expectOne(url('o2')).flush({ data: unlinked });
@@ -186,9 +223,15 @@ describe('OrganizationEverConnectComponent', () => {
   });
 
   it('names the refusal of a removal by Ever Platform', () => {
-    const conflict = new HttpErrorResponse({ status: 409, error: { error: { code: 'forbidden' } } });
+    const conflict = new HttpErrorResponse({
+      status: 409,
+      error: { error: { code: 'forbidden' } },
+    });
     expect(orgLinkErrorMessage(conflict, 'unlink')).toContain('did not remove the link');
-    const unreachable = new HttpErrorResponse({ status: 502, error: { error: { code: 'platform_unavailable' } } });
+    const unreachable = new HttpErrorResponse({
+      status: 502,
+      error: { error: { code: 'platform_unavailable' } },
+    });
     expect(orgLinkErrorMessage(unreachable, 'unlink')).toContain('so the link stays');
     expect(orgLinkErrorMessage(unreachable, 'link')).toContain('Nothing was stored here');
     expect(orgLinkErrorMessage(new HttpErrorResponse({ status: 429 }), 'link')).toContain('Too many attempts');

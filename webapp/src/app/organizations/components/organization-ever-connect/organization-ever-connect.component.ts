@@ -1,6 +1,6 @@
-import { DatePipe, NgIf } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs/operators';
 import { Organization } from '../../models/organization';
@@ -85,8 +85,9 @@ export function orgLinkErrorMessage(error: unknown, action: 'link' | 'unlink'): 
  */
 @Component({
   selector: 'app-organization-ever-connect',
-  imports: [NgIf, DatePipe, ReactiveFormsModule],
+  imports: [DatePipe, ReactiveFormsModule],
   templateUrl: './organization-ever-connect.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-ever-connect.component.css'],
 })
 export class OrganizationEverConnectComponent implements OnChanges {

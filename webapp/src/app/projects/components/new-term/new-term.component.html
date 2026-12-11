@@ -6,7 +6,9 @@
         <i class="material-icons">close</i>
       </button>
     </div>
-    <app-error-message class="mt-1" *ngIf="errorMessage$ | async as errorMessage" [message]="errorMessage"></app-error-message>
+    @if (errorMessage$ | async; as errorMessage) {
+      <app-error-message class="mt-1" [message]="errorMessage"></app-error-message>
+    }
   </div>
   <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
     <div class="modal-body">
@@ -22,8 +24,12 @@
           autocomplete="off"
         />
         <div class="invalid-feedback">
-          <div *ngIf="term.getError('required')">Value is required.</div>
-          <div *ngIf="term.getError('pattern')">Cannot be only whitespace.</div>
+          @if (term.getError('required')) {
+            <div>Value is required.</div>
+          }
+          @if (term.getError('pattern')) {
+            <div>Cannot be only whitespace.</div>
+          }
         </div>
       </div>
 

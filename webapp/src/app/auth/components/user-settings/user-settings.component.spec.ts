@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -23,11 +23,24 @@ describe('UserSettingsComponent connected sign-in methods', () => {
     scope: 'openid profile email',
     pkce: true,
   };
-  const user = { id: 'u1', name: 'Member', email: 'member@example.test', emailVerified: true };
+  const user = {
+    id: 'u1',
+    name: 'Member',
+    email: 'member@example.test',
+    emailVerified: true,
+  };
 
   /** Renders the settings with the providers the API lists and the identities it returns. */
   const render = (providers: Provider[], identities: unknown[] = [], pendingConnect?: unknown) => {
-    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, user, isAuthenticated: true, pendingConnect } });
+    store.reset({
+      ...store.snapshot(),
+      auth: {
+        ...store.snapshot().auth,
+        user,
+        isAuthenticated: true,
+        pendingConnect,
+      },
+    });
     const fixture = TestBed.createComponent(UserSettingsComponent);
     fixture.detectChanges();
     http.expectOne(`${endpoint}/auth/providers`).flush({ data: providers });
@@ -45,7 +58,7 @@ describe('UserSettingsComponent connected sign-in methods', () => {
     TestBed.configureTestingModule({
       declarations: [UserSettingsComponent],
       imports: [ReactiveFormsModule, NgxsModule.forRoot([AuthState])],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
       schemas: [NO_ERRORS_SCHEMA],
     });
     store = TestBed.inject(Store);
@@ -67,7 +80,13 @@ describe('UserSettingsComponent connected sign-in methods', () => {
   });
 
   it('shows both emails before connecting', () => {
-    const fixture = render([everid], [], { pending: 'v1.sealed', emails: { account: 'member@example.test', everId: 'member.id@example.test' } });
+    const fixture = render([everid], [], {
+      pending: 'v1.sealed',
+      emails: {
+        account: 'member@example.test',
+        everId: 'member.id@example.test',
+      },
+    });
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('member@example.test');
     expect(text).toContain('member.id@example.test');
@@ -78,7 +97,14 @@ describe('UserSettingsComponent connected sign-in methods', () => {
   });
 
   it('lists the connected Ever ID and disconnects it after a confirmation', () => {
-    const identity = { id: 'i1', provider: 'everid', email: 'member.id@example.test', linkMethod: 'explicit', linkedAt: '', lastLoginAt: null };
+    const identity = {
+      id: 'i1',
+      provider: 'everid',
+      email: 'member.id@example.test',
+      linkMethod: 'explicit',
+      linkedAt: '',
+      lastLoginAt: null,
+    };
     const fixture = render([everid], [identity]);
     expect(fixture.nativeElement.textContent).toContain('member.id@example.test');
     expect(buttonWithText(fixture, 'Connect Ever ID')).toBeUndefined();

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -14,7 +14,7 @@ describe('NewOrganizationComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [NewOrganizationComponent, NgxsModule.forRoot([OrganizationsState])],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -39,8 +39,18 @@ describe('NewOrganizationComponent', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture.componentInstance.create();
     const post = http.expectOne(`${endpoint}/organizations`);
-    expect(post.request.body).toEqual({ name: 'Acme Translations Ltd', slug: 'acme' });
-    post.flush({ data: { id: 'o1', name: 'Acme Translations Ltd', slug: 'acme', role: 'owner' } });
+    expect(post.request.body).toEqual({
+      name: 'Acme Translations Ltd',
+      slug: 'acme',
+    });
+    post.flush({
+      data: {
+        id: 'o1',
+        name: 'Acme Translations Ltd',
+        slug: 'acme',
+        role: 'owner',
+      },
+    });
     expect(navigate).toHaveBeenCalledWith(['/orgs', 'acme', 'projects']);
   });
 

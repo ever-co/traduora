@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { Subscription } from 'rxjs';
@@ -53,6 +53,7 @@ type Step = 'loading' | 'missing' | 'confirm' | 'created' | 'exists' | 'refused'
 @Component({
   standalone: false,
   selector: 'app-ever-connect-provision',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './provision.component.html',
 })
 export class ProvisionComponent implements OnInit, OnDestroy {
@@ -128,7 +129,12 @@ export class ProvisionComponent implements OnInit, OnDestroy {
   /** Signs in with Ever ID and comes back to this page (the intent is kept for this tab meanwhile). */
   continueWithEverId(): void {
     if (this.everId) {
-      this.store.dispatch(new RedirectToAuthProvider(this.everId, { intent: 'signin', returnTo: PROVISION_PATH }));
+      this.store.dispatch(
+        new RedirectToAuthProvider(this.everId, {
+          intent: 'signin',
+          returnTo: PROVISION_PATH,
+        }),
+      );
     }
   }
 

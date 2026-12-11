@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -37,7 +37,10 @@ describe('ProvisionComponent', () => {
 
   /** Renders the page signed in or out, with the providers the API lists, and answers the intent check with `respond`. */
   const render = (signedIn: boolean, respond?: (req: any) => void, providers: Provider[] = [everid]): ComponentFixture<ProvisionComponent> => {
-    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: signedIn } });
+    store.reset({
+      ...store.snapshot(),
+      auth: { ...store.snapshot().auth, isAuthenticated: signedIn },
+    });
     const fixture = TestBed.createComponent(ProvisionComponent);
     fixture.detectChanges();
     http.expectOne(`${endpoint}/auth/providers`).flush({ data: providers });
@@ -60,7 +63,7 @@ describe('ProvisionComponent', () => {
       declarations: [ProvisionComponent],
       imports: [NgxsModule.forRoot([AuthState])],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
@@ -117,7 +120,12 @@ describe('ProvisionComponent', () => {
     expect(button(fixture, 'Create')).toBeUndefined();
     const dispatch = spyOn(store, 'dispatch').and.stub();
     button(fixture, 'Continue with Ever ID').nativeElement.click();
-    expect(dispatch).toHaveBeenCalledWith(new RedirectToAuthProvider(everid, { intent: 'signin', returnTo: PROVISION_PATH }));
+    expect(dispatch).toHaveBeenCalledWith(
+      new RedirectToAuthProvider(everid, {
+        intent: 'signin',
+        returnTo: PROVISION_PATH,
+      }),
+    );
   });
 
   it('checks the intent kept for this tab when no confirmation was kept', () => {
@@ -135,7 +143,13 @@ describe('ProvisionComponent', () => {
     button(fixture, 'Create').nativeElement.click();
     const req = http.expectOne(`${base}/confirm`);
     expect(req.request.body).toEqual({ provisionTxn: checked.provisionTxn });
-    req.flush({ data: { status: 'created', projectId: 'p1', returnTo: 'https://app.ever.test/start/done' } });
+    req.flush({
+      data: {
+        status: 'created',
+        projectId: 'p1',
+        returnTo: 'https://app.ever.test/start/done',
+      },
+    });
     fixture.detectChanges();
     expect(text(fixture)).toContain('The project was created, and you are its admin.');
     expect(fixture.debugElement.query(By.css('a[href="https://app.ever.test/start/done"]'))).not.toBeNull();

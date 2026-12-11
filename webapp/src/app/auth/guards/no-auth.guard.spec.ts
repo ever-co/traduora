@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { convertToParamMap } from '@angular/router';
@@ -20,10 +20,13 @@ describe('NoAuthGuard', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [NgxsModule.forRoot([AuthState])],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     store = TestBed.inject(Store);
-    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: true } });
+    store.reset({
+      ...store.snapshot(),
+      auth: { ...store.snapshot().auth, isAuthenticated: true },
+    });
     dispatched = [];
     spyOn(store, 'dispatch').and.callFake((action: unknown) => {
       dispatched.push(action);

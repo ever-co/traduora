@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrganizationsService } from '../../../organizations/services/organizations.service';
@@ -18,6 +18,7 @@ function failureMessage(error: unknown): string {
 @Component({
   standalone: false,
   selector: 'app-accept-invite',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './accept-invite.component.html',
 })
 export class AcceptInviteComponent implements OnInit {

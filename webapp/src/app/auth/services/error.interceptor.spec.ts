@@ -1,4 +1,4 @@
-import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -15,7 +15,7 @@ describe('ErrorInterceptor', () => {
     TestBed.configureTestingModule({
       imports: [NgxsModule.forRoot([])],
       providers: [
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
@@ -35,11 +35,15 @@ describe('ErrorInterceptor', () => {
 
   it('sends a pending account to the page that finishes it, with the way back', () => {
     refuse('email_not_verified');
-    expect(navigate).toHaveBeenCalledWith(['/check-inbox'], { queryParams: { returnTo: '/projects/p1/terms' } });
+    expect(navigate).toHaveBeenCalledWith(['/check-inbox'], {
+      queryParams: { returnTo: '/projects/p1/terms' },
+    });
     // The stored profile is read again, so the app bar and the switcher hide
     expect(TestBed.inject(Store).dispatch).toHaveBeenCalledWith(new GetUserInfo());
     refuse('terms_not_accepted');
-    expect(navigate).toHaveBeenCalledWith(['/accept-terms'], { queryParams: { returnTo: '/projects/p1/terms' } });
+    expect(navigate).toHaveBeenCalledWith(['/accept-terms'], {
+      queryParams: { returnTo: '/projects/p1/terms' },
+    });
   });
 
   it('leaves any other 403 to the page', () => {

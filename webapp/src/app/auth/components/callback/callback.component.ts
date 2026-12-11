@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { localReturnPath } from '../../models/identity';
@@ -9,6 +9,7 @@ import { ProviderSignInFailed, ReceiveAuthProviderCode, ReceiveIdentityConnectCo
   standalone: false,
   selector: 'app-callback',
   templateUrl: './callback.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./callback.component.css'],
 })
 export class AuthCallbackComponent implements OnInit {

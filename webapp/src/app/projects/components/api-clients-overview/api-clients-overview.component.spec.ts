@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -33,12 +33,15 @@ describe('ApiClientsOverviewComponent error message', () => {
       imports: [NgxsModule.forRoot([ProjectClientState, ProjectUserState]), AllowAllPipe],
       declarations: [ApiClientsOverviewComponent, ErrorMessageComponent],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ApiClientsOverviewComponent);
-    Object.defineProperty(fixture.componentInstance, 'project$', { value: of({ id: 'p1' }), configurable: true });
+    Object.defineProperty(fixture.componentInstance, 'project$', {
+      value: of({ id: 'p1' }),
+      configurable: true,
+    });
     fixture.detectChanges();
     http.expectOne(clientsUrl).flush({ data: [{ id: 'c1', name: 'CI', role: ProjectRole.Editor }] });
     fixture.detectChanges();
@@ -67,7 +70,13 @@ describe('ApiClientsOverviewComponent error message', () => {
   });
 
   it('does not show an error of the team page', () => {
-    store.reset({ ...store.snapshot(), projectUsers: { ...store.snapshot().projectUsers, errorMessage: 'Team error' } });
+    store.reset({
+      ...store.snapshot(),
+      projectUsers: {
+        ...store.snapshot().projectUsers,
+        errorMessage: 'Team error',
+      },
+    });
     fixture.detectChanges();
 
     expect(errorMessage()).toBeUndefined();

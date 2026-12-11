@@ -1,50 +1,80 @@
 <div class="card mb-3">
   <div class="card-body">
-    <div class="d-flex flex-row w-100 justify-content-between align-items-center">
-      <div class="d-flex flex-row align-items-center justify-content-start flex-1">
+    <div
+      class="d-flex flex-row w-100 justify-content-between align-items-center"
+    >
+      <div
+        class="d-flex flex-row align-items-center justify-content-start flex-1"
+      >
         <i class="material-icons m-0 mr-3">vpn_key</i>
         <p class="font-serif m-0">
           {{ projectClient.name }}
         </p>
       </div>
 
-      <ng-container *ngIf="canEdit; else elseTemplate">
+      @if (canEdit) {
         <div ngbDropdown class="d-flex" placement="bottom-right">
           <button
             type="button"
             class="badge badge-secondary border-0"
             ngbDropdownToggle
-            [attr.aria-label]="'Change role of ' + projectClient.name + ', now ' + (projectClient.role | titlecase)"
+            [attr.aria-label]="
+              'Change role of ' +
+              projectClient.name +
+              ', now ' +
+              (projectClient.role | titlecase)
+            "
           >
             {{ projectClient.role | titlecase }}
           </button>
           <div ngbDropdownMenu>
-            <button *ngFor="let role of projectRoles" class="dropdown-item" (click)="edit.emit(withRole(projectClient, role))">
-              {{ role | titlecase }}
-            </button>
+            @for (role of projectRoles; track role) {
+              <button
+                class="dropdown-item"
+                (click)="edit.emit(withRole(projectClient, role))"
+              >
+                {{ role | titlecase }}
+              </button>
+            }
           </div>
         </div>
-      </ng-container>
-      <ng-template #elseTemplate>
-        <span class="badge badge-secondary">{{ projectClient.role | titlecase }}</span>
-      </ng-template>
+      } @else {
+        <span class="badge badge-secondary">{{
+          projectClient.role | titlecase
+        }}</span>
+      }
 
-      <button
-        *ngIf="canDelete"
-        type="button"
-        class="ml-3 btn bg-transparent text-dark btn-sm"
-        style="max-height: 2rem"
-        [attr.aria-label]="'Revoke API client ' + projectClient.name"
-        (click)="remove.emit(projectClient)"
-      >
-        <i class="material-icons" style="font-size: 1.25rem" aria-hidden="true">close</i>
-      </button>
+      @if (canDelete) {
+        <button
+          type="button"
+          class="ml-3 btn bg-transparent text-dark btn-sm"
+          style="max-height: 2rem"
+          [attr.aria-label]="'Revoke API client ' + projectClient.name"
+          (click)="remove.emit(projectClient)"
+        >
+          <i
+            class="material-icons"
+            style="font-size: 1.25rem"
+            aria-hidden="true"
+            >close</i
+          >
+        </button>
+      }
     </div>
 
-    <div class="d-flex flex-row h-100 w-100 justify-content-start align-items-center py-3">
+    <div
+      class="d-flex flex-row h-100 w-100 justify-content-start align-items-center py-3"
+    >
       <p class="text-dark m-0 mr-3">Client ID:</p>
-      <span class="bg-light text-dark rounded p-1 mr-3">{{ projectClient.id }}</span>
-      <button class="btn btn-dark btn-sm" (click)="copyToClipboard(projectClient.id)">Copy</button>
+      <span class="bg-light text-dark rounded p-1 mr-3">{{
+        projectClient.id
+      }}</span>
+      <button
+        class="btn btn-dark btn-sm"
+        (click)="copyToClipboard(projectClient.id)"
+      >
+        Copy
+      </button>
     </div>
   </div>
 </div>

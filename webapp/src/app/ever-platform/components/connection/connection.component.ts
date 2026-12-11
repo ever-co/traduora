@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { EverConnectAuditRow, EverConnectIntegration, EverConnectStatus, EverPlatformService } from '../../services/ever-platform.service';
 
 /** What an error code of the connection routes means to the operator. */
@@ -25,6 +25,7 @@ const GENERIC_ERROR = 'That did not work. Please try again.';
 @Component({
   standalone: false,
   selector: 'app-ever-platform-connection',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './connection.component.html',
 })
 export class ConnectionComponent implements OnInit {

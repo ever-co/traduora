@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Navigate } from '@ngxs/router-plugin';
@@ -24,13 +24,18 @@ describe('AuthState provider sign-in', () => {
   let dispatched: any[];
 
   const endpoint = environment.apiEndpoint;
-  const oidc = { provider: 'everid', state: 'state', nonce: 'nonce', code_verifier: 'v'.repeat(43) };
+  const oidc = {
+    provider: 'everid',
+    state: 'state',
+    nonce: 'nonce',
+    code_verifier: 'v'.repeat(43),
+  };
 
   beforeEach(() => {
     localStorage.removeItem('accessToken');
     TestBed.configureTestingModule({
       imports: [NgxsModule.forRoot([AuthState])],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);
@@ -46,7 +51,9 @@ describe('AuthState provider sign-in', () => {
     store.dispatch(new ReceiveAuthProviderCode('google-code')).subscribe({ error: () => undefined });
     const req = http.expectOne(`${endpoint}/auth/signup-provider`);
     expect(req.request.body).toEqual(new ReceiveAuthProviderCode('google-code'));
-    expect(JSON.parse(JSON.stringify(req.request.body))).toEqual({ code: 'google-code' });
+    expect(JSON.parse(JSON.stringify(req.request.body))).toEqual({
+      code: 'google-code',
+    });
     req.flush({ data: { accessToken: 'token' } });
   });
 
@@ -66,10 +73,22 @@ describe('AuthState provider sign-in', () => {
 
   it('opens the confirmation screen when a new account needs confirming, and creates nothing', () => {
     store.dispatch(new ReceiveAuthProviderCode('everid-code', oidc));
-    const details = { pending: 'v1.sealed', name: 'New Person', email: 'new@example.test', invites: [{ id: 'i1', projectName: 'Docs' }] };
-    http
-      .expectOne(`${endpoint}/auth/signup-provider`)
-      .flush({ error: { code: 'signup_confirmation_required', message: 'Confirm', details } }, { status: 409, statusText: 'Conflict' });
+    const details = {
+      pending: 'v1.sealed',
+      name: 'New Person',
+      email: 'new@example.test',
+      invites: [{ id: 'i1', projectName: 'Docs' }],
+    };
+    http.expectOne(`${endpoint}/auth/signup-provider`).flush(
+      {
+        error: {
+          code: 'signup_confirmation_required',
+          message: 'Confirm',
+          details,
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
 
     expect(store.selectSnapshot(AuthState.pendingSignup)).toEqual(details);
     expect(dispatched).toEqual([new Navigate(['/auth/everid/confirm'])]);
@@ -105,7 +124,13 @@ describe('AuthState provider sign-in', () => {
   it('shows a message when the Ever ID request cannot be built (no secure context)', async () => {
     const authService = TestBed.inject(AuthService);
     spyOn(authService, 'redirectWithProvider').and.returnValue(Promise.reject(new TypeError('crypto.subtle is undefined')));
-    const provider = { slug: 'everid', url: 'https://idp.example.test/authorize', redirectUrl: 'r', clientId: 'c', pkce: true };
+    const provider = {
+      slug: 'everid',
+      url: 'https://idp.example.test/authorize',
+      redirectUrl: 'r',
+      clientId: 'c',
+      pkce: true,
+    };
     await store.dispatch(new RedirectToAuthProvider(provider)).toPromise();
     expect(store.selectSnapshot(state => state.auth.errorMessage)).toContain('secure (https) connection');
   });
@@ -113,19 +138,35 @@ describe('AuthState provider sign-in', () => {
   it('creates the confirmed account with only the ticked invitations', () => {
     store.reset({
       ...store.snapshot(),
-      auth: { ...store.snapshot().auth, pendingSignup: { pending: 'v1.sealed', name: 'N', email: 'e', invites: [] } },
+      auth: {
+        ...store.snapshot().auth,
+        pendingSignup: {
+          pending: 'v1.sealed',
+          name: 'N',
+          email: 'e',
+          invites: [],
+        },
+      },
     });
     store.dispatch(new ConfirmProviderSignup(['i2']));
     const req = http.expectOne(`${endpoint}/auth/everid/signup-confirm`);
-    expect(req.request.body).toEqual({ pending: 'v1.sealed', acceptInvites: ['i2'] });
-    req.flush({ data: { id: 'u1', name: 'N', email: 'e', accessToken: 'token' } });
+    expect(req.request.body).toEqual({
+      pending: 'v1.sealed',
+      acceptInvites: ['i2'],
+    });
+    req.flush({
+      data: { id: 'u1', name: 'N', email: 'e', accessToken: 'token' },
+    });
     expect(store.selectSnapshot(AuthState.pendingSignup)).toBeUndefined();
     expect(dispatched.some(action => action instanceof ReceiveAPIAccessToken)).toBeTrue();
   });
 
   it('drops a profile that arrives after a sign-out, so the session stays signed out (bot review of #679)', () => {
     localStorage.setItem('accessToken', 'token-1');
-    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: true } });
+    store.reset({
+      ...store.snapshot(),
+      auth: { ...store.snapshot().auth, isAuthenticated: true },
+    });
     store.dispatch(new GetUserInfo());
     store.dispatch(new Logout(undefined, true));
     http.expectOne(`${endpoint}/users/me`).flush({ data: { id: 'u1', name: 'N', email: 'e', pending: null } });
@@ -134,7 +175,10 @@ describe('AuthState provider sign-in', () => {
 
     // The same session keeps its answer
     localStorage.setItem('accessToken', 'token-2');
-    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: true } });
+    store.reset({
+      ...store.snapshot(),
+      auth: { ...store.snapshot().auth, isAuthenticated: true },
+    });
     store.dispatch(new GetUserInfo());
     http.expectOne(`${endpoint}/users/me`).flush({ data: { id: 'u2', name: 'N', email: 'e', pending: null } });
     expect(store.selectSnapshot(AuthState.user)?.id).toBe('u2');
@@ -148,19 +192,47 @@ describe('AuthState provider sign-in', () => {
         .replace(/\//g, '_');
       return `eyJhbGciOiJub25lIn0.${claims}.signature`;
     };
-    store.reset({ ...store.snapshot(), auth: { ...store.snapshot().auth, isAuthenticated: true, user: undefined } });
+    store.reset({
+      ...store.snapshot(),
+      auth: {
+        ...store.snapshot().auth,
+        isAuthenticated: true,
+        user: undefined,
+      },
+    });
     localStorage.setItem('accessToken', jwtFor('u1'));
-    store.dispatch(new SetUserInfo({ id: 'u1', name: 'One', email: 'one@example.com', pending: 'email_not_verified' }));
+    store.dispatch(
+      new SetUserInfo({
+        id: 'u1',
+        name: 'One',
+        email: 'one@example.com',
+        pending: 'email_not_verified',
+      }),
+    );
     expect(store.selectSnapshot(AuthState.user)?.id).toBe('u1');
 
     // Another tab signed in someone else: a profile of u1 read before is not theirs
     localStorage.setItem('accessToken', jwtFor('u2'));
-    store.dispatch(new SetUserInfo({ id: 'u1', name: 'One', email: 'one@example.com', pending: null }));
+    store.dispatch(
+      new SetUserInfo({
+        id: 'u1',
+        name: 'One',
+        email: 'one@example.com',
+        pending: null,
+      }),
+    );
     expect(store.selectSnapshot(AuthState.user)?.pending).toBe('email_not_verified');
 
     // Signed out: nothing is stored
     localStorage.removeItem('accessToken');
-    store.dispatch(new SetUserInfo({ id: 'u2', name: 'Two', email: 'two@example.com', pending: null }));
+    store.dispatch(
+      new SetUserInfo({
+        id: 'u2',
+        name: 'Two',
+        email: 'two@example.com',
+        pending: null,
+      }),
+    );
     expect(store.selectSnapshot(AuthState.user)?.id).toBe('u1');
   });
 });

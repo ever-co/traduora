@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { Component, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { Select, Store } from '@ngxs/store';
@@ -10,6 +10,7 @@ import { ClearMessages, CreateTerm } from '../../stores/terms.state';
   standalone: false,
   selector: 'app-new-term',
   templateUrl: './new-term.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./new-term.component.css'],
 })
 export class NewTermComponent implements OnDestroy {
@@ -24,10 +25,10 @@ export class NewTermComponent implements OnDestroy {
     context: [''],
   });
 
-  @Select(state => state.terms.isLoading)
+  @Select(state => state.terms?.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.terms.errorMessage)
+  @Select(state => state.terms?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   modal: NgbModalRef | undefined;
