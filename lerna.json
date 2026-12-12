@@ -1,7 +1,7 @@
 {
   "lerna": "4.0.0",
   "npmClient": "yarn",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "changelog": {
     "repo": "ever-co/traduora",
     "cacheDir": ".changelog",

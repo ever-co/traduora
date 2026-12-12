@@ -554,10 +554,11 @@ export class AuthState implements NgxsOnInit {
     ctx.patchState({ isLoading: true });
     return this.authService.forgotPassword(action.email, action.turnstileToken).pipe(
       tap(() => {
+        // The API answers the same whether or not an account has this email, so the message cannot say that one was sent
         const statusMessage =
-          'A password reset token has been sent to your email. ' +
+          'If an account uses this email, a link to reset its password is on its way. ' +
           // tslint:disable-next-line:quotemark
-          "If you didn't get an email after a few minutes, try requesting another one.";
+          "If you don't get an email after a few minutes, check the address and try again.";
         ctx.patchState({ errorMessage: undefined, statusMessage });
       }),
       catchError(error => {

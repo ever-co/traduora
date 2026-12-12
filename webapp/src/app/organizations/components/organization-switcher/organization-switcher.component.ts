@@ -1,5 +1,5 @@
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
@@ -18,8 +18,9 @@ import { GetOrganizations, OrganizationsState, SetCurrentOrganization } from '..
  */
 @Component({
   selector: 'app-organization-switcher',
-  imports: [NgIf, NgFor, AsyncPipe, RouterLink, NgbDropdownModule],
+  imports: [AsyncPipe, RouterLink, NgbDropdownModule],
   templateUrl: './organization-switcher.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-switcher.component.css'],
 })
 export class OrganizationSwitcherComponent implements OnInit {

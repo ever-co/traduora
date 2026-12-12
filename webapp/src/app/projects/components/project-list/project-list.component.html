@@ -4,17 +4,21 @@
     <span class="flex-1"></span>
     <app-new-project></app-new-project>
   </div>
-  <div *ngIf="!(isLoading$ | async) && (projects$ | async).length === 0" class="alert alert-secondary p-5 d-flex flex-row">
-    <i class="material-icons mr-3">info</i>
-    <div>
-      <h4 class="font-serif">Welcome!</h4>
-      <p>You haven't created any projects yet. Add a new project to get started!</p>
-      <app-new-project btnClass="btn-primary"></app-new-project>
+  @if (!(isLoading$ | async) && (projects$ | async).length === 0) {
+    <div class="alert alert-secondary p-5 d-flex flex-row">
+      <i class="material-icons mr-3">info</i>
+      <div>
+        <h4 class="font-serif">Welcome!</h4>
+        <p>You haven't created any projects yet. Add a new project to get started!</p>
+        <app-new-project btnClass="btn-primary"></app-new-project>
+      </div>
     </div>
-  </div>
+  }
   <div class="d-flex flex-column overflow-scroll pb-5">
-    <div class="w-100 pb-4" *ngFor="let project of projects$ | async">
-      <app-project-card [project]="project"></app-project-card>
-    </div>
+    @for (project of projects$ | async; track project) {
+      <div class="w-100 pb-4">
+        <app-project-card [project]="project"></app-project-card>
+      </div>
+    }
   </div>
 </div>

@@ -14,7 +14,7 @@
   </div>
 </ng-template>
 
-<ng-container *ngIf="currentLocale; else elseTemplate">
+@if (currentLocale) {
   <button
     [disabled]="readonly"
     class="btn btn-secondary text-dark no-underline btn-sm m-0 d-flex justify-content-center align-items-start"
@@ -29,11 +29,10 @@
       <span class="badge badge-secondary">{{ currentLocale.code }}</span>
     </p>
   </button>
-</ng-container>
-<ng-template #elseTemplate>
+} @else {
   <button class="btn btn-secondary no-underline btn-sm m-0" (click)="open(content)" [ngClass]="btnClass">
     <p class="m-0 d-flex justify-content-center align-items-center">
       {{ noSelectionLabel }}
     </p>
   </button>
-</ng-template>
+}

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -33,7 +33,7 @@ describe('ApiClientsOverviewComponent error message', () => {
       imports: [NgxsModule.forRoot([ProjectClientState, ProjectUserState]), AllowAllPipe],
       declarations: [ApiClientsOverviewComponent, ErrorMessageComponent],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);

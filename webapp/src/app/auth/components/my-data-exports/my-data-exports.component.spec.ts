@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -35,7 +35,7 @@ describe('MyDataExportsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       declarations: [MyDataExportsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
       schemas: [NO_ERRORS_SCHEMA],
     });
     http = TestBed.inject(HttpTestingController);

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { Select, Store } from '@ngxs/store';
 import { Observable, Subscription } from 'rxjs';
@@ -10,6 +10,7 @@ import { ClearMessages, ForgotPassword } from '../../stores/auth.state';
   standalone: false,
   selector: 'app-forgot-password',
   templateUrl: './forgot-password.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./forgot-password.component.css'],
 })
 export class ForgotPasswordComponent implements OnInit, OnDestroy {
@@ -33,13 +34,13 @@ export class ForgotPasswordComponent implements OnInit, OnDestroy {
     private saasMode: SaasModeService,
   ) {}
 
-  @Select(state => state.auth.statusMessage)
+  @Select(state => state.auth?.statusMessage)
   statusMessage$: Observable<string | undefined>;
 
-  @Select(state => state.auth.errorMessage)
+  @Select(state => state.auth?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
-  @Select(state => state.auth.isLoading)
+  @Select(state => state.auth?.isLoading)
   isLoading$: Observable<boolean>;
 
   message: string | undefined;

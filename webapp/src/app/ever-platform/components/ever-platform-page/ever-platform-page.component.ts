@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { EverPlatformPages, EverPlatformService } from '../../services/ever-platform.service';
 
 /**
@@ -8,6 +8,7 @@ import { EverPlatformPages, EverPlatformService } from '../../services/ever-plat
 @Component({
   standalone: false,
   selector: 'app-ever-platform-page',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './ever-platform-page.component.html',
 })
 export class EverPlatformPageComponent implements OnInit {

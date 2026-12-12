@@ -40,6 +40,8 @@ import { accountReadyGuard } from './auth/guards/account-ready.guard';
         developmentMode: !environment.production,
         // The API's Content-Security-Policy allows no eval: NGXS reads state without compiling getters (new Function)
         compatibility: { strictContentSecurityPolicy: true },
+        // NGXS 3.x default, which NGXS 18+ flipped: a selector that reads a missing branch gives undefined, not an error
+        selectorOptions: { suppressErrors: true },
       },
     ),
     NgxsRouterPluginModule.forRoot(),
