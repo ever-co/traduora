@@ -2,175 +2,187 @@
   <div class="d-flex flex-1 flex-column justify-content-start align-items-center py-5 mb-5">
     <div class="card w-100" style="max-width: 480px">
       <div class="card-body">
-        <div *ngIf="user$ | async as user">
-          <h4 class="card-title font-serif">Account Settings</h4>
-
-          <div *ngIf="errorMessage$ | async as errorMessage" class="alert alert-danger">{{ errorMessage }}</div>
-          <div *ngIf="statsMessage$ | async as statusMessage" class="alert alert-success">{{ statusMessage }}</div>
-
-          <h5 class="font-serif">Your Profile</h5>
-
-          <form [formGroup]="userDataForm" (ngSubmit)="updateUserData()" novalidate>
-            <div class="form-group">
-              <label for="nameInput">Name</label>
-              <input
-                id="nameInput"
-                class="form-control"
-                type="text"
-                formControlName="name"
-                placeholder="Display Name"
-                [ngClass]="{ 'is-invalid': name.touched && name.invalid }"
-                autocomplete="name"
-              />
-              <div class="invalid-feedback">
-                <div *ngIf="name.hasError('required')">Name is required.</div>
+        @if (user$ | async; as user) {
+          <div>
+            <h4 class="card-title font-serif">Account Settings</h4>
+            @if (errorMessage$ | async; as errorMessage) {
+              <div class="alert alert-danger">{{ errorMessage }}</div>
+            }
+            @if (statsMessage$ | async; as statusMessage) {
+              <div class="alert alert-success">{{ statusMessage }}</div>
+            }
+            <h5 class="font-serif">Your Profile</h5>
+            <form [formGroup]="userDataForm" (ngSubmit)="updateUserData()" novalidate>
+              <div class="form-group">
+                <label for="nameInput">Name</label>
+                <input
+                  id="nameInput"
+                  class="form-control"
+                  type="text"
+                  formControlName="name"
+                  placeholder="Display Name"
+                  [ngClass]="{ 'is-invalid': name.touched && name.invalid }"
+                  autocomplete="name"
+                />
+                <div class="invalid-feedback">
+                  @if (name.hasError('required')) {
+                    <div>Name is required.</div>
+                  }
+                </div>
               </div>
-            </div>
-
-            <div class="form-group">
-              <label for="emailInput">Email address</label>
-              <input
-                id="emailInput"
-                class="form-control"
-                type="email"
-                formControlName="email"
-                placeholder="Email"
-                [ngClass]="{ 'is-invalid': email.touched && email.invalid }"
-                autocomplete="email"
-              />
-
-              <div class="invalid-feedback">
-                <div *ngIf="email.getError('required')">Email is required.</div>
-                <div *ngIf="email.getError('email')">Must be a valid email</div>
+              <div class="form-group">
+                <label for="emailInput">Email address</label>
+                <input
+                  id="emailInput"
+                  class="form-control"
+                  type="email"
+                  formControlName="email"
+                  placeholder="Email"
+                  [ngClass]="{ 'is-invalid': email.touched && email.invalid }"
+                  autocomplete="email"
+                />
+                <div class="invalid-feedback">
+                  @if (email.getError('required')) {
+                    <div>Email is required.</div>
+                  }
+                  @if (email.getError('email')) {
+                    <div>Must be a valid email</div>
+                  }
+                </div>
+                @if (user.emailVerified === false) {
+                  <small class="form-text text-muted">
+                    @if (verificationEmail === 'unsent') {
+                      Not confirmed yet: open the link we emailed to you.
+                    }
+                    @if (verificationEmail === 'sent') {
+                      We sent a new link to {{ user.email }}. It replaces the previous one.
+                    }
+                    @if (verificationEmail === 'failed') {
+                      Could not send a new link, please try again later.
+                    }
+                    <button
+                      type="button"
+                      class="btn btn-link btn-sm p-0 align-baseline"
+                      [disabled]="verificationEmail === 'sending'"
+                      (click)="resendVerificationEmail()"
+                    >
+                      {{ verificationEmail === 'sending' ? 'Sending a new link...' : 'Send a new link' }}
+                    </button>
+                  </small>
+                }
               </div>
-
-              <small *ngIf="user.emailVerified === false" class="form-text text-muted">
-                <ng-container *ngIf="verificationEmail === 'unsent'">Not confirmed yet: open the link we emailed to you.</ng-container>
-                <ng-container *ngIf="verificationEmail === 'sent'"
-                  >We sent a new link to {{ user.email }}. It replaces the previous one.</ng-container
-                >
-                <ng-container *ngIf="verificationEmail === 'failed'">Could not send a new link, please try again later.</ng-container>
-                <button
-                  type="button"
-                  class="btn btn-link btn-sm p-0 align-baseline"
-                  [disabled]="verificationEmail === 'sending'"
-                  (click)="resendVerificationEmail()"
-                >
-                  {{ verificationEmail === 'sending' ? 'Sending a new link...' : 'Send a new link' }}
-                </button>
-              </small>
-            </div>
-
-            <button class="btn btn-primary w-100" [disabled]="!userDataForm.dirty || !userDataForm.valid || (isLoading$ | async)" type="submit">
-              Save changes
-            </button>
-          </form>
-
-          <br />
-          <hr />
-
-          <h5 class="font-serif">Change Your Password</h5>
-
-          <form [formGroup]="userPasswordForm" (ngSubmit)="changePassword()" novalidate>
-            <div class="form-group">
-              <label for="oldPasswordInput">Current Password</label>
-              <input
-                id="oldPasswordInput"
-                class="form-control"
-                type="password"
-                formControlName="oldPassword"
-                placeholder="Your current password"
-                [ngClass]="{ 'is-invalid': oldPassword.touched && oldPassword.invalid }"
-                autocomplete="off"
-              />
-
-              <div class="invalid-feedback">
-                <div *ngIf="oldPassword.getError('required')">Password is required.</div>
-                <div *ngIf="oldPassword.getError('minlength')">Password must be at least 8 characters.</div>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="newPasswordInput">New Password</label>
-              <input
-                id="newPasswordInput"
-                class="form-control"
-                type="password"
-                formControlName="newPassword"
-                placeholder="Your new password"
-                [ngClass]="{ 'is-invalid': newPassword.touched && newPassword.invalid }"
-                autocomplete="off"
-              />
-
-              <div class="invalid-feedback">
-                <div *ngIf="newPassword.getError('required')">Password is required.</div>
-                <div *ngIf="newPassword.getError('minlength')">Password must be at least 8 characters.</div>
-              </div>
-            </div>
-
-            <button
-              class="btn btn-primary w-100"
-              [disabled]="!userPasswordForm.dirty || !userPasswordForm.valid || (isLoading$ | async)"
-              type="submit"
-            >
-              Change password
-            </button>
-          </form>
-
-          <ng-container *ngIf="everIdProvider$ | async as everIdProvider">
+              <button class="btn btn-primary w-100" [disabled]="!userDataForm.dirty || !userDataForm.valid || (isLoading$ | async)" type="submit">
+                Save changes
+              </button>
+            </form>
             <br />
             <hr />
-
-            <h5 class="font-serif">Connected sign-in methods</h5>
-
-            <div *ngIf="pendingConnect$ | async as connection" class="alert alert-info">
-              <p class="mb-2">Connect this Ever ID to your Traduora account? You can then sign in with either.</p>
-              <ul class="mb-2 pl-3">
-                <li>
-                  Traduora account: <strong>{{ connection.emails.account }}</strong>
-                </li>
-                <li>
-                  Ever ID: <strong>{{ connection.emails.everId }}</strong>
-                </li>
-              </ul>
-              <button class="btn btn-primary btn-sm mr-2" type="button" [disabled]="isLoading$ | async" (click)="confirmConnect()">Connect</button>
-              <button class="btn btn-link btn-sm" type="button" (click)="cancelConnect()">Cancel</button>
-            </div>
-
-            <ul *ngIf="(identities$ | async)?.length" class="list-group mb-3">
-              <li *ngFor="let identity of identities$ | async" class="list-group-item d-flex justify-content-between align-items-center">
-                <span>
-                  Ever ID<br />
-                  <small class="text-muted">{{ identity.email }}</small>
-                </span>
-                <button class="btn btn-outline-danger btn-sm" type="button" [disabled]="isLoading$ | async" (click)="disconnect(identity)">
-                  Disconnect
+            <h5 class="font-serif">Change Your Password</h5>
+            <form [formGroup]="userPasswordForm" (ngSubmit)="changePassword()" novalidate>
+              <div class="form-group">
+                <label for="oldPasswordInput">Current Password</label>
+                <input
+                  id="oldPasswordInput"
+                  class="form-control"
+                  type="password"
+                  formControlName="oldPassword"
+                  placeholder="Your current password"
+                  [ngClass]="{
+                    'is-invalid': oldPassword.touched && oldPassword.invalid,
+                  }"
+                  autocomplete="off"
+                />
+                <div class="invalid-feedback">
+                  @if (oldPassword.getError('required')) {
+                    <div>Password is required.</div>
+                  }
+                  @if (oldPassword.getError('minlength')) {
+                    <div>Password must be at least 8 characters.</div>
+                  }
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="newPasswordInput">New Password</label>
+                <input
+                  id="newPasswordInput"
+                  class="form-control"
+                  type="password"
+                  formControlName="newPassword"
+                  placeholder="Your new password"
+                  [ngClass]="{
+                    'is-invalid': newPassword.touched && newPassword.invalid,
+                  }"
+                  autocomplete="off"
+                />
+                <div class="invalid-feedback">
+                  @if (newPassword.getError('required')) {
+                    <div>Password is required.</div>
+                  }
+                  @if (newPassword.getError('minlength')) {
+                    <div>Password must be at least 8 characters.</div>
+                  }
+                </div>
+              </div>
+              <button
+                class="btn btn-primary w-100"
+                [disabled]="!userPasswordForm.dirty || !userPasswordForm.valid || (isLoading$ | async)"
+                type="submit"
+              >
+                Change password
+              </button>
+            </form>
+            @if (everIdProvider$ | async; as everIdProvider) {
+              <br />
+              <hr />
+              <h5 class="font-serif">Connected sign-in methods</h5>
+              @if (pendingConnect$ | async; as connection) {
+                <div class="alert alert-info">
+                  <p class="mb-2">Connect this Ever ID to your Traduora account? You can then sign in with either.</p>
+                  <ul class="mb-2 pl-3">
+                    <li>
+                      Traduora account:
+                      <strong>{{ connection.emails.account }}</strong>
+                    </li>
+                    <li>
+                      Ever ID: <strong>{{ connection.emails.everId }}</strong>
+                    </li>
+                  </ul>
+                  <button class="btn btn-primary btn-sm mr-2" type="button" [disabled]="isLoading$ | async" (click)="confirmConnect()">
+                    Connect
+                  </button>
+                  <button class="btn btn-link btn-sm" type="button" (click)="cancelConnect()">Cancel</button>
+                </div>
+              }
+              @if ((identities$ | async)?.length) {
+                <ul class="list-group mb-3">
+                  @for (identity of identities$ | async; track identity) {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                      <span>
+                        Ever ID<br />
+                        <small class="text-muted">{{ identity.email }}</small>
+                      </span>
+                      <button class="btn btn-outline-danger btn-sm" type="button" [disabled]="isLoading$ | async" (click)="disconnect(identity)">
+                        Disconnect
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (canConnectEverId$ | async) {
+                <button class="btn btn-outline-dark w-100" type="button" [disabled]="isLoading$ | async" (click)="connectEverId(everIdProvider)">
+                  Connect Ever ID
                 </button>
-              </li>
-            </ul>
-
-            <button
-              *ngIf="canConnectEverId$ | async"
-              class="btn btn-outline-dark w-100"
-              type="button"
-              [disabled]="isLoading$ | async"
-              (click)="connectEverId(everIdProvider)"
-            >
-              Connect Ever ID
+              }
+            }
+            <!-- Shown only while the Ever Platform connection module is loaded -->
+            <app-my-data-exports></app-my-data-exports>
+            <br />
+            <hr />
+            <button class="btn btn-danger btn-sm float-right" [disabled]="isLoading$ | async" (click)="deleteAccount(user)">
+              Permanently delete my account
             </button>
-          </ng-container>
-
-          <!-- Shown only while the Ever Platform connection module is loaded -->
-          <app-my-data-exports></app-my-data-exports>
-
-          <br />
-
-          <hr />
-
-          <button class="btn btn-danger btn-sm float-right" [disabled]="isLoading$ | async" (click)="deleteAccount(user)">
-            Permanently delete my account
-          </button>
-        </div>
+          </div>
+        }
       </div>
     </div>
   </div>

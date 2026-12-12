@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Select, Store } from '@ngxs/store';
@@ -14,6 +14,7 @@ import { ClearMessages, GetProviders, Signup } from '../../stores/auth.state';
   standalone: false,
   selector: 'app-signup',
   templateUrl: './signup.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./signup.component.css'],
 })
 export class SignupComponent implements OnInit, OnDestroy {
@@ -48,13 +49,13 @@ export class SignupComponent implements OnInit, OnDestroy {
     acceptTerms: [false],
   });
 
-  @Select(state => state.auth.errorMessage)
+  @Select(state => state.auth?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
-  @Select(state => state.auth.isLoading)
+  @Select(state => state.auth?.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.auth.providers)
+  @Select(state => state.auth?.providers)
   providers$: Observable<Provider[]>;
 
   private settingsChanges: Subscription | undefined;

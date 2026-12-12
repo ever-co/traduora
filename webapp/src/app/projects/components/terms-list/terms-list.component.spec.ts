@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
@@ -74,7 +74,7 @@ describe('TermsListComponent label filter', () => {
       imports: [NgxsModule.forRoot([TermsState, ProjectLabelState]), ReactiveFormsModule, AllowAllPipe],
       declarations: [TermsListComponent, ErrorMessageComponent],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TermsListComponent);
@@ -289,7 +289,7 @@ describe('TermsListComponent delete buttons', () => {
       imports: [NgxsModule.forRoot([TermsState, ProjectLabelState]), ReactiveFormsModule, NgbPaginationModule, AllowAllPipe],
       declarations: [TermsListComponent, SearchComponent],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TermsListComponent);
@@ -344,7 +344,7 @@ describe('TermsListComponent field names', () => {
       imports: [NgxsModule.forRoot([TermsState, ProjectLabelState]), ReactiveFormsModule, NgbPaginationModule, AllowAllPipe],
       declarations: [TermsListComponent, SearchComponent, EditableTextComponent],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TermsListComponent);

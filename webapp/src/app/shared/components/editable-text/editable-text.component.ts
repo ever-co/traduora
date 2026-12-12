@@ -1,9 +1,10 @@
-import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
   standalone: false,
   selector: 'app-editable-text',
   templateUrl: './editable-text.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./editable-text.component.css'],
 })
 export class EditableTextComponent implements OnChanges {

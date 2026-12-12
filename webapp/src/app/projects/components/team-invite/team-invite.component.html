@@ -8,7 +8,7 @@
         <span class="badge badge-success" style="margin-left: 1em">Invited</span>
       </div>
 
-      <ng-container *ngIf="canEdit; else elseTemplate">
+      @if (canEdit) {
         <div ngbDropdown class="d-flex" placement="bottom-right">
           <button
             type="button"
@@ -19,26 +19,28 @@
             {{ invite.role | titlecase }}
           </button>
           <div ngbDropdownMenu>
-            <button *ngFor="let role of projectRoles" class="dropdown-item" (click)="edit.emit(withRole(invite, role))">
-              {{ role | titlecase }}
-            </button>
+            @for (role of projectRoles; track role) {
+              <button class="dropdown-item" (click)="edit.emit(withRole(invite, role))">
+                {{ role | titlecase }}
+              </button>
+            }
           </div>
         </div>
-      </ng-container>
-      <ng-template #elseTemplate>
+      } @else {
         <span class="badge badge-secondary">{{ invite.role | titlecase }}</span>
-      </ng-template>
+      }
 
-      <button
-        *ngIf="canDelete"
-        type="button"
-        class="ml-3 btn bg-transparent text-dark btn-sm"
-        style="max-height: 2rem"
-        [attr.aria-label]="'Revoke invite for ' + invite.email"
-        (click)="remove.emit(invite)"
-      >
-        <i class="material-icons" style="font-size: 1.25rem" aria-hidden="true">close</i>
-      </button>
+      @if (canDelete) {
+        <button
+          type="button"
+          class="ml-3 btn bg-transparent text-dark btn-sm"
+          style="max-height: 2rem"
+          [attr.aria-label]="'Revoke invite for ' + invite.email"
+          (click)="remove.emit(invite)"
+        >
+          <i class="material-icons" style="font-size: 1.25rem" aria-hidden="true">close</i>
+        </button>
+      }
     </div>
   </div>
 </div>

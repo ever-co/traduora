@@ -8,6 +8,7 @@
   "files": ["main.ts", "polyfills.ts"],
   "include": ["src/**/*.d.ts"],
   "angularCompilerOptions": {
-    "enableIvy": true
+    "enableIvy": true,
+    "strictTemplates": false
   }
 }

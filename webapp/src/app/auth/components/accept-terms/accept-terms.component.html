@@ -5,22 +5,28 @@
       <h4 class="card-title font-serif">{{ changed ? 'Our terms have changed' : 'Accept the terms to continue' }}</h4>
       <p class="card-text text-muted">To keep using Traduora, please read and accept the current versions of these documents.</p>
 
-      <ul *ngIf="legal" class="terms-documents list-unstyled">
-        <li>
-          <a [href]="legal.terms.url" target="_blank" rel="noopener">Terms of service</a>
-          <span class="font-mono text-muted" data-test="terms-version">{{ legal.terms.version }}</span>
-        </li>
-        <li>
-          <a [href]="legal.privacy.url" target="_blank" rel="noopener">Privacy policy</a>
-          <span class="font-mono text-muted" data-test="privacy-version">{{ legal.privacy.version }}</span>
-        </li>
-      </ul>
+      @if (legal) {
+        <ul class="terms-documents list-unstyled">
+          <li>
+            <a [href]="legal.terms.url" target="_blank" rel="noopener">Terms of service</a>
+            <span class="font-mono text-muted" data-test="terms-version">{{ legal.terms.version }}</span>
+          </li>
+          <li>
+            <a [href]="legal.privacy.url" target="_blank" rel="noopener">Privacy policy</a>
+            <span class="font-mono text-muted" data-test="privacy-version">{{ legal.privacy.version }}</span>
+          </li>
+        </ul>
+      }
 
-      <div *ngIf="settingsFailed" class="alert alert-danger" role="alert">
-        The documents could not be loaded.
-        <button type="button" class="btn btn-link p-0 align-baseline" (click)="retrySettings()">Try again</button>
-      </div>
-      <div *ngIf="errorMessage" class="alert alert-danger">{{ errorMessage }}</div>
+      @if (settingsFailed) {
+        <div class="alert alert-danger" role="alert">
+          The documents could not be loaded.
+          <button type="button" class="btn btn-link p-0 align-baseline" (click)="retrySettings()">Try again</button>
+        </div>
+      }
+      @if (errorMessage) {
+        <div class="alert alert-danger">{{ errorMessage }}</div>
+      }
 
       <form [formGroup]="form" (ngSubmit)="accept()" novalidate>
         <div class="form-group">

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -40,10 +40,14 @@ describe('TeamOverviewComponent error message', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [NgxsModule.forRoot([ProjectUserState, ProjectInviteState]), AllowAllPipe],
+      imports: [
+        // AuthState is not registered here: its selector reads undefined, as in AppModule (suppressErrors)
+        NgxsModule.forRoot([ProjectUserState, ProjectInviteState], { selectorOptions: { suppressErrors: true } }),
+        AllowAllPipe,
+      ],
       declarations: [TeamOverviewComponent, ErrorMessageComponent],
       schemas: [NO_ERRORS_SCHEMA],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);

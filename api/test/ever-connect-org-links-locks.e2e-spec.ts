@@ -127,10 +127,13 @@ describeOnServerDb(`Organization link claims in two sessions (${type})`, () => {
       value => (ended = `answered ${String(value)}`),
       (error: Error) => (ended = `failed: ${error.message}`),
     );
+    // innodb_trx lists the waits of the whole server and names no database: the session's processlist row says which one it
+    // uses, so a wait in another database of the server (another run, another suite) does not count as this one's
     const sql =
       type === 'postgres'
         ? "SELECT COUNT(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
-        : "SELECT COUNT(*) AS n FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'";
+        : 'SELECT COUNT(*) AS n FROM information_schema.innodb_trx t JOIN information_schema.processlist p ON p.id = t.trx_mysql_thread_id ' +
+          "WHERE t.trx_state = 'LOCK WAIT' AND p.db = DATABASE()";
     // InnoDB refreshes innodb_trx only when it was not read in the last 100 ms: a faster poll would read the same rows forever
     for (let i = 0; i < 100; i++) {
       if (ended) throw new Error(`no session waited for a lock: the call ${ended}`);

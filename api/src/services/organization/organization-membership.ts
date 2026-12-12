@@ -148,7 +148,10 @@ export async function ensureDefaultOrganization(manager: EntityManager): Promise
   // When a sign-up at the same moment made it first, the insert did nothing. Inside a transaction, MySQL's REPEATABLE
   // READ would then still show the snapshot of the first read above (no default organization), so the row is read
   // again with a locking read, which sees the latest committed version (SQLite has no row locks and one writer).
-  const made = await manager.findOne(Organization, { where: { isDefault: true }, ...latestRows(manager) });
+  // The read goes through the slug's unique index, so MySQL locks only that row. By `isDefault` alone (no index) it
+  // scanned the table and waited for the row that a concurrent sign-up's insert had just added while that insert
+  // waited for this transaction's slug: a deadlock, which answered 503 Busy to one of two first sign-ups.
+  const made = await manager.findOne(Organization, { where: { slug: DEFAULT_ORGANIZATION_SLUG, isDefault: true }, ...latestRows(manager) });
   if (!made) {
     throw new Error('the default organization could not be made');
   }

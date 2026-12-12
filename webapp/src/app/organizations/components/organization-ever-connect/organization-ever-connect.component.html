@@ -1,66 +1,144 @@
-<section *ngIf="state || loadFailed" class="card org-panel" aria-labelledby="orgEverConnectTitle" data-test="ever-connect">
-  <h5 id="orgEverConnectTitle" class="font-serif org-panel-title">Connect to Ever Platform</h5>
-
-  <p *ngIf="loadFailed && !state" class="text-muted mb-0" data-test="ever-connect-failed">
-    The connection of this organization to Ever Platform could not be read.
-    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="refresh()">Try again</button>
-  </p>
-
-  <ng-container *ngIf="state">
-    <ng-container *ngIf="state.link as link; else unlinked">
-      <p *ngIf="link.state === 'linking'" class="text-muted mb-0" data-test="ever-connect-linking">
-        This organization is being connected. Reload the page in a moment.
-      </p>
-      <ng-container *ngIf="link.state !== 'linking'">
-        <p data-test="ever-connect-linked">
-          {{ organization?.name }} is connected to the Ever organization <span class="font-mono">{{ everOrganization(link) }}</span
-          ><ng-container *ngIf="link.linkedAt"> since {{ link.linkedAt | date: 'mediumDate' }}</ng-container>. Ever Platform shows Ever Traduora as
-          in use there.
-        </p>
-        <p *ngIf="link.state === 'suspended'" class="text-muted" data-test="ever-connect-suspended">
-          Ever Platform has suspended this link. See the apps of your organization in app.ever.co.
-        </p>
-        <p *ngIf="link.state === 'orphaned'" class="text-muted" data-test="ever-connect-orphaned">
-          Ever Platform marks this link as orphaned. Disconnect it, then connect the organization again with a new link code.
-        </p>
-        <button *ngIf="!confirmUnlink" type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="confirmUnlink = true">
-          Disconnect
+@if (state || loadFailed) {
+  <section
+    class="card org-panel"
+    aria-labelledby="orgEverConnectTitle"
+    data-test="ever-connect"
+  >
+    <h5 id="orgEverConnectTitle" class="font-serif org-panel-title">
+      Connect to Ever Platform
+    </h5>
+    @if (loadFailed && !state) {
+      <p class="text-muted mb-0" data-test="ever-connect-failed">
+        The connection of this organization to Ever Platform could not be read.
+        <button
+          type="button"
+          class="btn btn-link btn-sm p-0 align-baseline"
+          (click)="refresh()"
+        >
+          Try again
         </button>
-        <div *ngIf="confirmUnlink" class="org-confirm" role="alert">
-          <span>Disconnect {{ organization?.name }} from {{ everOrganization(link) }}? Ever Platform is told first; nothing in Traduora is deleted.</span>
-          <button type="button" class="btn btn-sm btn-danger" [disabled]="busy" (click)="unlink()">Disconnect</button>
-          <button type="button" class="btn btn-sm btn-link" (click)="confirmUnlink = false">Cancel</button>
-        </div>
-      </ng-container>
-    </ng-container>
-
-    <ng-template #unlinked>
-      <p class="text-muted">
-        Connect {{ organization?.name }} to your organization on Ever Platform, which then shows Ever Traduora as in use. An owner or admin of that
-        organization creates a link code in app.ever.co; a code works once, for 15 minutes. Only the code and the id of this organization are sent: no
-        name, no member, no email.
       </p>
-      <p *ngIf="!state.connected" class="text-muted mb-0" data-test="ever-connect-unavailable">{{ unavailableText }}</p>
-      <form *ngIf="state.connected" [formGroup]="form" (ngSubmit)="link()" novalidate data-test="ever-connect-form">
-        <div class="form-group">
-          <label for="orgEverLinkCode">Link code</label>
-          <input
-            id="orgEverLinkCode"
-            class="form-control font-mono"
-            formControlName="code"
-            placeholder="EVL-XXXX-XXXX-XXXX"
-            autocomplete="off"
-            autocapitalize="characters"
-            spellcheck="false"
-            maxlength="32"
-            [class.is-invalid]="form.controls.code.touched && form.controls.code.invalid"
-          />
-          <div class="invalid-feedback">A link code reads EVL-XXXX-XXXX-XXXX</div>
-        </div>
-        <button type="submit" class="btn btn-sm btn-primary" [disabled]="!form.valid || busy">{{ busy ? 'Connecting' : 'Connect' }}</button>
-      </form>
-    </ng-template>
-  </ng-container>
-
-  <div *ngIf="errorMessage" class="alert alert-danger org-panel-alert" role="alert" data-test="ever-connect-error">{{ errorMessage }}</div>
-</section>
+    }
+    @if (state) {
+      @if (state.link; as link) {
+        @if (link.state === "linking") {
+          <p class="text-muted mb-0" data-test="ever-connect-linking">
+            This organization is being connected. Reload the page in a moment.
+          </p>
+        }
+        @if (link.state !== "linking") {
+          <p data-test="ever-connect-linked">
+            {{ organization?.name }} is connected to the Ever organization
+            <span class="font-mono">{{ everOrganization(link) }}</span>
+            @if (link.linkedAt) {
+              <ng-container> since {{ link.linkedAt | date: "mediumDate" }}</ng-container>
+            }. Ever Platform shows Ever Traduora as in use there.
+          </p>
+          @if (link.state === "suspended") {
+            <p class="text-muted" data-test="ever-connect-suspended">
+              Ever Platform has suspended this link. See the apps of your
+              organization in app.ever.co.
+            </p>
+          }
+          @if (link.state === "orphaned") {
+            <p class="text-muted" data-test="ever-connect-orphaned">
+              Ever Platform marks this link as orphaned. Disconnect it, then
+              connect the organization again with a new link code.
+            </p>
+          }
+          @if (!confirmUnlink) {
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-danger"
+              [disabled]="busy"
+              (click)="confirmUnlink = true"
+            >
+              Disconnect
+            </button>
+          }
+          @if (confirmUnlink) {
+            <div class="org-confirm" role="alert">
+              <span
+                >Disconnect {{ organization?.name }} from
+                {{ everOrganization(link) }}? Ever Platform is told first;
+                nothing in Traduora is deleted.</span
+              >
+              <button
+                type="button"
+                class="btn btn-sm btn-danger"
+                [disabled]="busy"
+                (click)="unlink()"
+              >
+                Disconnect
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-link"
+                (click)="confirmUnlink = false"
+              >
+                Cancel
+              </button>
+            </div>
+          }
+        }
+      } @else {
+        <p class="text-muted">
+          Connect {{ organization?.name }} to your organization on Ever
+          Platform, which then shows Ever Traduora as in use. An owner or admin
+          of that organization creates a link code in app.ever.co; a code works
+          once, for 15 minutes. Only the code and the id of this organization
+          are sent: no name, no member, no email.
+        </p>
+        @if (!state.connected) {
+          <p class="text-muted mb-0" data-test="ever-connect-unavailable">
+            {{ unavailableText }}
+          </p>
+        }
+        @if (state.connected) {
+          <form
+            [formGroup]="form"
+            (ngSubmit)="link()"
+            novalidate
+            data-test="ever-connect-form"
+          >
+            <div class="form-group">
+              <label for="orgEverLinkCode">Link code</label>
+              <input
+                id="orgEverLinkCode"
+                class="form-control font-mono"
+                formControlName="code"
+                placeholder="EVL-XXXX-XXXX-XXXX"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                maxlength="32"
+                [class.is-invalid]="
+                  form.controls.code.touched && form.controls.code.invalid
+                "
+              />
+              <div class="invalid-feedback">
+                A link code reads EVL-XXXX-XXXX-XXXX
+              </div>
+            </div>
+            <button
+              type="submit"
+              class="btn btn-sm btn-primary"
+              [disabled]="!form.valid || busy"
+            >
+              {{ busy ? "Connecting" : "Connect" }}
+            </button>
+          </form>
+        }
+      }
+    }
+    @if (errorMessage) {
+      <div
+        class="alert alert-danger org-panel-alert"
+        role="alert"
+        data-test="ever-connect-error"
+      >
+        {{ errorMessage }}
+      </div>
+    }
+  </section>
+}
