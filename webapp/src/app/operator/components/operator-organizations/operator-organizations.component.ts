@@ -13,6 +13,7 @@ import {
   listStateFromParams,
   OPERATOR_PAGE_SIZE,
   OperatorBillingFilter,
+  OperatorListState,
   OperatorOrganization,
   OperatorOrganizationsQuery,
   OperatorPage,
@@ -24,6 +25,10 @@ import { OperatorService } from '../../services/operator.service';
 type Loaded = { page: OperatorPage<OperatorOrganization> } | { error: unknown };
 
 const figures = new Intl.NumberFormat('en-US');
+
+/** Whether two list states show the same rows. */
+const sameListState = (a: OperatorListState, b: OperatorListState): boolean =>
+  a.q === b.q && a.status === b.status && a.billing === b.billing && a.page === b.page;
 
 /**
  * /operator/organizations: every organization of the installation, newest first, searched by name, address, id or the
@@ -57,6 +62,8 @@ export class OperatorOrganizationsComponent implements OnInit {
 
   private readonly typed$ = new Subject<string>();
   private readonly load$ = new Subject<OperatorOrganizationsQuery>();
+  /** The list state last shown, as the address holds it: an address this page wrote itself loads nothing again. */
+  private applied: OperatorListState | undefined;
 
   constructor(
     private readonly operator: OperatorService,
@@ -85,13 +92,6 @@ export class OperatorOrganizationsComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const state = listStateFromParams(this.route.snapshot.queryParamMap);
-    this.q = state.q;
-    this.status = state.status;
-    this.billing = state.billing;
-    this.page = state.page;
-    this.queryParams = listQueryParams(state);
-
     this.typed$
       .pipe(
         debounceTime(300),
@@ -130,7 +130,24 @@ export class OperatorOrganizationsComponent implements OnInit {
         this.total = result.page.meta.total;
       });
 
-    this.load();
+    // The address is the list's state: the first one, and every later one, such as the Organizations tab's bare
+    // address or the browser's back, since the page is reused while only its query changes
+    this.route.queryParamMap
+      .pipe(
+        map(params => listStateFromParams(params)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(state => {
+        if (this.applied && sameListState(state, this.applied)) {
+          return;
+        }
+        this.q = state.q;
+        this.status = state.status;
+        this.billing = state.billing;
+        this.page = state.page;
+        this.apply();
+        this.load();
+      });
   }
 
   typed(text: string): void {
@@ -169,9 +186,15 @@ export class OperatorOrganizationsComponent implements OnInit {
   }
 
   private reload(): void {
-    this.queryParams = listQueryParams({ q: this.q, status: this.status, billing: this.billing, page: this.page });
+    this.apply();
     this.router.navigate([], { relativeTo: this.route, queryParams: this.queryParams, replaceUrl: true });
     this.load();
+  }
+
+  /** Takes the search, filters and page as the list's state, for its address and its links. */
+  private apply(): void {
+    this.applied = { q: this.q, status: this.status, billing: this.billing, page: this.page };
+    this.queryParams = listQueryParams(this.applied);
   }
 
   private load(): void {

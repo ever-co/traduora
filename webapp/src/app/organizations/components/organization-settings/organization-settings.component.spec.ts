@@ -1,4 +1,5 @@
 import { HttpEventType, provideHttpClient } from '@angular/common/http';
+import { Component, Input } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -8,7 +9,14 @@ import { environment } from '../../../../environments/environment';
 import { Organization, OrganizationMember } from '../../models/organization';
 import { OrganizationsService } from '../../services/organizations.service';
 import { OrganizationsState, SetCurrentOrganization } from '../../stores/organizations.state';
+import { OrganizationEverConnectComponent } from '../organization-ever-connect/organization-ever-connect.component';
 import { exportFileName, OrganizationSettingsComponent, sizeFigure } from './organization-settings.component';
+
+/** The Ever Platform panel of the settings, which asks the API on its own (it has its own spec): left out here. */
+@Component({ selector: 'app-organization-ever-connect', template: '' })
+class EverConnectPanelStub {
+  @Input() organization: Organization | undefined;
+}
 
 describe('OrganizationSettingsComponent', () => {
   const acme: Organization = {
@@ -123,6 +131,10 @@ describe('OrganizationSettingsComponent danger zone', () => {
     TestBed.configureTestingModule({
       imports: [OrganizationSettingsComponent, NgxsModule.forRoot([OrganizationsState])],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    TestBed.overrideComponent(OrganizationSettingsComponent, {
+      remove: { imports: [OrganizationEverConnectComponent] },
+      add: { imports: [EverConnectPanelStub] },
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);
@@ -248,6 +260,40 @@ describe('OrganizationSettingsComponent danger zone', () => {
     req.flush(null, { status: 204, statusText: 'No Content' });
     http.expectOne(`${endpoint}/organizations`).flush({ data: [other] });
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the deleted organization out of the list when reading it again fails', () => {
+    spyOn(router, 'navigate').and.resolveTo(true);
+    const fixture = render(acme);
+    typeSlug(fixture, 'acme');
+    el(fixture, 'delete-button').click();
+    http.expectOne(request => request.method === 'DELETE').flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(`${endpoint}/organizations`).flush({ error: { code: 'Internal' } }, { status: 500, statusText: 'Server Error' });
+    expect(store.selectSnapshot(OrganizationsState.organizations).map(organization => organization.id)).toEqual([other.id]);
+  });
+
+  it("drops a deletion's error once the page shows another organization", () => {
+    const fixture = render(acme);
+    typeSlug(fixture, 'acme');
+    el(fixture, 'delete-button').click();
+    const req = http.expectOne(request => request.method === 'DELETE');
+    store.dispatch(new SetCurrentOrganization(other.id));
+    fixture.detectChanges();
+    req.flush({ error: { code: 'slug_mismatch', message: 'Type the address' } }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.deleteError).toBeUndefined();
+  });
+
+  it("drops an export's error once the page shows another organization", async () => {
+    const fixture = render(acme);
+    el(fixture, 'export-button').click();
+    const req = http.expectOne(`${endpoint}/organizations/o1/export`);
+    store.dispatch(new SetCurrentOrganization(other.id));
+    fixture.detectChanges();
+    req.error(new ProgressEvent('error'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.exportError).toBeUndefined();
   });
 
   it('says what broke an export off', async () => {

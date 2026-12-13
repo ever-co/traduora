@@ -85,6 +85,11 @@ export class OperatorOrganizationComponent implements OnInit {
   };
 
   private organizationId: string | undefined;
+  /**
+   * Counts the visits: the page is reused from one organization to the next (and back), so an action's answer counts
+   * only while the visit it started in is the one shown.
+   */
+  private visit = 0;
   private readonly load$ = new Subject<LoadRequest>();
 
   constructor(
@@ -139,7 +144,9 @@ export class OperatorOrganizationComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(id => {
-        // Another organization: nothing of the previous one carries over
+        // Another organization: nothing of the previous one carries over, an action still on its way included
+        this.visit += 1;
+        this.busy = null;
         this.organizationId = id;
         this.organization = undefined;
         this.notFound = false;
@@ -200,13 +207,22 @@ export class OperatorOrganizationComponent implements OnInit {
     if (!organization || this.busy || reason.invalid || !this.actions.includes(kind)) {
       return;
     }
+    const visit = this.visit;
+    const current = () => this.visit === visit;
     this.busy = kind;
     this.errorMessage = undefined;
     this.send(kind, organization.id, reason.value)
-      .pipe(finalize(() => (this.busy = null)))
+      .pipe(
+        finalize(() => {
+          // A later visit's own action keeps its state
+          if (current()) {
+            this.busy = null;
+          }
+        }),
+      )
       .subscribe({
         next: detail => {
-          if (this.organizationId !== organization.id) {
+          if (!current()) {
             return;
           }
           this.organization = detail;
@@ -214,7 +230,7 @@ export class OperatorOrganizationComponent implements OnInit {
           reason.reset('');
         },
         error: error => {
-          if (this.organizationId !== organization.id) {
+          if (!current()) {
             return;
           }
           this.confirming = null;

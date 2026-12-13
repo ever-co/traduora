@@ -169,6 +169,35 @@ describe('OperatorOrganizationsComponent', () => {
     expect((fixture.nativeElement.querySelector('#opSearch') as HTMLInputElement).value).toBe('acme');
   });
 
+  it('follows the address when it changes under the page (the Organizations tab, back), and loads once for its own change', async () => {
+    await router.navigateByUrl('/?billing=unsettled&page=2');
+    const fixture = TestBed.createComponent(OperatorOrganizationsComponent);
+    fixture.detectChanges();
+    answer(expectList(), [organization(1)], 30, 2);
+    fixture.detectChanges();
+
+    // The Organizations tab: the bare address, so the whole list from its first page
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    const bare = expectList();
+    expect(bare.request.params.has('billing')).toBe(false);
+    expect(bare.request.params.get('page')).toBe('1');
+    answer(bare, [organization(1)]);
+    fixture.detectChanges();
+    expect((rows(fixture)[0].querySelector('a.op-name') as HTMLAnchorElement).getAttribute('href')).toBe('/operator/organizations/o1');
+
+    // Its own change writes the address, which then loads nothing a second time
+    fixture.componentInstance.setStatus('suspended');
+    const suspended = expectList();
+    expect(suspended.request.params.get('status')).toBe('suspended');
+    for (let turn = 0; turn < 20 && router.url !== '/?status=suspended'; turn++) {
+      await new Promise(resolve => setTimeout(resolve));
+    }
+    expect(router.url).toBe('/?status=suspended');
+    http.expectNone(request => request.url === `${endpoint}/operator/organizations`);
+    answer(suspended, []);
+  });
+
   it('says what failed and tries again', () => {
     spyOn(router, 'navigate').and.resolveTo(true);
     const fixture = TestBed.createComponent(OperatorOrganizationsComponent);

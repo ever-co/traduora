@@ -162,6 +162,25 @@ describe('AccountDeletionComponent', () => {
     expect(el(fixture, '[data-test="alone"] [data-test="alone-subscribed"]').textContent?.trim()).toBe('Its paid subscription is cancelled with it');
   });
 
+  it('checks again after a refusal when there was nothing to decide before (someone left meanwhile)', () => {
+    const fixture = open({ projects: [], organizations: [] });
+    setValue(fixture, '[data-test="email"]', 'ada@example.test');
+    submit(fixture).click();
+    http
+      .expectOne(`${endpoint}/users/me`)
+      .flush(
+        { error: { code: 'UnprocessableEntity', message: 'cant delete account if last project admin' } },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+    fixture.detectChanges();
+    expect(el(fixture, '[data-test="deletion-error"]').textContent).toContain('last admin');
+
+    (q(fixture, '[data-test="deletion-error"] button') as HTMLButtonElement).click();
+    http.expectOne(`${endpoint}/users/me/deletion`).flush({ data: preflight });
+    fixture.detectChanges();
+    expect(el(fixture, '[data-test="project"]').textContent).toContain('Website');
+  });
+
   it('cancels back to the first step', () => {
     const fixture = open(preflight);
     (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent?.trim() === 'Cancel')?.click();

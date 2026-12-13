@@ -66,10 +66,6 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
     private readonly authService: AuthService,
   ) {}
 
-  get simple(): boolean {
-    return !!this.preflight && this.preflight.projects.length === 0 && this.preflight.organizations.length === 0;
-  }
-
   get submitLabel(): string {
     return this.ownedAlone.length ? `Delete my account and ${countOf(this.ownedAlone.length, 'organization', 'organizations')}` : 'Delete my account';
   }

@@ -6,11 +6,11 @@ import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { saveAs } from 'file-saver';
 import { of } from 'rxjs';
-import { catchError, filter, finalize, map, switchMap } from 'rxjs/operators';
+import { catchError, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { canManage, isAllowedSlug, Organization, OrganizationMember } from '../../models/organization';
 import { organizationErrorMessage } from '../../models/organization-errors';
 import { OrganizationsService } from '../../services/organizations.service';
-import { GetOrganizations, OrganizationsState, UpdateOrganization } from '../../stores/organizations.state';
+import { GetOrganizations, OrganizationsState, RemoveOrganization, UpdateOrganization } from '../../stores/organizations.state';
 import { OrganizationEverConnectComponent } from '../organization-ever-connect/organization-ever-connect.component';
 
 /** The name of a downloaded export, as the API names it: `acme-export-2026-11-28.zip` (the day in UTC). */
@@ -185,22 +185,29 @@ export class OrganizationSettingsComponent implements OnInit {
     this.exporting = true;
     this.exportedBytes = 0;
     this.exportError = undefined;
+    // The page may show another organization by the time the export answers: its file is still saved under its own name,
+    // but what it says goes only to its own page
+    const shown = () => this.organization?.id === organization.id;
     this.organizations
       .exportArchive(organization.id)
       .pipe(finalize(() => (this.exporting = false)))
       .subscribe({
         next: event => {
           if (event.type === HttpEventType.DownloadProgress) {
-            this.exportedBytes = event.loaded;
+            this.exportedBytes = shown() ? event.loaded : 0;
           } else if (event.type === HttpEventType.Response && event.body) {
             this.saveFile(event.body, exportFileName(organization.slug));
           }
         },
-        error: error =>
-          (this.exportError =
+        error: error => {
+          if (!shown()) {
+            return;
+          }
+          this.exportError =
             error instanceof HttpErrorResponse && error.status === 0
               ? 'The download broke off before the end. Try again.'
-              : organizationErrorMessage(error)),
+              : organizationErrorMessage(error);
+        },
       });
   }
 
@@ -226,7 +233,9 @@ export class OrganizationSettingsComponent implements OnInit {
       .pipe(
         // Decided when the deletion answers: the refresh below makes the page show another organization anyway
         map(() => !this.destroyed && this.organization?.id === organization.id),
-        // Deleted: the list is read again; if that fails, the deleted organization is left out below anyway
+        // Deleted: out of the list at once, so a failed refresh below cannot leave it there
+        tap(() => this.store.dispatch(new RemoveOrganization(organization.id))),
+        // Then the list is read again
         switchMap(stillHere =>
           this.store.dispatch(new GetOrganizations()).pipe(
             catchError(() => of(undefined)),
@@ -245,7 +254,12 @@ export class OrganizationSettingsComponent implements OnInit {
             .find(other => other.id !== organization.id && other.status !== 'deleted');
           this.router.navigate(next ? ['/orgs', next.slug, 'projects'] : ['/orgs', 'new'], { replaceUrl: true });
         },
-        error: error => (this.deleteError = organizationErrorMessage(error)),
+        error: error => {
+          // Only on the page of the organization it was for
+          if (!this.destroyed && this.organization?.id === organization.id) {
+            this.deleteError = organizationErrorMessage(error);
+          }
+        },
       });
   }
 

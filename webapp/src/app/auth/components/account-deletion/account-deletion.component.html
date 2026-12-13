@@ -5,7 +5,7 @@
   @if (errorMessage) {
     <div class="alert alert-danger acct-alert" role="alert" data-test="deletion-error">
       <span>{{ errorMessage }}</span>
-      @if (step === 'confirm' && !simple) {
+      @if (step === 'confirm') {
         <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="start()">Check again</button>
       }
     </div>

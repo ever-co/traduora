@@ -272,6 +272,46 @@ describe('OperatorOrganizationComponent', () => {
     expect(el(root, 'back').getAttribute('href')).toBe('/operator/organizations');
   });
 
+  it('lets the next organization act while an action of the previous one is still on its way, and drops its answer', async () => {
+    const failed = { status: 'failed' as const, attempts: 3, lastError: 'Stripe is down', date: detail().date };
+    let root = await open(detail({ status: 'deleted', billingCancellation: failed }));
+    act(root, 'retryBilling', 'Stripe is back up');
+    const late = http.expectOne(`${endpoint}/operator/organizations/o1/billing-cancellation`);
+
+    await harness.navigateByUrl('/operator/organizations/o2');
+    http.expectOne(`${endpoint}/operator/organizations/o2`).flush({ data: detail({ id: 'o2', name: 'Globex', slug: 'globex' }) });
+    harness.detectChanges();
+    root = harness.routeNativeElement as HTMLElement;
+    act(root, 'suspend', 'Chargeback under review');
+    const suspend = http.expectOne(`${endpoint}/operator/organizations/o2/suspend`);
+
+    // The first organization's answer arrives late: it changes nothing here, and leaves the second's action going
+    late.flush({ data: detail({ status: 'deleted', billingCancellation: { ...failed, status: 'done' } }) });
+    harness.detectChanges();
+    expect(root.textContent).toContain('Globex');
+    expect(el(root, 'confirm-button').hasAttribute('disabled')).toBe(true);
+
+    suspend.flush({ data: detail({ id: 'o2', name: 'Globex', slug: 'globex', status: 'suspended' }) });
+    harness.detectChanges();
+    expect(el(root, 'status').textContent?.trim()).toBe('suspended');
+  });
+
+  it('drops an action answer from an earlier visit of the same organization', async () => {
+    let root = await open();
+    act(root, 'suspend', 'Chargeback under review');
+    const late = http.expectOne(`${endpoint}/operator/organizations/o1/suspend`);
+
+    await harness.navigateByUrl('/operator/organizations/o2');
+    http.expectOne(`${endpoint}/operator/organizations/o2`).flush({ data: detail({ id: 'o2', name: 'Globex', slug: 'globex' }) });
+    root = await open();
+    typeReason(root, 'suspend', 'Typed on this visit');
+
+    late.flush({ data: detail({ status: 'suspended' }) });
+    harness.detectChanges();
+    expect(el(root, 'status').textContent?.trim()).toBe('active');
+    expect((css(panel(root, 'suspend'), '[data-test="reason"]') as HTMLTextAreaElement).value).toBe('Typed on this visit');
+  });
+
   it('drops a late answer to "Try again" once another organization is shown', async () => {
     await harness.navigateByUrl('/operator/organizations/o1');
     http.expectOne(`${endpoint}/operator/organizations/o1`).flush({ error: { code: 'Internal' } }, { status: 500, statusText: 'Server Error' });
