@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NgxsModule, Store } from '@ngxs/store';
 import { defer, of } from 'rxjs';
@@ -85,8 +85,8 @@ describe('OrganizationBillingComponent', () => {
     }
     return fixture;
   };
-  const find = (fixture: any, test: string): HTMLElement | null => fixture.nativeElement.querySelector(`[data-test="${test}"]`);
-  const text = (fixture: any, test: string) => (find(fixture, test)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const find = (fixture: ComponentFixture<OrganizationBillingComponent>, test: string): HTMLElement | null => fixture.nativeElement.querySelector(`[data-test="${test}"]`);
+  const text = (fixture: ComponentFixture<OrganizationBillingComponent>, test: string) => (find(fixture, test)?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
   beforeEach(() => {
     query = {};
