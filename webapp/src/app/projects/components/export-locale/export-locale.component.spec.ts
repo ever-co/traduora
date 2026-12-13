@@ -156,21 +156,15 @@ describe('ExportLocaleComponent export errors', () => {
     expect(component.untranslated).toBe(true);
   });
 
-  it('requests only the not translated terms when the checkbox is checked', async () => {
-    component.untranslated = true;
+  it('requests untranslated=true only when checked, and untranslated=false otherwise', async () => {
+    for (const untranslated of [true, false]) {
+      component.untranslated = untranslated;
 
-    const done = component.export().catch(() => undefined);
-    const req = http.expectOne(request => request.url.includes('/projects/p1/exports'));
-    expect(req.request.urlWithParams).toContain('untranslated=true');
-    req.flush(new Blob(['{}'], { type: 'application/json' }));
-    await done;
-  });
-
-  it('requests every term when the checkbox is not checked', async () => {
-    const done = component.export().catch(() => undefined);
-    const req = http.expectOne(request => request.url.includes('/projects/p1/exports'));
-    expect(req.request.urlWithParams).toContain('untranslated=false');
-    req.flush(new Blob(['{}'], { type: 'application/json' }));
-    await done;
+      const done = component.export().catch(() => undefined);
+      const req = http.expectOne(request => request.url.includes('/projects/p1/exports'));
+      expect(req.request.urlWithParams).toContain(`untranslated=${untranslated}`);
+      req.flush(new Blob(['{}'], { type: 'application/json' }));
+      await done;
+    }
   });
 });
