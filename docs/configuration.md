@@ -15,6 +15,7 @@ The API server can be configured via the following environment variables:
 | TR_DB_TYPE                   | The type of database to use                                                                                                                                                            | mysql                 |
 | TR_DB_HOST                   | The DB host                                                                                                                                                                            | 127.0.0.1             |
 | TR_DB_PORT                   | The DB port                                                                                                                                                                            | 3306                  |
+| TR_DB_SOCKET_PATH            | Unix socket to connect to the DB through instead of `TR_DB_HOST`/`TR_DB_PORT` (both are then unused), e.g. a Cloud SQL socket on Cloud Run. MySQL: the socket file (`/cloudsql/<project>:<region>:<instance>/.s.MYSQL`). PostgreSQL: the socket directory (`/cloudsql/<project>:<region>:<instance>`; a full `.s.PGSQL.<port>` file path in it also works). `TR_DB_SOCKET` is accepted as an alias | not set               |
 | TR_DB_DATABASE               | The database name to connect to                                                                                                                                                        | tr_dev                |
 | TR_DB_USER                   | The user to connect with                                                                                                                                                               | root                  |
 | TR_DB_PASSWORD               | The password to connect with                                                                                                                                                           | (empty)               |
@@ -79,6 +80,8 @@ The API server can be configured via the following environment variables:
 | TR_EVER_CONNECT_CODE         | A connect code from app.ever.co, redeemed once at start                                                                                                                               | not set               |
 | TR_EVER_CONNECT_INTEGRATIONS_DENY | Comma-separated integration keys kept off on this installation, whatever app.ever.co says                                                                                        | not set               |
 | TR_EVER_CONNECT_FEED_MODE    | How the connection reads its event feed: longpoll, or interval (every 15 minutes)                                                                                                     | longpoll              |
+
+On GCP Cloud Run, a Cloud SQL database is reached over a Unix socket instead of a host, so no VPC connector or private IP is needed. With MySQL, set `TR_DB_SOCKET_PATH=/cloudsql/<project>:<region>:<instance>/.s.MYSQL`; with PostgreSQL, set `TR_DB_SOCKET_PATH=/cloudsql/<project>:<region>:<instance>`. `TR_DB_USER`, `TR_DB_PASSWORD` and `TR_DB_DATABASE` stay as they are. A `TR_DB_HOST` starting with `/` is read as a socket path the same way.
 
 ## Sign in with Ever ID (optional)
 

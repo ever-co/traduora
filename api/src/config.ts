@@ -96,6 +96,16 @@ export const globalThrottle = (values: { ttl?: string; limit?: string; saas: boo
   limit: getNumberOrDefault(values.limit, values.saas ? 600 : 0),
 });
 
+/**
+ * Unix socket for the database (TR_DB_SOCKET_PATH, with TR_DB_SOCKET as an alias), e.g. a Cloud SQL socket on
+ * Cloud Run (`/cloudsql/<instance-connection-name>`). When it is set, the database is reached through the socket
+ * instead of TR_DB_HOST/TR_DB_PORT. Unset or blank: no socket, the host and port are used as before.
+ */
+export const resolveDbSocketPath = (socketPath: string | undefined, socket: string | undefined): string | undefined => {
+  const path = (socketPath || '').trim() || (socket || '').trim();
+  return path || undefined;
+};
+
 /** Allowed CORS origins (TR_CORS_ORIGINS), each as an origin (`https://app.example.com`, no path or trailing slash). */
 export const parseCorsOrigins = (value: string | undefined): string[] =>
   getListOrDefault(value).map(origin => {
@@ -183,6 +193,9 @@ export const config = {
     default: {
       type: env.TR_DB_TYPE || 'better-sqlite3',
       host: env.TR_DB_HOST || '127.0.0.1',
+      // Unix socket to connect through instead of host/port (MySQL: the socket file itself, e.g.
+      // /cloudsql/<instance>/.s.MYSQL; PostgreSQL: its directory, see connection/datasource.ts)
+      socketPath: resolveDbSocketPath(env.TR_DB_SOCKET_PATH, env.TR_DB_SOCKET),
       port: parseInt(env.TR_DB_PORT, 10) || 3306,
       username: env.TR_DB_USER || 'root',
       password: env.TR_DB_PASSWORD || '',
