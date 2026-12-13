@@ -4,6 +4,8 @@ title: Changelog
 sidebar_label: Changelog
 ---
 
+<!-- markdownlint-disable MD043 -- a changelog has one heading per release, and Codacy's markdownlint expects none -->
+
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
 ## next
