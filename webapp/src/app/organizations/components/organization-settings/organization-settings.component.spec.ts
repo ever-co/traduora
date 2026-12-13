@@ -14,7 +14,7 @@ import { exportFileName, OrganizationSettingsComponent, sizeFigure } from './org
 
 /** The Ever Platform panel of the settings, which asks the API on its own (it has its own spec): left out here. */
 @Component({ selector: 'app-organization-ever-connect', template: '' })
-class EverConnectPanelStub {
+class EverConnectPanelStubComponent {
   @Input() organization: Organization | undefined;
 }
 
@@ -134,7 +134,7 @@ describe('OrganizationSettingsComponent danger zone', () => {
     });
     TestBed.overrideComponent(OrganizationSettingsComponent, {
       remove: { imports: [OrganizationEverConnectComponent] },
-      add: { imports: [EverConnectPanelStub] },
+      add: { imports: [EverConnectPanelStubComponent] },
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);

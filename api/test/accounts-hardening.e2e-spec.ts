@@ -128,7 +128,8 @@ describe('Accounts and hardening (e2e)', () => {
       }
       expect(wrong).toEqual([]);
 
-      // The account's own routes work: users/me, verify, resend, the terms, the sign-in methods, the password
+      // The account's own routes work: users/me, verify, resend, the terms, the sign-in methods, the password, and what
+      // stands in the way of deleting the account (P6)
       for (const route of open.filter(each => !(each.method === 'DELETE' && each.path === '/api/v1/users/me'))) {
         const res = await call(route.method, route.url).set(auth(person)).send({});
         expect([route.path, res.body.error?.code]).not.toEqual([route.path, 'email_not_verified']);
@@ -139,6 +140,7 @@ describe('Accounts and hardening (e2e)', () => {
           'DELETE /api/v1/users/me',
           'GET /api/v1/auth/identities',
           'GET /api/v1/users/me',
+          'GET /api/v1/users/me/deletion',
           'PATCH /api/v1/users/me',
           'POST /api/v1/auth/accept-terms',
           'POST /api/v1/auth/change-password',
