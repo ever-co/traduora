@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -835,6 +836,22 @@ export enum ImportExportFormat {
   Arb = 'arb',
 }
 
+/** A query flag as a boolean: 'true' or 'false' (or the booleans themselves); any other value stays as it is, for validation to refuse */
+function toBooleanFlag({ value }: { value: unknown }): unknown {
+  if (value === 'true' || value === true) {
+    return true;
+  }
+  if (value === 'false' || value === false) {
+    return false;
+  }
+  return value;
+}
+
+/** Optional boolean query flag parsed by toBooleanFlag, so a mistyped value is refused with 400 instead of collapsing to false */
+function BooleanQueryFlag(description: string) {
+  return applyDecorators(IsBoolean(), Transform(toBooleanFlag), ApiPropertyOptional({ description }), IsOptional());
+}
+
 export class ExportQuery {
   @Length(2, 16)
   @ApiProperty({ minLength: 2, maxLength: 16 })
@@ -845,19 +862,24 @@ export class ExportQuery {
   @IsOptional()
   fallbackLocale: string;
 
-  @IsBoolean()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @ApiProperty()
-  @IsOptional()
+  @BooleanQueryFlag(
+    'Export only the terms that have no translation in this locale (an empty value, or no translation row at all), instead of every term. With fallbackLocale, those terms carry the fallback value, so the file can be sent to a translator as-is. Cannot be combined with translatedOnly=true. Default false. Same as onlyEmpty=true and untranslatedOnly=true.',
+  )
   untranslated: boolean;
 
-  @IsBoolean()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @ApiPropertyOptional({
-    description:
-      'Leave out the terms that have no translation (after the fallback locale is applied), instead of exporting them with an empty value, so that an app falls back to another language at runtime. Cannot be combined with untranslated=true. Default false.',
-  })
-  @IsOptional()
+  @BooleanQueryFlag(
+    'Export only the empty terms: the terms that have no translation in this locale (an empty value, or no translation row at all). With fallbackLocale, those terms carry the fallback value, so the file can be sent to a translator as-is, without cleaning out the terms that are already translated. Cannot be combined with translatedOnly=true. Default false. Same as untranslated=true.',
+  )
+  onlyEmpty?: boolean;
+
+  @BooleanQueryFlag(
+    'Export only the terms that have no translation in this locale. Alias of onlyEmpty=true (and of untranslated=true), named as the counterpart of translatedOnly. Cannot be combined with translatedOnly=true. Default false.',
+  )
+  untranslatedOnly?: boolean;
+
+  @BooleanQueryFlag(
+    'Leave out the terms that have no translation (after the fallback locale is applied), instead of exporting them with an empty value, so that an app falls back to another language at runtime. Cannot be combined with untranslated=true, onlyEmpty=true or untranslatedOnly=true. Default false.',
+  )
   translatedOnly?: boolean;
 
   @IsUUID()
@@ -870,17 +892,6 @@ export class ExportQuery {
   @IsEnum(ImportExportFormat)
   @ApiProperty({ enum: ImportExportFormat })
   format: ImportExportFormat;
-}
-
-/** A query flag as a boolean: 'true' or 'false' (or the booleans themselves); any other value stays as it is, for validation to refuse */
-function toBooleanFlag({ value }: { value: unknown }): unknown {
-  if (value === 'true' || value === true) {
-    return true;
-  }
-  if (value === 'false' || value === false) {
-    return false;
-  }
-  return value;
 }
 
 export class ImportQuery {

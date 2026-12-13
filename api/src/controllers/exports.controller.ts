@@ -64,9 +64,13 @@ export class ExportsController {
       throw new BadRequestException('locale is a required param');
     }
 
-    if (query.translatedOnly && query.untranslated) {
+    // untranslated, onlyEmpty and untranslatedOnly are spellings of the same filter: export only the terms that have
+    // no translation in this locale, so the file can go to a translator without cleaning out the translated terms
+    const onlyUntranslated = query.untranslated || query.onlyEmpty || query.untranslatedOnly;
+
+    if (query.translatedOnly && onlyUntranslated) {
       // The two filters keep opposite sets of terms: the export would always be empty
-      throw new BadRequestException('translatedOnly cannot be combined with untranslated=true');
+      throw new BadRequestException('translatedOnly cannot be combined with untranslated=true, onlyEmpty=true or untranslatedOnly=true');
     }
 
     // Ensure locale is requested project locale
@@ -104,7 +108,7 @@ export class ExportsController {
 
     queryBuilder.orderBy(getLexicalOrderClause('term.value'), 'ASC');
 
-    if (query.untranslated) {
+    if (onlyUntranslated) {
       // A term without a row in this locale joins as NULL (e.g. a term created by an import of another locale)
       queryBuilder.andWhere("(translation.value = '' OR translation.value IS NULL)");
     }
@@ -156,7 +160,7 @@ export class ExportsController {
           translation: t.translations.length === 1 ? t.translations[0].value : '',
         }));
 
-        if (query.untranslated) {
+        if (onlyUntranslated) {
           // The fallback query loads every term of the project: keep only those the locale has not translated
           const untranslatedTerms = new Set(data.translations.map(t => t.term));
           fallbackTermsWithTranslationsMapped = fallbackTermsWithTranslationsMapped.filter(t => untranslatedTerms.has(t.term));
