@@ -83,19 +83,19 @@ describe('Upgrade to organizations (e2e)', () => {
   async function undoAndMigrate(): Promise<void> {
     const executed: Array<{ name: string }> = await dataSource.query(`SELECT ${c('name')} AS ${q('name')} FROM ${q('migrations')}`);
     expect(executed.map(row => row.name)).toContain('addOrganizations1795478400000');
-    // The migrations of later phases first (they come after it), then the organizations
+    // The migrations of later phases first, then the organizations' own
     const undone: string[] = [];
-    while (undone[0] !== 'addOrganizations1795478400000') {
-      const [last] = await dataSource.query(`SELECT ${c('name')} AS ${q('name')} FROM ${q('migrations')} ORDER BY ${c('timestamp')} DESC`);
+    while (!undone.includes('addOrganizations1795478400000')) {
+      const [last] = await dataSource.query(`SELECT ${c('name')} AS ${q('name')} FROM ${q('migrations')} ORDER BY ${c('timestamp')} DESC LIMIT 1`);
       await dataSource.undoLastMigration();
-      undone.unshift(last.name);
+      undone.push(last.name);
     }
     // The schema of the previous release: no organizations, no project.organization_id
     expect(await tableExists('organization')).toBe(false);
     expect(await tableExists('organization_user')).toBe(false);
     await expect(dataSource.query(`SELECT ${c('organization_id')} FROM ${q('project')}`)).rejects.toBeTruthy();
     const ran = await dataSource.runMigrations();
-    expect(ran.map(migration => migration.name)).toEqual(undone);
+    expect(ran.map(migration => migration.name)).toEqual([...undone].reverse());
   }
 
   const memberships = () => dataSource.getRepository(OrganizationUser).find({ relations: ['organization'] });
@@ -224,14 +224,34 @@ describe('Upgrade to organizations (e2e)', () => {
     expect(await dataSource.getRepository(Organization).count()).toBe(1);
   });
 
-  it('makes a missing default organization once, inside the transaction of the first sign-ups', async () => {
-    await dataSource.dropDatabase();
-    await dataSource.runMigrations();
-    await dataSource.getRepository(Organization).delete({ isDefault: true });
-    const [one, two] = await Promise.all([signupTestUser(app, 'race-one@test.com'), signupTestUser(app, 'race-two@test.com')]);
-    const organizations = await dataSource.getRepository(Organization).find();
-    expect(organizations.map(o => [o.slug, o.isDefault])).toEqual([['default', true]]);
-    expect([...(await roleOf(one)), ...(await roleOf(two))].sort(byText)).toEqual(['member', 'owner']);
+  describe('two first sign-ups at the same moment', () => {
+    beforeAll(async () => {
+      await dataSource.dropDatabase();
+      await dataSource.runMigrations();
+    });
+
+    // Several rounds: the two sign-ups only collide when one inserts the organization between the other's insert and
+    // its read of the row, which deadlocked MySQL (503 Busy to one of them) once every few CI runs of a single round
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])('make a missing default organization once, inside their transactions (round %i)', async round => {
+      const existing = await dataSource.getRepository(Organization).findOneBy({ isDefault: true });
+      if (existing) {
+        await dataSource.getRepository(OrganizationUser).delete({ organizationId: existing.id });
+        await dataSource.getRepository(Organization).delete({ id: existing.id });
+      }
+      // Both settle before the round ends, so that a failed one leaves no request running into the next round
+      const settled = await Promise.allSettled([
+        signupTestUser(app, `race-${round}-one@test.com`),
+        signupTestUser(app, `race-${round}-two@test.com`),
+      ]);
+      const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+      if (failed) {
+        throw failed.reason;
+      }
+      const [one, two] = settled.map(result => (result as PromiseFulfilledResult<TestingUser>).value);
+      const organizations = await dataSource.getRepository(Organization).find();
+      expect(organizations.map(o => [o.slug, o.isDefault])).toEqual([['default', true]]);
+      expect([...(await roleOf(one)), ...(await roleOf(two))].sort(byText)).toEqual(['member', 'owner']);
+    });
   });
 
   it('gives an empty database its default organization, which the first account owns', async () => {

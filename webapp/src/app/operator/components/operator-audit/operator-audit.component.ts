@@ -1,5 +1,5 @@
-import { DatePipe, NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
@@ -21,8 +21,9 @@ const figures = new Intl.NumberFormat('en-US');
 /** /operator/audit: every operator action, newest first; `?organizationId=` keeps it to one organization. */
 @Component({
   selector: 'app-operator-audit',
-  imports: [NgIf, NgFor, DatePipe, RouterLink, NgbPagination],
+  imports: [DatePipe, RouterLink, NgbPagination],
   templateUrl: './operator-audit.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../../operator-common.css'],
 })
 export class OperatorAuditComponent implements OnInit {

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { EverStatsPreview, EverStatsReport, EverStatsService, EverStatsStatus } from '../../services/ever-stats.service';
 
 /** What an error code of the statistics routes means to the operator. */
@@ -23,6 +23,7 @@ const GENERIC_ERROR = 'That did not work. Please try again.';
 @Component({
   standalone: false,
   selector: 'app-ever-platform-statistics',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './statistics.component.html',
 })
 export class StatisticsComponent implements OnInit {

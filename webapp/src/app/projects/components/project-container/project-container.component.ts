@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Select, Store } from '@ngxs/store';
 import { Observable } from 'rxjs';
@@ -11,6 +11,7 @@ import { map } from 'rxjs/operators';
   standalone: false,
   selector: 'app-project-container',
   templateUrl: './project-container.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./project-container.component.css'],
 })
 export class ProjectContainerComponent implements OnInit, OnDestroy {
@@ -29,7 +30,7 @@ export class ProjectContainerComponent implements OnInit, OnDestroy {
     }),
   );
 
-  @Select(state => state.projects.isLoading)
+  @Select(state => state.projects?.isLoading)
   isLoading$: Observable<boolean>;
 
   shouldCollapse = true;
@@ -45,7 +46,11 @@ export class ProjectContainerComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     const projectId = this.route.snapshot.paramMap.get('projectId');
-    this.store.dispatch(new SetCurrentProject(projectId));
+    // A page whose guard loaded this project already (a direct link to the import page) does not load it again
+    const loaded = this.store.selectSnapshot(ProjectsState.currentProject);
+    if (loaded?.id !== projectId) {
+      this.store.dispatch(new SetCurrentProject(projectId));
+    }
   }
 
   ngOnDestroy(): void {

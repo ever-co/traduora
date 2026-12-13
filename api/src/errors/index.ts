@@ -33,6 +33,16 @@ export class FormatCannotHoldTermsException extends BadRequestException {
 }
 
 /**
+ * An import file the parser cannot read. A BadRequest whose message the client gets as is: it carries the parser's
+ * detail, such as the line of a CSV row with an unquoted comma, which the user needs to fix the file.
+ */
+export class MalformedImportException extends BadRequestException {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+/**
  * An error of the OpenID Connect sign-in flow (e.g. Ever ID) that the webapp acts on: answered with its own status and
  * a stable `code`, plus optional `details` (e.g. what a sign-up confirmation screen shows). Never carries a token.
  */
@@ -72,6 +82,21 @@ export class EverPlatformException extends HttpException {
  * `organization_suspended`, `saas_disabled`, `slug_taken` or `owner_required`.
  */
 export class OrganizationException extends HttpException {
+  constructor(
+    status: HttpStatus,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message, status);
+  }
+}
+
+/**
+ * An answer about the caller's own account that the web app acts on (DESIGN §3.8): its own status and a stable `code`,
+ * such as `email_not_verified` (403, confirm the e-mail first), `terms_not_accepted` (accept the current terms first) or
+ * `turnstile_failed` (the bot check did not pass).
+ */
+export class AccountException extends HttpException {
   constructor(
     status: HttpStatus,
     readonly code: string,

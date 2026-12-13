@@ -1,9 +1,11 @@
 import { ArgumentsHost, Catch, ExceptionFilter } from '@nestjs/common';
 import {
   AccessUndeclaredException,
+  AccountException,
   AuthProviderException,
   EverPlatformException,
   FormatCannotHoldTermsException,
+  MalformedImportException,
   OrganizationException,
   PlanLimitException,
   PublishedPasswordException,
@@ -29,9 +31,11 @@ export class CustomExceptionFilter implements ExceptionFilter {
     } else if (
       exception instanceof EverPlatformException ||
       exception instanceof OrganizationException ||
+      exception instanceof AccountException ||
       exception instanceof AccessUndeclaredException
     ) {
-      // Answers of the optional Ever Platform routes and of the organizations keep their status and code
+      // Answers of the optional Ever Platform routes, of the organizations and about the caller's account keep their
+      // status and code
       response.status(exception.getStatus()).json({
         error: {
           code: exception.code,
@@ -50,9 +54,9 @@ export class CustomExceptionFilter implements ExceptionFilter {
           ...(exception.used === undefined ? {} : { used: exception.used, plan: exception.plan }),
         },
       });
-    } else if (exception instanceof FormatCannotHoldTermsException) {
-      // The message names the terms the export format cannot hold. Checked before the database errors below: some of them
-      // are recognized by their message, which a term name could repeat.
+    } else if (exception instanceof FormatCannotHoldTermsException || exception instanceof MalformedImportException) {
+      // The message names the terms the export format cannot hold, or the part of an import file the parser cannot read.
+      // Checked before the database errors below: some of them are recognized by their message, which a term name could repeat.
       response.status(400).json({
         error: {
           code: 'BadRequest',

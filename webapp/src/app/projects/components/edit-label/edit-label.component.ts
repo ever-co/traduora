@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { Component, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { Select, Store } from '@ngxs/store';
@@ -12,6 +12,7 @@ import { ClearMessages, UpdateProjectLabel } from '../../stores/project-label.st
   standalone: false,
   selector: 'app-edit-label',
   templateUrl: './edit-label.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./edit-label.component.css'],
 })
 export class EditLabelComponent implements OnDestroy {
@@ -26,10 +27,10 @@ export class EditLabelComponent implements OnDestroy {
     color: ['', Validators.compose([Validators.required, Validators.pattern('^#[A-Fa-f0-9]{6}$')])],
   });
 
-  @Select(state => state.projectLabels.isLoading)
+  @Select(state => state.projectLabels?.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.projectLabels.errorMessage)
+  @Select(state => state.projectLabels?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   modal: NgbModalRef | undefined;

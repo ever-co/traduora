@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -21,7 +21,7 @@ describe('EverIdConfirmComponent', () => {
     TestBed.configureTestingModule({
       declarations: [EverIdConfirmComponent],
       imports: [NgxsModule.forRoot([AuthState])],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
       schemas: [NO_ERRORS_SCHEMA],
     });
     store = TestBed.inject(Store);

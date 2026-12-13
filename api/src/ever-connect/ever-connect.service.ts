@@ -2,10 +2,11 @@ import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CONSTANTS, codes, entitlementStatus, INTEGRATIONS, signCompactJws } from '@ever-co/connect-sdk';
 import { createHash, randomInt, randomUUID } from 'crypto';
-import { IsNull, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { isUniqueViolation } from '../services/ever-id-session.service';
 import { EverConnectConnection } from '../entity/ever-connect-connection.entity';
 import { EverConnectIntegration } from '../entity/ever-connect-integration.entity';
+import { EverConnectOrgLink, unlinkedOrgLink } from '../entity/ever-connect-org-link.entity';
 import { EverConnectPersonLink } from '../entity/ever-connect-person-link.entity';
 import { EverPlatformException } from '../errors';
 import { EverInstanceService } from '../ever-instance/ever-instance.service';
@@ -17,6 +18,7 @@ import {
   EverConnectClientFactory,
   EverConnectPlatformClient,
   generateConnectKey,
+  PlatformTenantLink,
   problemOf,
   StoredEntitlement,
 } from './ever-connect-platform.client';
@@ -69,6 +71,10 @@ export interface EverConnectIntegrationView {
 }
 
 const conflict = (code: string, message: string) => new EverPlatformException(HttpStatus.CONFLICT, code, message);
+
+/** Every organization's link ends with the connection (Ever Platform ends them with it): the rows stay, with no link. */
+const endOrgLinks = (manager: EntityManager) =>
+  manager.createQueryBuilder().update(EverConnectOrgLink).set(unlinkedOrgLink(Date.now())).where("state <> 'unlinked'").execute();
 
 const parseJson = <T>(text: string | null, fallback: T): T => {
   if (!text) return fallback;
@@ -359,26 +365,38 @@ export class EverConnectService {
         remote = problem ? `${problem.status}:${problem.code}` : 'unreachable';
       }
     }
-    connection.status = 'disconnected';
-    connection.connectPrivateKeyEnc = null;
-    connection.connectPublicKey = null;
-    connection.kid = null;
-    connection.entitlements = null;
-    connection.entitlementError = null;
-    connection.feedCursor = null;
-    connection.linkState = connection.linkId ? 'unlinked' : null;
-    connection.nextHeartbeatAt = null;
-    connection.nextEntitlementAt = null;
-    connection.updatedAt = Date.now();
+    const ended: Partial<EverConnectConnection> = {
+      status: 'disconnected',
+      connectPrivateKeyEnc: null,
+      connectPublicKey: null,
+      kid: null,
+      entitlements: null,
+      entitlementError: null,
+      feedCursor: null,
+      linkState: connection.linkId ? 'unlinked' : null,
+      nextHeartbeatAt: null,
+      nextEntitlementAt: null,
+      updatedAt: Date.now(),
+    };
     this.cachedClient = null;
-    // The connection, its integration states and its person links end together
-    await this.connections.manager.transaction(async manager => {
-      await manager.save(connection);
+    // The connection, its integration states, its person links and the organizations' links end together. Only the
+    // connection this disconnect started with ends: the update matches its key, so a disconnect and a new connect made
+    // meanwhile by another request are never overwritten, and the rows of the new connection stay
+    const local = await this.connections.manager.transaction(async manager => {
+      const { affected } = await manager.update(
+        EverConnectConnection,
+        { id: CONNECTION_ID, kid: connection.kid === null ? IsNull() : connection.kid },
+        ended,
+      );
+      if (!affected) return 'superseded';
       await manager.createQueryBuilder().delete().from(EverConnectIntegration).execute();
       await manager.createQueryBuilder().delete().from(EverConnectPersonLink).execute();
+      await endOrgLinks(manager);
+      return 'done';
     });
-    await this.audit.record('instance.disconnect', actorRef, `remote=${remote}`);
-    this.logger.log(`ever_connect.disconnect remote=${remote}`);
+    const detail = local === 'done' ? `remote=${remote}` : `remote=${remote} local=${local}`;
+    await this.audit.record('instance.disconnect', actorRef, detail);
+    this.logger.log(`ever_connect.disconnect ${detail}`);
     return this.status();
   }
 
@@ -400,6 +418,7 @@ export class EverConnectService {
       if (!affected) return false;
       await manager.createQueryBuilder().delete().from(EverConnectIntegration).execute();
       await manager.createQueryBuilder().delete().from(EverConnectPersonLink).execute();
+      await endOrgLinks(manager);
       return true;
     });
     if (!ended) return;
@@ -490,16 +509,19 @@ export class EverConnectService {
   /**
    * Reads the installation's own state and its link again: while waiting for approval (every minute), and after a feed
    * event about the link. An approval starts the documents and the integrations; a removed link drops its document.
+   * Answers every tenant link Ever Platform listed (for the organizations' links) and when the list was asked for, or
+   * `null` when nothing was read.
    */
-  async refreshSelf(): Promise<void> {
+  async refreshSelf(): Promise<{ links: PlatformTenantLink[]; registryInstanceId: string | null; readAt: number } | null> {
     const live = await this.liveClient();
-    if (!live) return;
+    if (!live) return null;
     const { connection, client } = live;
+    const readAt = Date.now();
     const self = await client.self();
     if (self.status === 'revoked' || self.status === 'disconnected') {
       // An answer read for a connection that was replaced meanwhile never ends the new one
       await this.endedByPlatform(self.status, 'state', connection.kid);
-      return;
+      return null;
     }
     const status = self.status === 'active' || self.status === 'pending_approval' ? self.status : connection.status;
     const linkId = self.link ? self.link.id : connection.linkId;
@@ -523,6 +545,7 @@ export class EverConnectService {
       await this.refreshEntitlements('system').catch(() => undefined);
       await this.refreshIntegrations().catch(() => undefined);
     }
+    return { links: self.links || [], registryInstanceId: connection.registryInstanceId, readAt };
   }
 
   /**

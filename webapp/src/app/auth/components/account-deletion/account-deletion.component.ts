@@ -1,5 +1,4 @@
-import { NgFor, NgIf } from '@angular/common';
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -39,8 +38,9 @@ function choices(ids: string[], validator: (id: string) => ValidatorFn): Choices
  */
 @Component({
   selector: 'app-account-deletion',
-  imports: [NgIf, NgFor, ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './account-deletion.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./account-deletion.component.css'],
 })
 export class AccountDeletionComponent implements OnChanges, OnDestroy {

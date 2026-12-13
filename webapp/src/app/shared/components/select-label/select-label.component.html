@@ -1,43 +1,45 @@
 <div>
-  <div class="card p-3 mb-3 d-flex flex-column justify-content-start align-items-start" *ngIf="selection">
-    <p class="m-0 text-muted">Selected:</p>
-    <div class="w-100 d-flex flex-row justify-content-between align-items-center">
-      <app-label class="m-1 d-flex align-items-center justify-content-center" [label]="selection"></app-label>
+  @if (selection) {
+    <div class="card p-3 mb-3 d-flex flex-column justify-content-start align-items-start">
+      <p class="m-0 text-muted">Selected:</p>
+      <div class="w-100 d-flex flex-row justify-content-between align-items-center">
+        <app-label class="m-1 d-flex align-items-center justify-content-center" [label]="selection"></app-label>
+      </div>
     </div>
-  </div>
-  <div *ngIf="availableLabels().length as labelCount" class="input-group input-group mb-3">
-    <div class="input-group-prepend">
-      <span class="input-group-text"><i class="material-icons" aria-hidden="true">search</i></span>
+  }
+  @if (availableLabels().length; as labelCount) {
+    <div class="input-group input-group mb-3">
+      <div class="input-group-prepend">
+        <span class="input-group-text"><i class="material-icons" aria-hidden="true">search</i></span>
+      </div>
+      <input
+        id="labelsSearch"
+        name="labelsSearch"
+        type="text"
+        [placeholder]="'Search over ' + labelCount + ' labels...'"
+        class="form-control"
+        autocomplete="off"
+        aria-label="Search labels"
+        (keyup)="text$.next($event.target.value)"
+      />
     </div>
-    <input
-      id="labelsSearch"
-      name="labelsSearch"
-      type="text"
-      [placeholder]="'Search over ' + labelCount + ' labels...'"
-      class="form-control"
-      autocomplete="off"
-      aria-label="Search labels"
-      (keyup)="text$.next($event.target.value)"
-    />
-  </div>
+  }
   <div class="d-flex flex-column">
     <div class="list-group w-100 mb-2" [ngStyle]="{ 'min-height': preserveHeight ? limit * 50 + 'px' : 0 }">
-      <div
-        *ngIf="!loading && ((results$ | async) || defaultLabels()).length === 0"
-        class="m-0 alert alert-secondary d-flex justify-content-start align-items-center"
-      >
-        No labels available
-      </div>
-      <button
-        *ngFor="let label of (results$ | async) || defaultLabels()"
-        type="button"
-        class="list-group-item list-group-item-action d-flex justify-content-start align-items-center"
-        [ngClass]="{ active: selection ? selection.id === label.id : false }"
-        [attr.aria-pressed]="selection ? selection.id === label.id : false"
-        (click)="select(label)"
-      >
-        <app-label class="m-1 d-flex align-items-center justify-content-center" [label]="label"></app-label>
-      </button>
+      @if (!loading && ((results$ | async) || defaultLabels()).length === 0) {
+        <div class="m-0 alert alert-secondary d-flex justify-content-start align-items-center">No labels available</div>
+      }
+      @for (label of (results$ | async) || defaultLabels(); track label) {
+        <button
+          type="button"
+          class="list-group-item list-group-item-action d-flex justify-content-start align-items-center"
+          [ngClass]="{ active: selection ? selection.id === label.id : false }"
+          [attr.aria-pressed]="selection ? selection.id === label.id : false"
+          (click)="select(label)"
+        >
+          <app-label class="m-1 d-flex align-items-center justify-content-center" [label]="label"></app-label>
+        </button>
+      }
     </div>
     <div class="d-flex w-100 justify-content-end">
       <p class="text-sm text-muted m-0">

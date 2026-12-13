@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -11,6 +11,7 @@ import { OperatorService } from '../../../operator/services/operator.service';
   standalone: false,
   selector: 'app-bar',
   templateUrl: './app-bar.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./app-bar.component.css'],
 })
 export class AppBarComponent {

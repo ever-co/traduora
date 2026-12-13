@@ -15,6 +15,14 @@ export class EverConnectConnectRequest {
   displayName?: string;
 }
 
+/** Link an organization with a link code an owner or admin of the Ever organization created in app.ever.co. */
+export class EverConnectOrgLinkRequest {
+  @ApiProperty({ description: 'The link code, EVL-XXXX-XXXX-XXXX' })
+  @IsString()
+  @MaxLength(32)
+  code: string;
+}
+
 /** The operator's answer to an installation-wide integration an organization consented to. */
 export class EverConnectAcceptRequest {
   @ApiProperty({ description: 'Accept (true) or decline (false)' })

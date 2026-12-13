@@ -1,5 +1,5 @@
-import { DatePipe, DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
@@ -32,8 +32,9 @@ const figures = new Intl.NumberFormat('en-US');
  */
 @Component({
   selector: 'app-operator-organizations',
-  imports: [NgIf, NgFor, NgClass, DatePipe, DecimalPipe, RouterLink, NgbPagination],
+  imports: [NgClass, DatePipe, DecimalPipe, RouterLink, NgbPagination],
   templateUrl: './operator-organizations.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../../operator-common.css'],
 })
 export class OperatorOrganizationsComponent implements OnInit {
@@ -108,12 +109,11 @@ export class OperatorOrganizationsComponent implements OnInit {
     // A newer query drops the answer to an older one
     this.load$
       .pipe(
-        switchMap(
-          (query): Observable<Loaded> =>
-            this.operator.organizations(query).pipe(
-              map(page => ({ page })),
-              catchError(error => of({ error })),
-            ),
+        switchMap((query): Observable<Loaded> =>
+          this.operator.organizations(query).pipe(
+            map(page => ({ page })),
+            catchError(error => of({ error })),
+          ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )

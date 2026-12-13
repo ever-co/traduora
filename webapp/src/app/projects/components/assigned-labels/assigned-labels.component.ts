@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { Label } from '../../models/label';
 import { Select, Store } from '@ngxs/store';
 import { ProjectLabelState, ClearMessages } from '../../stores/project-label.state';
@@ -11,6 +11,7 @@ import { ProjectsState } from '../../stores/projects.state';
   standalone: false,
   selector: 'app-assigned-labels',
   templateUrl: './assigned-labels.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./assigned-labels.component.css'],
 })
 export class AssignedLabelsComponent {

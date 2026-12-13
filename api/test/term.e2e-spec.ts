@@ -4,6 +4,7 @@ import './util';
 import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { createAndMigrateApp, signupTestUser, TestingUser, createTestProject, TestingProject } from './util';
+import { Translation } from '../src/entity/translation.entity';
 
 describe('TermController (e2e)', () => {
   let app: INestApplication;
@@ -264,6 +265,66 @@ describe('TermController (e2e)', () => {
       .expect(res => {
         expect(res.body.data).toHaveLength(0);
       });
+  });
+
+  const countTranslationsForTerm = async (termId: string): Promise<number> => app.get(Connection).getRepository(Translation).countBy({ termId });
+
+  const createTranslatedTerm = async (): Promise<string> => {
+    let termId = '';
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/projects/${testProject.id}/terms`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .send({
+        value: 'term.one',
+      })
+      .expect(201)
+      .expect(res => {
+        termId = res.body.data.id;
+      });
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/projects/${testProject.id}/translations`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .send({
+        code: 'de_DE',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .send({
+        termId,
+        value: 'eins',
+      })
+      .expect(200);
+
+    return termId;
+  };
+
+  it('/api/v1/projects/:projectId/terms/:termId (DELETE) should also delete related translations', async () => {
+    const termId = await createTranslatedTerm();
+    expect(await countTranslationsForTerm(termId)).toEqual(1);
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/projects/${testProject.id}/terms/${termId}`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(204);
+
+    expect(await countTranslationsForTerm(termId)).toEqual(0);
+  });
+
+  it('/api/v1/projects/:projectId/translations/:localeCode (DELETE) should also delete related translations', async () => {
+    const termId = await createTranslatedTerm();
+    expect(await countTranslationsForTerm(termId)).toEqual(1);
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/projects/${testProject.id}/translations/de_DE`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(204);
+
+    expect(await countTranslationsForTerm(termId)).toEqual(0);
   });
 
   it('/api/v1/projects/:projectId/terms should not access terms resource if not authenticated', async () => {

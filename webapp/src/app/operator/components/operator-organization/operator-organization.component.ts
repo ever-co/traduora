@@ -1,6 +1,6 @@
-import { DatePipe, DecimalPipe, NgClass, NgFor, NgIf, NgSwitch, NgSwitchCase } from '@angular/common';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
@@ -52,8 +52,9 @@ function reasonControl(): FormControl<string> {
  */
 @Component({
   selector: 'app-operator-organization',
-  imports: [NgIf, NgFor, NgClass, NgSwitch, NgSwitchCase, DatePipe, DecimalPipe, RouterLink, ReactiveFormsModule],
+  imports: [NgClass, DatePipe, DecimalPipe, RouterLink, ReactiveFormsModule],
   templateUrl: './operator-organization.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../../operator-common.css', './operator-organization.component.css'],
 })
 export class OperatorOrganizationComponent implements OnInit {

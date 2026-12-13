@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Select, Store } from '@ngxs/store';
 import { combineLatest, Observable, Subscription } from 'rxjs';
@@ -14,6 +14,7 @@ import { AddProjectLocale, ClearMessages, GetKnownLocales, GetProjectLocales, Tr
   standalone: false,
   selector: 'app-project-locales',
   templateUrl: './project-locales.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./project-locales.component.css'],
 })
 export class ProjectLocalesComponent implements OnInit, OnDestroy {
@@ -42,10 +43,10 @@ export class ProjectLocalesComponent implements OnInit, OnDestroy {
   @Select(TranslationsState.knownLocales)
   knownLocales$: Observable<Locale[]>;
 
-  @Select(state => state.translations.isLoading)
+  @Select(state => state.translations?.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.translations.errorMessage)
+  @Select(state => state.translations?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   existingLocales$: Observable<Locale[]> = this.projectLocales$.pipe(map(x => x?.map(y => y.locale)));

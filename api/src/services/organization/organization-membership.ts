@@ -2,8 +2,9 @@ import { HttpStatus } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { EntityManager, In } from 'typeorm';
 import { config } from '../../config';
+import { hasLiveSubscription } from '../../domain/billing-status';
 import { OrganizationPlanCode, OrganizationRole, OrganizationStatus } from '../../domain/organization-actions';
-import { InviteStatus } from '../../entity/invite.entity';
+import { Invite, InviteStatus } from '../../entity/invite.entity';
 import { OrganizationInvite } from '../../entity/organization-invite.entity';
 import { OrganizationUser } from '../../entity/organization-user.entity';
 import { Organization } from '../../entity/organization.entity';
@@ -150,7 +151,10 @@ export async function ensureDefaultOrganization(manager: EntityManager): Promise
   // When a sign-up at the same moment made it first, the insert did nothing. Inside a transaction, MySQL's REPEATABLE
   // READ would then still show the snapshot of the first read above (no default organization), so the row is read
   // again with a locking read, which sees the latest committed version (SQLite has no row locks and one writer).
-  const made = await manager.findOne(Organization, { where: { isDefault: true }, ...latestRows(manager) });
+  // The read goes through the slug's unique index, so MySQL locks only that row. By `isDefault` alone (no index) it
+  // scanned the table and waited for the row that a concurrent sign-up's insert had just added while that insert
+  // waited for this transaction's slug: a deadlock, which answered 503 Busy to one of two first sign-ups.
+  const made = await manager.findOne(Organization, { where: { slug: DEFAULT_ORGANIZATION_SLUG, isDefault: true }, ...latestRows(manager) });
   if (!made) {
     throw new Error('the default organization could not be made');
   }
@@ -300,6 +304,22 @@ export async function closeIfEmpty(tx: EntityManager, organizationId: string): P
 }
 
 /**
+ * Refuses (422 `subscription_active`) to close an organization other than the default one while it holds a live Stripe
+ * subscription: nobody could reach it any more, yet Stripe would go on charging it. Its owner cancels the subscription
+ * first (Billing, Manage billing), or deletes the organization (`deleteOrganizationData`), which queues the
+ * cancellation in the same transaction.
+ */
+export function assertNoLiveSubscription(organization: Organization | null): void {
+  if (organization && !organization.isDefault && hasLiveSubscription(organization)) {
+    throw new OrganizationException(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'subscription_active',
+      `'${organization.name}' has a paid subscription. Cancel it under Billing, Manage billing, or delete the organization with your account`,
+    );
+  }
+}
+
+/**
  * Whether the organization can take a new member: `active`, with its owner (the default organization may wait for its
  * first account, which becomes the owner).
  */
@@ -313,8 +333,9 @@ export async function isOpenForMembers(manager: EntityManager, organizationId: s
 
 /**
  * Why deleting these accounts would leave an organization without its owner, `null` when it would not: an account owns
- * an organization other than the default one where someone not being deleted remains. Reads only; the deletion itself
- * (`deleteAccountsWithOrganizations`) checks again under the organization locks.
+ * an organization other than the default one where someone not being deleted remains, or one that would close with a
+ * live subscription (see `deleteAccountsWithOrganizations`). Reads only; the deletion itself checks again under the
+ * organization locks.
  */
 export async function organizationDeletionHold(manager: EntityManager, userIds: ReadonlyArray<string>): Promise<string | null> {
   const deleting = new Set(userIds);
@@ -327,7 +348,7 @@ export async function organizationDeletionHold(manager: EntityManager, userIds: 
       continue;
     }
     const members = await manager.find(OrganizationUser, { where: { organizationId: ownership.organizationId } });
-    if (members.some(member => !deleting.has(member.userId))) {
+    if (members.some(member => !deleting.has(member.userId)) || hasLiveSubscription(ownership.organization)) {
       return ownership.organization?.name ?? ownership.organizationId;
     }
   }
@@ -374,6 +395,50 @@ export function assertDeletionConfirmed(organization: Pick<Organization, 'isDefa
   }
   if (typeof typedSlug !== 'string' || typedSlug.trim().toLowerCase() !== organization.slug) {
     throw new OrganizationException(HttpStatus.BAD_REQUEST, 'slug_mismatch', `Type the organization's address to confirm its deletion`);
+  }
+}
+
+/**
+ * After a member's **confirmed** e-mail changed (`PATCH /users/me`), in the same transaction, which locked the account
+ * first: drops the pending invitations to the former address in every organization with its own plan the person is a
+ * member of, and recounts their seats (review of #674, round 3). The caller calls it only when the former address was
+ * confirmed: an address someone merely typed into their profile may be anyone's, and its invitations stay (review of
+ * #679: a member who sets a victim's address and then her own again must not delete the victim's invitations).
+ *
+ * An invitation to a member's confirmed address takes no seat, since that person holds one already (`countSeats`). Once the
+ * address is no longer theirs, the invitation would belong to nobody in the organization and take a seat of its own, so
+ * a full organization would end up over its limit without anyone adding someone. The invitations were addressed to
+ * someone who is in already; they go rather than the count rising. (Recounting alone would keep the counter right but
+ * the organization over its limit; refusing the change would hold a person's own account hostage to a plan.) The
+ * person can be invited again at the new address.
+ *
+ * Lock order: the account (by the caller), then these organizations in the order of their ids (`lockOrganization`);
+ * removing a project invitation takes no lock on its project. The default organization and a single-tenant install
+ * count no seats, so nothing changes there.
+ */
+export async function releaseFormerEmailInvites(tx: EntityManager, userId: string, formerEmail: string): Promise<void> {
+  if (!config.saasEnabled) {
+    return;
+  }
+  const memberships = await tx.find(OrganizationUser, { where: { userId }, relations: ['organization'] });
+  const organizationIds = [
+    ...new Set(memberships.filter(membership => usesOrganizationPlan(membership.organization)).map(membership => membership.organizationId)),
+  ].sort(byCodeUnits);
+  for (const organizationId of organizationIds) {
+    await lockOrganization(tx, organizationId);
+    // Still a member under the lock: a removal that committed meanwhile already counts the invitations as seats
+    if (!(await tx.exists(OrganizationUser, { where: { organizationId, userId }, ...latestRows(tx) }))) {
+      continue;
+    }
+    await tx.delete(OrganizationInvite, { organizationId, email: formerEmail, status: InviteStatus.Sent });
+    const projectInvites = await tx.find(Invite, {
+      where: { email: formerEmail, status: InviteStatus.Sent, project: { organizationId } },
+      select: { id: true },
+    });
+    if (projectInvites.length > 0) {
+      await tx.delete(Invite, { id: In(projectInvites.map(invite => invite.id)) });
+    }
+    await recountSeats(tx, organizationId);
   }
 }
 
@@ -436,7 +501,10 @@ export interface OrganizationChoices {
  *   owner; without one, the default organization (single-tenant mode, where nobody can transfer by hand) passes to its
  *   earliest admin, else its earliest member, and another organization refuses with 422 `owner_required`;
  * - after the deletion each organization's seats are recounted, and one with nobody left is closed (`closeIfEmpty`;
- *   never the default one).
+ *   never the default one). One that would close while it holds a live Stripe subscription refuses with 422
+ *   `subscription_active` (`assertNoLiveSubscription`): nobody could reach the organization any more, yet Stripe would
+ *   go on charging it, so its owner cancels the subscription first (Billing, Manage billing) or deletes the
+ *   organization with the account (`choices.deleteOrganizations`), whose cancellation is queued with the deletion.
  * Memberships are read after the locks, so a transfer that committed meanwhile is seen. A choice about an organization
  * the accounts are not in, or naming someone who is not a member there, answers 400 `transfer_invalid`.
  */
@@ -464,8 +532,13 @@ export async function deleteAccountsWithOrganizations(
       const typedSlug = choices.deleteOrganizations?.get(organizationId);
       if (typedSlug !== undefined) {
         assertDeletableWithAccount(organization, !!leavingOwner, remaining.length, typedSlug);
+        // Its subscription's cancellation is queued in this transaction; the caller settles it after the commit
         await deleteOrganizationData(tx, organizationId);
         continue;
+      }
+      if (remaining.length === 0) {
+        // closeIfEmpty below would close it: refused before anything is deleted while Stripe still charges it
+        assertNoLiveSubscription(organization);
       }
       const newOwnerId = choices.newOwners?.get(organizationId);
       if (newOwnerId !== undefined) {

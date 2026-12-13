@@ -7,7 +7,8 @@
  * No Ever host is written in this code: the links come only from the deployment, so a self-hosted install that does
  * not set the variable shows no switcher at all.
  */
-export const EVER_APP_IDS = ['platform', 'works', 'teams', 'gauzy', 'rec', 'traduora', 'demand', 'tech'] as const;
+// The eight every Ever app lists, then the apps born in Ever Labs (listed only where the deployment links them).
+export const EVER_APP_IDS = ['platform', 'works', 'teams', 'gauzy', 'rec', 'traduora', 'demand', 'tech', 'one', 'now', 'ops', 'pay', 'fire'] as const;
 
 export type EverAppId = (typeof EVER_APP_IDS)[number];
 

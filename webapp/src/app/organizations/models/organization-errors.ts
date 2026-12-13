@@ -15,6 +15,11 @@ const ORGANIZATION_MESSAGES: { [code: string]: string } = {
   export_running: 'An export of this organization is being made already. Try again once it is done.',
   slug_released: 'Its address was released already. The page shows the current one.',
   billing_cancellation_none: 'Nothing waits to be cancelled for this organization any more. The page shows the current state.',
+  billing_disabled: 'Billing is not set up on this installation.',
+  billing_unavailable: 'Stripe is not answering for this plan right now. Please try again in a moment.',
+  subscription_exists: 'The organization has a subscription already. Change it on this page instead.',
+  no_subscription: 'The organization has no subscription. Start one with Checkout.',
+  billing_account_missing: 'The organization has no billing account yet. It is made with the first Checkout.',
 };
 
 export function organizationErrorMessage(error: any): string {

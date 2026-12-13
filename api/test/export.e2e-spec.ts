@@ -7,6 +7,7 @@ import { propertiesParser } from '../src/formatters/properties';
 import { csvParser } from '../src/formatters/csv';
 import { androidXmlParser } from '../src/formatters/android-xml';
 import { resXParser } from '../src/formatters/resx';
+import { xliffParser } from '../src/formatters/xliff';
 
 describe('ExportController (e2e)', () => {
   let app: INestApplication;
@@ -451,11 +452,210 @@ describe('ExportController (e2e)', () => {
     }
   });
 
+  it('/api/v1/projects/:projectId/exports (GET) should keep "&amp;" in a translation exported as Android XML and RESX', async () => {
+    const translation = 'Use &amp; for an ampersand';
+    await request(app.getHttpServer())
+      .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .send({ termId: termOneId, value: translation })
+      .expect(200);
+
+    for (const [format, parser] of [
+      ['androidxml', androidXmlParser],
+      ['resx', resXParser],
+    ] as const) {
+      const exported = await request(app.getHttpServer())
+        .get(`/api/v1/projects/${testProject.id}/exports?locale=de_DE&format=${format}&untranslated=false`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .expect(200);
+      const payload = Buffer.from(exported.body).toString('utf-8');
+      expect(payload).toContain('Use &amp;amp; for an ampersand');
+      const parsed = await parser(payload);
+      expect(parsed.translations.find(t => t.term === 'term.one')).toEqual({ term: 'term.one', translation });
+    }
+  });
+
+  it('/api/v1/projects/:projectId/exports (GET) should keep "&amp;" in a translation exported as XLIFF 1.2', async () => {
+    const translation = 'Use &amp; for an ampersand';
+    await request(app.getHttpServer())
+      .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .send({ termId: termOneId, value: translation })
+      .expect(200);
+
+    const exported = await request(app.getHttpServer())
+      .get(`/api/v1/projects/${testProject.id}/exports?locale=de_DE&format=xliff12&untranslated=false`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(200);
+    const payload = Buffer.from(exported.body).toString('utf-8');
+    expect(payload).toContain('<target>Use &amp;amp; for an ampersand</target>');
+    const parsed = await xliffParser({ version: '1.2' })(payload);
+    expect(parsed.translations.find(t => t.term === 'term.one')).toEqual({ term: 'term.one', translation });
+    expect(parsed.translations.find(t => t.term === 'term.two')).toEqual({ term: 'term.two', translation: 'zwei' });
+  });
+
   it('/api/v1/projects/:projectId/exports?format=jsonflat (GET) should not export if locale does not exist for project', async () => {
     await request(app.getHttpServer())
       .get(`/api/v1/projects/${testProject.id}/exports?locale=es&format=jsonflat&untranslated=false`)
       .set('Authorization', `Bearer ${testingUser.accessToken}`)
       .expect(404);
+  });
+
+  describe('labelId', () => {
+    const createLabel = async (project: TestingProject, user: TestingUser, value: string): Promise<string> => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/projects/${project.id}/labels`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ value, color: '#ff0000' })
+        .expect(201);
+      return res.body.data.id;
+    };
+
+    const exportFlat = async (query: string): Promise<Record<string, string>> => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/projects/${testProject.id}/exports?format=jsonflat&${query}`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .expect(200);
+      return JSON.parse(Buffer.from(res.body).toString('utf-8'));
+    };
+
+    let labelId: string;
+
+    beforeEach(async () => {
+      labelId = await createLabel(testProject, testingUser, 'checkout');
+      await request(app.getHttpServer())
+        .post(`/api/v1/projects/${testProject.id}/labels/${labelId}/terms/${termOneId}`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .expect(201);
+    });
+
+    it('should export only the terms that carry the label', async () => {
+      expect(await exportFlat(`locale=de_DE&labelId=${labelId}`)).toEqual({ 'term.one': 'eins' });
+    });
+
+    it('should export every term when no label is given', async () => {
+      expect(await exportFlat('locale=de_DE')).toEqual({ 'term.one': 'eins', 'term.two': 'zwei' });
+    });
+
+    it('should not bring back terms the label left out through the fallback locale', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/projects/${testProject.id}/translations`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .send({ code: 'nl' })
+        .expect(201);
+
+      expect(await exportFlat(`locale=nl&fallbackLocale=de_DE&labelId=${labelId}`)).toEqual({ 'term.one': 'eins' });
+    });
+
+    it('should combine with untranslated', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .send({ termId: termTwoId, value: '' })
+        .expect(200);
+
+      // term.two is untranslated, but it does not carry the label
+      expect(await exportFlat(`locale=de_DE&untranslated=true&labelId=${labelId}`)).toEqual({});
+      expect(await exportFlat('locale=de_DE&untranslated=true')).toEqual({ 'term.two': '' });
+    });
+
+    it('should answer 404 for a label that is not in the project', async () => {
+      const otherProject = await createTestProject(app, anotherUser);
+      const otherLabelId = await createLabel(otherProject, anotherUser, 'checkout');
+
+      for (const id of [otherLabelId, '00000000-0000-4000-8000-000000000000']) {
+        await request(app.getHttpServer())
+          .get(`/api/v1/projects/${testProject.id}/exports?locale=de_DE&format=jsonflat&labelId=${id}`)
+          .set('Authorization', `Bearer ${testingUser.accessToken}`)
+          .expect(404);
+      }
+    });
+
+    it('should answer 400 for a labelId that is not an id or is repeated', async () => {
+      for (const labelParam of ['labelId=checkout', `labelId=${labelId}&labelId=${labelId}`, 'labelId=']) {
+        await request(app.getHttpServer())
+          .get(`/api/v1/projects/${testProject.id}/exports?locale=de_DE&format=jsonflat&${labelParam}`)
+          .set('Authorization', `Bearer ${testingUser.accessToken}`)
+          .expect(400);
+      }
+    });
+  });
+
+  describe('translatedOnly', () => {
+    const exportFlat = async (query: string): Promise<Record<string, string>> => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/projects/${testProject.id}/exports?format=jsonflat&${query}`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .expect(200);
+      return JSON.parse(Buffer.from(res.body).toString('utf-8'));
+    };
+
+    beforeEach(async () => {
+      // term.two is empty in de_DE, and term.one is not
+      await request(app.getHttpServer())
+        .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .send({ termId: termTwoId, value: '' })
+        .expect(200);
+    });
+
+    it('should leave out the terms without a translation', async () => {
+      expect(await exportFlat('locale=de_DE&translatedOnly=true')).toEqual({ 'term.one': 'eins' });
+    });
+
+    it('should keep the empty terms when it is absent or false', async () => {
+      const both = { 'term.one': 'eins', 'term.two': '' };
+      expect(await exportFlat('locale=de_DE')).toEqual(both);
+      expect(await exportFlat('locale=de_DE&translatedOnly=false')).toEqual(both);
+    });
+
+    it('should leave out a term without a translation row', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/projects/${testProject.id}/imports?locale=de_DE&format=jsonflat`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .attach('file', Buffer.from(JSON.stringify({ greeting: 'Hallo' })), 'file')
+        .expect(200);
+
+      // "greeting" has no row for fr, and term.two is empty there
+      await request(app.getHttpServer())
+        .patch(`/api/v1/projects/${testProject.id}/translations/fr`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .send({ termId: termTwoId, value: '' })
+        .expect(200);
+
+      // Exact equality: a translation dropped by mistake must fail here, not only an empty one kept by mistake
+      expect(await exportFlat('locale=fr')).toEqual({ greeting: '', 'term.one': 'un', 'term.two': '' });
+      expect(await exportFlat('locale=fr&translatedOnly=true')).toEqual({ 'term.one': 'un' });
+    });
+
+    it('should keep every translated term when none is empty', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .send({ termId: termTwoId, value: 'zwei' })
+        .expect(200);
+
+      expect(await exportFlat('locale=de_DE&translatedOnly=true')).toEqual({ 'term.one': 'eins', 'term.two': 'zwei' });
+    });
+
+    it('should keep what the fallback locale fills in and leave out what is still empty', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/projects/${testProject.id}/translations`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .send({ code: 'nl' })
+        .expect(201);
+
+      // nl has nothing: term.one comes from de_DE, term.two is empty in both
+      expect(await exportFlat('locale=nl&fallbackLocale=de_DE&translatedOnly=true')).toEqual({ 'term.one': 'eins' });
+    });
+
+    it('should answer 400 when combined with untranslated=true', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/projects/${testProject.id}/exports?locale=de_DE&format=jsonflat&translatedOnly=true&untranslated=true`)
+        .set('Authorization', `Bearer ${testingUser.accessToken}`)
+        .expect(400);
+      expect(await exportFlat('locale=de_DE&translatedOnly=true&untranslated=false')).toEqual({ 'term.one': 'eins' });
+    });
   });
 
   it('/api/v1/projects/:projectId/exports (GET) should send an ETag and answer a matching If-None-Match with an empty 304', async () => {

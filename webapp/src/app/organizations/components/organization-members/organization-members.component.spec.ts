@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -57,7 +57,7 @@ describe('OrganizationMembersComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [OrganizationMembersComponent, NgxsModule.forRoot([AuthState, OrganizationsState])],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([])],
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);
@@ -214,7 +214,9 @@ describe('OrganizationMembersComponent', () => {
 
   it('shows the latest usage read, whatever order the answers come in', () => {
     const fixture = render('owner');
-    const component = fixture.componentInstance as unknown as { refreshUsage(): void };
+    const component = fixture.componentInstance as unknown as {
+      refreshUsage(): void;
+    };
     component.refreshUsage();
     component.refreshUsage();
     const [older, newer] = http.match(`${endpoint}/organizations/o1/usage`);
@@ -259,7 +261,9 @@ describe('OrganizationMembersComponent', () => {
     flushUsage({ ...usage, seats: { used: 15, included: 15 } });
     fixture.detectChanges();
     const notice: HTMLElement = fixture.nativeElement.querySelector('[data-test="plan-limit"]');
-    expect(notice.textContent.trim()).toBe('Your plan allows 15 members. Upgrade to add more.');
+    expect(notice.textContent.replace(/\s+/g, ' ').trim()).toBe('Your plan allows 15 members. Upgrade to add more. See the plans');
+    // The upgrade is on the billing page (P4)
+    expect(notice.querySelector('[data-test="plan-limit-billing"]').getAttribute('href')).toBe('/orgs/acme/billing');
     expect(notice.classList.contains('alert-danger')).toBe(false);
     expect(fixture.nativeElement.querySelector('[data-test="usage-seats"] progress').classList.contains('org-meter-full')).toBe(true);
   });

@@ -23,6 +23,7 @@ const ORGANIZATION_LOCKS = [
   'deleteAccountsWithOrganizations',
   'assertStillOpen',
   'lockOrganizationForNewProject',
+  'releaseFormerEmailInvites',
 ];
 const PROJECT_LOCKS = ['lockProject', 'lockProjects', 'lockProjectForShare', 'lockProjectsForShare', 'lockProjectsOf'];
 const ACCOUNT_LOCKS = ['lockAccount', 'lockAccounts', 'lockAccountRow', 'lockAccountForShare'];

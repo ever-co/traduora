@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, merge, Observable, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
 import { Label } from '../../../projects/models/label';
@@ -7,6 +7,7 @@ import { Label } from '../../../projects/models/label';
   standalone: false,
   selector: 'app-select-label',
   templateUrl: './select-label.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./select-label.component.css'],
 })
 export class SelectLabelComponent implements OnChanges {

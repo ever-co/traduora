@@ -24,7 +24,11 @@ export class ClearCurrentProject {
 
 export class SetCurrentProject {
   static readonly type = '[Projects] Set current project';
-  constructor(public id: string) {}
+  /** `checked`: the project with its plan, as a guard read them to check the role; stored as is, at once */
+  constructor(
+    public id: string,
+    public checked?: Project,
+  ) {}
 }
 
 export class RefreshProjectStats {
@@ -179,6 +183,10 @@ export class ProjectsState implements NgxsOnInit {
 
   @Action(SetCurrentProject)
   setCurrentProject(ctx: StateContext<ProjectsStateModel>, action: SetCurrentProject) {
+    if (action.checked) {
+      this.storeChecked(ctx, action.checked);
+      return;
+    }
     // A load is applied only while it is the latest and its page was not left (ClearCurrentProject) meanwhile
     const load = ++this.projectLoad;
     const current = () => load === this.projectLoad;
@@ -210,6 +218,16 @@ export class ProjectsState implements NgxsOnInit {
       }),
       finalize(() => ctx.patchState({ isLoading: false })),
     );
+  }
+
+  /**
+   * Nothing is read here: the guard read the project and its plan before its navigation went on, so a navigation
+   * cancelled meanwhile never reaches the store. A load still running for another project is superseded.
+   */
+  private storeChecked(ctx: StateContext<ProjectsStateModel>, project: Project): void {
+    this.projectLoad++;
+    ctx.patchState({ currentProject: project });
+    ctx.dispatch(new RefreshProjectStats());
   }
 
   @Action(ReloadCurrentProject)

@@ -6,15 +6,15 @@ import { getLexicalOrderClause } from './database-type-helper';
 
 /**
  * Every term of the project with its translation in one of the project's locales (`''` where it has none), in lexical
- * order: what an export file holds. The project export (`GET /projects/:id/exports`) and the organization export
- * (`GET /organizations/:id/export`) both read it. The caller authorized the project and resolved the project locale
- * as one of that project's.
+ * order: what an export file holds. The project export (`GET /projects/:id/exports`, which may keep only the terms of
+ * one label) and the organization export (`GET /organizations/:id/export`) both read it. The caller authorized the
+ * project, resolved the project locale as one of that project's and, with `labelId`, checked the label is the project's.
  */
 export async function localeTranslations(
   manager: EntityManager,
   projectId: string,
   projectLocaleId: string,
-  options: { untranslated?: boolean } = {},
+  options: { untranslated?: boolean; labelId?: string } = {},
 ): Promise<IntermediateTranslation[]> {
   const query = manager
     .createQueryBuilder(Term, 'term')
@@ -22,6 +22,11 @@ export async function localeTranslations(
       projectLocaleId,
     })
     .where(`term.${resolveColumnName('projectId')} = :projectId`, { projectId });
+
+  if (options.labelId) {
+    // Only the terms with this label (the caller checked it is one of the project's)
+    query.innerJoin('term.labels', 'filterLabel', 'filterLabel.id = :labelId', { labelId: options.labelId });
+  }
 
   query.orderBy(getLexicalOrderClause('term.value'), 'ASC');
 

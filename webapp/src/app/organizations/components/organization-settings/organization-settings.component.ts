@@ -1,6 +1,5 @@
-import { NgFor, NgIf } from '@angular/common';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -12,6 +11,7 @@ import { canManage, isAllowedSlug, Organization, OrganizationMember } from '../.
 import { organizationErrorMessage } from '../../models/organization-errors';
 import { OrganizationsService } from '../../services/organizations.service';
 import { GetOrganizations, OrganizationsState, UpdateOrganization } from '../../stores/organizations.state';
+import { OrganizationEverConnectComponent } from '../organization-ever-connect/organization-ever-connect.component';
 
 /** The name of a downloaded export, as the API names it: `acme-export-2026-11-28.zip` (the day in UTC). */
 export function exportFileName(slug: string, now = new Date()): string {
@@ -32,8 +32,9 @@ export function sizeFigure(bytes: number): string {
  */
 @Component({
   selector: 'app-organization-settings',
-  imports: [NgIf, NgFor, ReactiveFormsModule],
+  imports: [ReactiveFormsModule, OrganizationEverConnectComponent],
   templateUrl: './organization-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-settings.component.css'],
 })
 export class OrganizationSettingsComponent implements OnInit {
@@ -47,7 +48,7 @@ export class OrganizationSettingsComponent implements OnInit {
 
   readonly form = this.fb.group({
     name: ['', Validators.compose([Validators.required, Validators.minLength(2), Validators.maxLength(80), Validators.pattern('.*[^ ].*')])],
-    slug: ['', Validators.compose([Validators.required, control => (isAllowedSlug(control.value || '') ? null : { slug: true })])],
+    slug: ['', Validators.compose([Validators.required, control => this.slugError(control.value || '')])],
   });
 
   readonly transferForm = this.fb.group({ userId: ['', Validators.required] });
@@ -246,6 +247,18 @@ export class OrganizationSettingsComponent implements OnInit {
         },
         error: error => (this.deleteError = organizationErrorMessage(error)),
       });
+  }
+
+  /**
+   * The organization's own address may stay as it is, a reserved one included (the default organization's `default`),
+   * as the API allows; a new address must be an allowed one
+   */
+  private slugError(slug: string): { slug: true } | null {
+    const unchanged = slug === this.organization?.slug;
+    if (unchanged || isAllowedSlug(slug)) {
+      return null;
+    }
+    return { slug: true };
   }
 
   private loadCandidates(): void {

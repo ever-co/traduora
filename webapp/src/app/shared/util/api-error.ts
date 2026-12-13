@@ -18,9 +18,18 @@ const PROVIDER_SIGN_IN_MESSAGES: { [code: string]: string } = {
   last_sign_in_method: 'This is the only way to sign in to your account. Set a password first (e.g. with "Forgot password"), then disconnect it.',
 };
 
+/** Messages about the caller's own account (SaaS mode), by the API's error code. */
+const ACCOUNT_MESSAGES: { [code: string]: string } = {
+  email_not_verified: 'Please confirm your email address first, with the link we sent to it.',
+  terms_not_accepted: 'Please accept the current terms of service and privacy policy to continue.',
+  turnstile_failed: 'The bot check did not pass. Please try it again.',
+  turnstile_unavailable: 'The bot check is unavailable right now. Please try again in a moment.',
+};
+
 /**
  * The answers of the account deletion (`DELETE /users/me` with the choices of the person), by their code.
- * `owner_required` means here that an organization still needs a new owner.
+ * `owner_required` means here that an organization still needs a new owner. `subscription_active` is not here: the
+ * API's message names the organization (see below).
  */
 const ACCOUNT_DELETION_MESSAGES: { [code: string]: string } = {
   owner_required: 'Choose a new owner for every organization you own with other members.',
@@ -65,6 +74,10 @@ export function errorToMessage(error: any, action = ''): string {
     return PROVIDER_SIGN_IN_MESSAGES[domainCode];
   }
 
+  if (domainCode && Object.prototype.hasOwnProperty.call(ACCOUNT_MESSAGES, domainCode)) {
+    return ACCOUNT_MESSAGES[domainCode];
+  }
+
   if (action === 'DeleteAccount' && domainCode && Object.prototype.hasOwnProperty.call(ACCOUNT_DELETION_MESSAGES, domainCode)) {
     return ACCOUNT_DELETION_MESSAGES[domainCode];
   }
@@ -100,9 +113,15 @@ export function errorToMessage(error: any, action = ''): string {
     );
   } else if (domainCode === 'BadRequest') {
     switch (action) {
-      case 'ImportLocale':
+      case 'ImportLocale': {
+        // The API names what to fix: the line the parser cannot read, or a term that is too long
+        const message = get(error, 'error.error.message');
+        if (typeof message === 'string' && message.trim()) {
+          return message;
+        }
         // tslint:disable-next-line:max-line-length
         return 'The file that you are trying to import is either malformed or not the right format, please check that it is valid before trying again.';
+      }
       default:
         return 'Bad request, please check your values and try again.';
     }
@@ -125,6 +144,13 @@ export function errorToMessage(error: any, action = ''): string {
       default:
         return 'Error, resource not found';
     }
+  } else if (action === 'DeleteAccount' && domainCode === 'subscription_active') {
+    // An organization with a paid subscription would be closed: the API's message names it and says what to do first
+    const message = get(error, 'error.error.message');
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+    return 'An organization you own has a paid subscription. Cancel it under Billing, Manage billing, or delete the organization with your account.';
   } else if (error.status === 422) {
     switch (action) {
       case 'DeleteAccount':

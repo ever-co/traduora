@@ -1,7 +1,7 @@
 import * as properties from 'properties';
 import * as tokenizeProperties from 'properties/lib/parse';
 import { Exporter, IntermediateTranslationFormat, Parser } from '../domain/formatters';
-import * as native2ascii from 'node-native2ascii';
+import { native2ascii } from 'node-native2ascii';
 
 // The options properties.parse() prepares from { strict: true, comments: [';', '#'], separators: ['='], sections: false }.
 // Only ';' and '#' start a comment and only '=' separates a key from its value (a space still does, as in Java).
@@ -48,7 +48,7 @@ export const propertiesParser: Parser = async (data: string) => {
 };
 
 export const propertiesExporter: Exporter = async (data: IntermediateTranslationFormat) => {
-  const out = data.translations.reduce((acc, obj) => ({ ...acc, [obj.term]: obj.translation }), {});
+  const out = Object.fromEntries(data.translations.map(obj => [obj.term, obj.translation]));
   const result = properties.stringify(out);
   return native2ascii(result);
 };

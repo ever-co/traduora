@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 /** The frame of the operator pages (/operator/...): the title and the tabs. */
@@ -6,6 +6,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   selector: 'app-operator-shell',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './operator-shell.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./operator-shell.component.css'],
 })
 export class OperatorShellComponent {}

@@ -19,7 +19,7 @@ import { PublishedPasswordException, TooManyRequestsException } from '../errors'
 import { UserLoginAttemptsStorage } from '../redis/user-login-attempts.storage';
 import { config } from '../config';
 import { isPublishedPassword } from '../utils/published-passwords';
-import { lockProjectsOf, readCommittedTransaction } from '../utils/database-locks';
+import { lockAccountRow, lockProjectsOf, readCommittedTransaction } from '../utils/database-locks';
 import { lockAccount } from './ever-id-session.service';
 import { EMAIL_VERIFICATION_VALID_DAYS, generateEmailVerificationToken, hashEmailVerificationToken } from '../utils/email-verification-token';
 import {
@@ -28,6 +28,7 @@ import {
   joinDefaultOrganization,
   personalOrganizationName,
   projectIdsOfOrganizations,
+  releaseFormerEmailInvites,
 } from './organization/organization-membership';
 import {
   AccountDeletionChoices,
@@ -60,6 +61,16 @@ const holdsRecentPasswordResetLink = (user: User): boolean => {
   const sentAt = expires.subtract(PASSWORD_RESET_VALID_HOURS, 'hours');
   return moment().diff(sentAt) < cooldownMs;
 };
+
+/**
+ * A bcrypt hash of a random value, made once at start-up at the cost of the password hashes (10). A sign-in for an email
+ * no account has, or for an account without a password, checks its password against it, so that it does the same bcrypt
+ * work as one with a wrong password, which takes most of the time of a sign-in. What still differs: a known account's
+ * few database writes for the attempt count, and the 429 of an account at its attempt limit, which answers before any
+ * bcrypt work. Its result is never used. Made here rather than written in the code, so that no password hash is in the
+ * source.
+ */
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
 
 const assertNotPublishedPassword = (password: string) => {
   if (isPublishedPassword(password)) {
@@ -94,6 +105,7 @@ export class UserService {
     name,
     password,
     ownOrganization,
+    terms,
   }: {
     grantType: GrantType;
     email: string;
@@ -101,6 +113,8 @@ export class UserService {
     password?: string;
     /** SaaS mode, a sign-up that accepts no invitation: the person's own organization, made with the account. */
     ownOrganization?: { name?: string };
+    /** SaaS mode: the versions of the terms and privacy policy accepted with the sign-up, recorded on the account. */
+    terms?: { termsVersion: string; privacyVersion: string };
   }): Promise<{ user: User; isNewUser: boolean }> {
     const normalizedEmail = normalizeEmail(email);
     const exists = await this.userRepo.findOneBy({ email: normalizedEmail });
@@ -118,6 +132,9 @@ export class UserService {
     const user = new User();
     user.name = name;
     user.email = normalizedEmail;
+    if (terms) {
+      Object.assign(user, terms, { termsAcceptedAt: new Date() });
+    }
 
     if (grantType === GrantType.Password) {
       if (!password) {
@@ -145,20 +162,15 @@ export class UserService {
   }
 
   /**
-   * Makes a new password reset token for the account with this email and returns it, to be emailed. While the account
-   * holds a link sent less than TR_PASSWORD_RESET_COOLDOWN seconds ago, that link stays the one that works and no token
-   * is returned: whoever knows the email can neither flood its owner with reset emails nor void the link they got.
+   * Makes a new password reset token for the account with this email and returns it with the account, to be emailed.
+   * Returns null when no email is to be sent: no account has this email, or the account holds a link sent less than
+   * TR_PASSWORD_RESET_COOLDOWN seconds ago, which stays the one that works. Whoever knows the email can neither flood
+   * its owner with reset emails nor void the link they got, and the caller answers both cases the same way, so the
+   * answer does not tell whether an account exists.
    */
-  async forgotPassword(email: string): Promise<{ user: User; token: string | null }> {
-    const normalizedEmail = normalizeEmail(email);
-    const user = await this.userRepo.findOneOrFail({
-      where: { email: normalizedEmail },
-    });
-
-    if (holdsRecentPasswordResetLink(user)) {
-      return { user, token: null };
-    }
-
+  async forgotPassword(email: string): Promise<{ user: User; token: string } | null> {
+    // The token and its hash are made before the account is looked up, on every request: bcrypt takes most of the time
+    // of a request, so an unknown email, an account in its cooldown and one that gets a new link take about as long
     const token = await new Promise<string>((resolve, reject) => {
       crypto.randomBytes(32, (err, buf) => {
         if (err) {
@@ -168,9 +180,15 @@ export class UserService {
         }
       });
     });
+    const encryptedPasswordResetToken = Buffer.from(await bcrypt.hash(token, 10), 'utf-8');
+
+    const user = await this.userRepo.findOneBy({ email: normalizeEmail(email) });
+    if (!user || holdsRecentPasswordResetLink(user)) {
+      return null;
+    }
 
     const changes = {
-      encryptedPasswordResetToken: Buffer.from(await bcrypt.hash(token, 10), 'utf-8'),
+      encryptedPasswordResetToken,
       passwordResetExpires: moment().add(PASSWORD_RESET_VALID_HOURS, 'hours').toDate(),
     };
 
@@ -182,42 +200,59 @@ export class UserService {
       { id: user.id, email: user.email, encryptedPasswordResetToken: user.encryptedPasswordResetToken ?? IsNull() },
       changes,
     );
+    // Not written: the email changed meanwhile (no email then, as for an unknown address), or another request replaced
+    // the token meanwhile and its email is the one that goes out
     if (!affected) {
-      if (!(await this.userRepo.findOneBy({ id: user.id, email: user.email }))) {
-        throw new NotFoundException('user not found');
-      }
-      // Another request replaced the token meanwhile: its email is the one that goes out
-      return { user, token: null };
+      return null;
     }
 
     return { user: { ...user, ...changes }, token };
   }
 
   async updateUserData(userId: string, updates: { name?: string; email?: string }): Promise<{ user: User; emailChanged: boolean }> {
-    const current = await this.userRepo.findOneByOrFail({ id: userId });
-    const changes: Partial<User> = { ...updates };
-    if (updates.email) {
-      changes.email = normalizeEmail(updates.email);
-    }
+    // The account's row first (the global lock order), then, when the e-mail changes, its organizations
+    return readCommittedTransaction(this.userRepo.manager, async tx => {
+      const current = await lockAccountRow(tx, userId);
+      if (!current) {
+        throw new NotFoundException('user not found');
+      }
+      const changes: Partial<User> = { ...updates };
+      if (updates.email) {
+        changes.email = normalizeEmail(updates.email);
+      }
 
-    // Nothing proves that the owner reads the new address, and links sent to the old one must not count for it
-    const emailChanged = changes.email !== undefined && changes.email !== current.email;
-    if (emailChanged) {
-      Object.assign(changes, {
-        emailVerified: false,
-        ...noEmailVerificationToken,
-        encryptedPasswordResetToken: Buffer.from('', 'utf-8'),
-        passwordResetExpires: null,
-      });
-    }
+      // Nothing proves that the owner reads the new address, and links sent to the old one must not count for it
+      const emailChanged = changes.email !== undefined && changes.email !== current.email;
+      if (emailChanged) {
+        Object.assign(changes, {
+          emailVerified: false,
+          ...noEmailVerificationToken,
+          encryptedPasswordResetToken: Buffer.from('', 'utf-8'),
+          passwordResetExpires: null,
+        });
+      }
 
-    // Only if the email is still the one compared above: a concurrent change could otherwise keep a verification
-    // that belongs to another address
-    const { affected } = await this.userRepo.update({ id: userId, email: current.email }, changes);
-    if (!affected) {
-      throw new ConflictException('the account changed in the meantime, please try again');
-    }
-    return { user: await this.userRepo.findOneByOrFail({ id: userId }), emailChanged };
+      // Only if the email is still the one compared above: a concurrent change could otherwise keep a verification
+      // that belongs to another address
+      const { affected } = await tx.update(User, { id: userId, email: current.email }, changes);
+      if (!affected) {
+        throw new ConflictException('the account changed in the meantime, please try again');
+      }
+      if (emailChanged && current.emailVerified) {
+        // Invitations to a confirmed former address would otherwise take seats of their own (SaaS mode). Those to an
+        // address that was never confirmed may be someone else's, and they take seats already: they stay
+        await releaseFormerEmailInvites(tx, userId, current.email);
+      }
+      return { user: await tx.findOneByOrFail(User, { id: userId }), emailChanged };
+    });
+  }
+
+  /**
+   * Records that the person accepted these versions of the terms of service and the privacy policy (SaaS mode), checked
+   * as the ones in force by the caller (`acceptedTerms`).
+   */
+  async acceptTerms(userId: string, accepted: { termsVersion: string; privacyVersion: string }): Promise<void> {
+    await this.userRepo.update({ id: userId }, { ...accepted, termsAcceptedAt: new Date() });
   }
 
   /**
@@ -460,6 +495,11 @@ export class UserService {
     const user = await this.userRepo.findOneBy({ email: normalizedEmail });
 
     if (!user) {
+      // The same bcrypt work as a wrong password (see DUMMY_PASSWORD_HASH). Only for the password grant:
+      // a provider sign-in has no password, and its email comes from the provider
+      if (grantType === GrantType.Password) {
+        await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+      }
       throw new UnauthorizedException('invalid credentials');
     }
 
@@ -499,6 +539,8 @@ export class UserService {
   // The attempt was counted before this, so a wrong password or an account without one only throws
   private async handlePasswordAuthentication(user: User, password: string, userKey: string): Promise<void> {
     if (!user.encryptedPassword) {
+      // The same bcrypt work as a sign-in with a wrong password
+      await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
       throw new UnprocessableEntityException('No password for this user. Was this account created via a provider?');
     }
 
