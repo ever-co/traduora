@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
@@ -25,6 +25,12 @@ function paramsOf(query: Record<string, string | number | undefined>): HttpParam
   return params;
 }
 
+/**
+ * What `GET /operator/status` said: an operator, not one (any answer but `{ operator: true }`, a 404 included, which is
+ * how the API says it), or nothing usable (the API failed or could not be reached: ask again later).
+ */
+export type OperatorStatus = 'operator' | 'not_operator' | 'unknown';
+
 /** The operator console (`/operator`): the installation's operators list, suspend and restore organizations. */
 @Injectable({ providedIn: 'root' })
 export class OperatorService {
@@ -40,14 +46,19 @@ export class OperatorService {
    * but `{ operator: true }` means no: a 404 is how the API says "not an operator", never an error to show.
    */
   isOperator(): Observable<boolean> {
+    return this.status().pipe(map(status => status === 'operator'));
+  }
+
+  /** {@link isOperator}, telling a failed check (`unknown`) from a person who is no operator. */
+  status(): Observable<OperatorStatus> {
     return this.saasMode.saas$.pipe(
       switchMap(saas =>
         saas
           ? this.http.get<Payload<{ operator?: boolean }>>(`${this.endpoint}/operator/status`).pipe(
-              map(res => res?.data?.operator === true),
-              catchError(() => of(false)),
+              map((res): OperatorStatus => (res?.data?.operator === true ? 'operator' : 'not_operator')),
+              catchError(error => of<OperatorStatus>(error instanceof HttpErrorResponse && error.status === 404 ? 'not_operator' : 'unknown')),
             )
-          : of(false),
+          : of<OperatorStatus>('not_operator'),
       ),
     );
   }

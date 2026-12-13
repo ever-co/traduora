@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { Observable, of, Subject } from 'rxjs';
-import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
+import { catchError, debounceTime, filter, map, switchMap } from 'rxjs/operators';
 import { PLAN_NAMES } from '../../../organizations/models/organization';
 import { organizationErrorMessage } from '../../../organizations/models/organization-errors';
 import {
@@ -25,6 +25,9 @@ import { OperatorService } from '../../services/operator.service';
 type Loaded = { page: OperatorPage<OperatorOrganization> } | { error: unknown };
 
 const figures = new Intl.NumberFormat('en-US');
+
+/** The search and filters of a list state, without its page */
+const queryKey = (state: Pick<OperatorListState, 'q' | 'status' | 'billing'>): string => JSON.stringify([state.q, state.status, state.billing]);
 
 /** Whether two list states show the same rows. */
 const sameListState = (a: OperatorListState, b: OperatorListState): boolean =>
@@ -60,7 +63,11 @@ export class OperatorOrganizationsComponent implements OnInit {
   /** The list's state as query parameters, for its address and for the links to each organization. */
   queryParams: Params = {};
 
-  private readonly typed$ = new Subject<string>();
+  private readonly typed$ = new Subject<{ text: string; epoch: number }>();
+  /** Bumped when the address brings another state: typing still waiting for its pause is then dropped */
+  private typingEpoch = 0;
+  /** The search and filters of the rows shown: rows of another query are not shown under this one's links */
+  private shownQuery: string | undefined;
   private readonly load$ = new Subject<OperatorOrganizationsQuery>();
   /** The list state last shown, as the address holds it: an address this page wrote itself loads nothing again. */
   private applied: OperatorListState | undefined;
@@ -95,7 +102,8 @@ export class OperatorOrganizationsComponent implements OnInit {
     this.typed$
       .pipe(
         debounceTime(300),
-        map(text => text.trim()),
+        filter(typed => typed.epoch === this.typingEpoch),
+        map(typed => typed.text.trim()),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(q => {
@@ -126,8 +134,16 @@ export class OperatorOrganizationsComponent implements OnInit {
           this.errorMessage = organizationErrorMessage(result.error);
           return;
         }
+        const last = Math.max(1, Math.ceil(result.page.meta.total / this.pageSize));
+        if (result.page.data.length === 0 && this.page > last) {
+          // A page that no longer exists (fewer organizations match since): its last page instead
+          this.page = last;
+          this.reload();
+          return;
+        }
         this.rows = result.page.data;
         this.total = result.page.meta.total;
+        this.shownQuery = queryKey(this);
       });
 
     // The address is the list's state: the first one, and every later one, such as the Organizations tab's bare
@@ -141,6 +157,8 @@ export class OperatorOrganizationsComponent implements OnInit {
         if (this.applied && sameListState(state, this.applied)) {
           return;
         }
+        // What was typed before is overtaken by the address
+        this.typingEpoch += 1;
         this.q = state.q;
         this.status = state.status;
         this.billing = state.billing;
@@ -151,7 +169,7 @@ export class OperatorOrganizationsComponent implements OnInit {
   }
 
   typed(text: string): void {
-    this.typed$.next(text);
+    this.typed$.next({ text, epoch: this.typingEpoch });
   }
 
   setStatus(status: OperatorStatusFilter): void {
@@ -200,6 +218,11 @@ export class OperatorOrganizationsComponent implements OnInit {
   private load(): void {
     this.loading = true;
     this.errorMessage = undefined;
+    if (this.shownQuery !== queryKey(this)) {
+      // Another search or filter: the rows of the previous one go (another page of the same keeps them until it comes)
+      this.rows = undefined;
+      this.total = 0;
+    }
     this.load$.next({ q: this.q, status: this.status, billing: this.billing, page: this.page, limit: this.pageSize });
   }
 }

@@ -164,10 +164,58 @@ describe('OperatorOrganizationsComponent', () => {
     expect(req.request.params.get('q')).toBe('acme');
     expect(req.request.params.get('status')).toBe('suspended');
     expect(req.request.params.get('page')).toBe('2');
-    answer(req, [], 0, 2);
+    answer(req, [organization(26)], 26, 2);
     fixture.detectChanges();
     expect((fixture.nativeElement.querySelector('#opSearch') as HTMLInputElement).value).toBe('acme');
   });
+
+  it('opens the last page when the page in the address no longer exists, instead of saying nothing matches', async () => {
+    await router.navigateByUrl('/?billing=unsettled&page=2');
+    const fixture = TestBed.createComponent(OperatorOrganizationsComponent);
+    fixture.detectChanges();
+    // 20 cancellations left to settle: they all fit on page 1
+    answer(expectList(), [], 20, 2);
+    const last = expectList();
+    expect(last.request.params.get('page')).toBe('1');
+    answer(last, [organization(1, { billingCancellation: 'failed' })], 20, 1);
+    fixture.detectChanges();
+    expect(rows(fixture)).toHaveSize(1);
+    expect(fixture.nativeElement.textContent).not.toContain('Every billing cancellation is settled');
+  });
+
+  it("hides the previous search's rows while another search loads, and keeps them while another page does", fakeAsync(() => {
+    spyOn(router, 'navigate').and.resolveTo(true);
+    const fixture = TestBed.createComponent(OperatorOrganizationsComponent);
+    fixture.detectChanges();
+    answer(expectList(), [organization(1)], 60);
+    fixture.detectChanges();
+    fixture.componentInstance.goTo(2);
+    fixture.detectChanges();
+    expect(rows(fixture)).toHaveSize(1);
+    answer(expectList(), [organization(26)], 60, 2);
+    fixture.componentInstance.setStatus('deleted');
+    fixture.detectChanges();
+    expect(rows(fixture)).toHaveSize(0);
+    answer(expectList(), [organization(30, { status: 'deleted' })], 1);
+    fixture.detectChanges();
+    expect(rows(fixture)).toHaveSize(1);
+    flush();
+  }));
+
+  it('drops typing still waiting for its pause when the address brings another search', fakeAsync(() => {
+    const fixture = TestBed.createComponent(OperatorOrganizationsComponent);
+    fixture.detectChanges();
+    answer(expectList(), [organization(1)]);
+    fixture.componentInstance.typed('acme');
+    router.navigateByUrl('/?status=deleted');
+    tick();
+    answer(expectList(), []);
+    tick(300);
+    // No search for the text typed before: the address of now stands
+    http.expectNone(request => request.url === `${endpoint}/operator/organizations`);
+    expect(fixture.componentInstance.q).toBe('');
+    flush();
+  }));
 
   it('follows the address when it changes under the page (the Organizations tab, back), and loads once for its own change', async () => {
     await router.navigateByUrl('/?billing=unsettled&page=2');

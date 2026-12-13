@@ -39,6 +39,31 @@ describe('OperatorService', () => {
     expect(await answer).toBe(false);
   });
 
+  it('tells a failed check apart from a "no": only a 404 or another answer means no', async () => {
+    for (const [status, expected] of [
+      [404, 'not_operator'],
+      [500, 'unknown'],
+      [0, 'unknown'],
+    ] as const) {
+      const answer = firstValueFrom(service.status());
+      // The installation's settings are read once per page load
+      http.match(`${endpoint}/auth/providers`).forEach(providers => providers.flush({ data: [], saas: true }));
+      const req = http.expectOne(`${endpoint}/operator/status`);
+      if (status === 0) {
+        req.error(new ProgressEvent('error'));
+      } else {
+        req.flush({ error: { code: 'x' } }, { status, statusText: 'x' });
+      }
+      expect(await answer)
+        .withContext(`status ${status}`)
+        .toBe(expected);
+    }
+    // isOperator() still answers no to a failed check
+    const answer = firstValueFrom(service.isOperator());
+    http.expectOne(`${endpoint}/operator/status`).flush({ error: { code: 'Internal' } }, { status: 500, statusText: 'Server Error' });
+    expect(await answer).toBe(false);
+  });
+
   it('asks nothing of the operator routes on a self-hosted install', async () => {
     const answer = firstValueFrom(service.isOperator());
     http.expectOne(`${endpoint}/auth/providers`).flush({ data: [], saas: false });

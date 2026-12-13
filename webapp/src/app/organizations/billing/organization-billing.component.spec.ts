@@ -353,6 +353,83 @@ describe('OrganizationBillingComponent', () => {
     }));
   });
 
+  describe('review of #680', () => {
+    const asOrganization = (id: string) =>
+      store.reset({
+        ...store.snapshot(),
+        organizations: {
+          ...store.snapshot().organizations,
+          organizations: [{ ...organization, id, slug: id, role: 'owner' }],
+          loaded: true,
+          currentOrganizationId: id,
+        },
+      });
+
+    it('forgets the return from Checkout once the page shows another organization', fakeAsync(() => {
+      query = { checkout: 'success' };
+      const fixture = render('owner');
+      tick(0);
+      http.expectOne(url).flush({ data: subscribed });
+      http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
+      fixture.detectChanges();
+      asOrganization('o2');
+      tick(0);
+      // Read once: it did not go to Checkout
+      http.expectOne(`${endpoint}/organizations/o2/billing`).flush({ data: free });
+      tick(20_000);
+      http.expectNone(`${endpoint}/organizations/o2/billing`);
+      fixture.detectChanges();
+      expect(find(fixture, 'checkout-delayed')).toBeNull();
+      expect(fixture.componentInstance.returnedFrom).toBeUndefined();
+      discardPeriodicTasks();
+    }));
+
+    it('keeps choices made while a change was on its way, and choices not sent over a retry', () => {
+      const fixture = render('owner', { ...subscribed, status: 'active' });
+      // As the owner types it (patchValue alone leaves the form pristine)
+      fixture.componentInstance.form.patchValue({ extraSeats: 5 });
+      fixture.componentInstance.form.markAsDirty();
+      fixture.detectChanges();
+      (find(fixture, 'submit') as HTMLButtonElement).click();
+      // Changed again before the answer
+      fixture.componentInstance.form.patchValue({ interval: 'annual' });
+      fixture.componentInstance.form.markAsDirty();
+      http.expectOne(`${url}/subscription`).flush({ data: { pending: false } });
+      http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
+      http.expectOne(url).flush({ data: { ...subscribed, status: 'active', seats: { ...subscribed.seats, bought: 5 } } });
+      expect(fixture.componentInstance.form.getRawValue()).toEqual({ plan: 'small_business', interval: 'annual', extraSeats: 5 });
+
+      // A retry reads the billing again: the choice not sent stays
+      fixture.componentInstance.retry();
+      http.expectOne(url).flush({ data: { ...subscribed, status: 'active', seats: { ...subscribed.seats, bought: 5 } } });
+      expect(fixture.componentInstance.form.controls.interval.value).toBe('annual');
+    });
+
+    it('resets the form to the subscription after a change nothing followed', () => {
+      const fixture = render('owner', { ...subscribed, status: 'active' });
+      // As the owner types it (patchValue alone leaves the form pristine)
+      fixture.componentInstance.form.patchValue({ extraSeats: 5 });
+      fixture.componentInstance.form.markAsDirty();
+      fixture.detectChanges();
+      (find(fixture, 'submit') as HTMLButtonElement).click();
+      http.expectOne(`${url}/subscription`).flush({ data: { pending: false } });
+      http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
+      http.expectOne(url).flush({ data: { ...subscribed, status: 'active', seats: { ...subscribed.seats, bought: 5 } } });
+      expect(fixture.componentInstance.form.pristine).toBe(true);
+      expect(fixture.componentInstance.unchanged).toBe(true);
+    });
+
+    it('still says a change waits for its invoice when the portal does not open', () => {
+      const fixture = render('owner', { ...subscribed, status: 'active' });
+      fixture.componentInstance.pendingChange = true;
+      (find(fixture, 'manage') as HTMLButtonElement).click();
+      http.expectOne(`${url}/portal`).flush({ error: { code: 'billing_unavailable' } }, { status: 503, statusText: 'Unavailable' });
+      fixture.detectChanges();
+      expect(find(fixture, 'error')).not.toBeNull();
+      expect(find(fixture, 'change-pending')).not.toBeNull();
+    });
+  });
+
   describe('the model', () => {
     it('reads the state of a subscription in a few words', () => {
       expect(billingStatusLine({ ...subscribed, status: 'past_due', graceEndsAt: '2026-12-12T00:00:00.000Z' })).toBe(
@@ -365,6 +442,18 @@ describe('OrganizationBillingComponent', () => {
     it('writes amounts in the currency, from cents', () => {
       expect(money(40800, 'usd')).toBe('$408.00');
       expect(money(null, 'usd')).toBe('');
+      // A zero-decimal currency: Stripe's amount is the unit itself
+      expect(money(1000, 'jpy')).toBe('¥1,000');
+    });
+
+    it("says Starter's limits apply once the grace of a failed payment is over", () => {
+      const lapsed = {
+        ...subscribed,
+        status: 'past_due' as const,
+        plan: { code: 'starter', name: 'Starter' },
+        graceEndsAt: '2026-12-12T00:00:00.000Z',
+      };
+      expect(billingStatusLine(lapsed)).toBe("Payment failed. Starter's limits apply since 12 Dec 2026");
     });
   });
 });

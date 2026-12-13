@@ -8,7 +8,9 @@ import { OperatorService } from '../services/operator.service';
 
 /**
  * The operator pages are for the installation's operators only: anyone else gets the not-found page, as the API answers
- * them. Signed out, it asks nothing (AuthGuard sends to the sign-in), so no 401 ends a session that is not there.
+ * them. Signed out, it asks nothing (AuthGuard sends to the sign-in), so no 401 ends a session that is not there. When
+ * the check itself fails (the API errs or cannot be reached), the page opens and says what failed with "Try again", as
+ * every read of it does: an operator is not told that the console does not exist, and the API still answers nobody else.
  */
 export const operatorGuard: CanActivateFn = (): Observable<boolean | UrlTree> => {
   if (!inject(Store).selectSnapshot(AuthState.isAuthenticated)) {
@@ -16,6 +18,6 @@ export const operatorGuard: CanActivateFn = (): Observable<boolean | UrlTree> =>
   }
   const router = inject(Router);
   return inject(OperatorService)
-    .isOperator()
-    .pipe(map(operator => (operator ? true : router.parseUrl('/404'))));
+    .status()
+    .pipe(map(status => (status === 'not_operator' ? router.parseUrl('/404') : true)));
 };

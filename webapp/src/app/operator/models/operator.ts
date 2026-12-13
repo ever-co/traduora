@@ -116,8 +116,13 @@ export const OPERATOR_PAGE_SIZE = 25;
 export const REASON_MIN = 3;
 export const REASON_MAX = 500;
 
+/** The length of a reason as the API counts it: trimmed, in characters (an emoji counts once, not as two halves). */
+export function reasonLength(value: unknown): number {
+  return [...String(value ?? '').trim()].length;
+}
+
 export function reasonValidator(control: AbstractControl): ValidationErrors | null {
-  const length = String(control.value ?? '').trim().length;
+  const length = reasonLength(control.value);
   if (length < REASON_MIN) {
     return { reasonShort: true };
   }
@@ -132,9 +137,12 @@ export const STATUS_FILTERS: { value: OperatorStatusFilter; label: string }[] = 
 ];
 
 /** A page number from a query parameter: a whole number from 1, else 1. */
+/** The highest page the API answers (it reads at most six digits and stops there) */
+export const MAX_PAGE = 100_000;
+
 export function pageFromParam(value: string | null): number {
   const page = Number(value);
-  return Number.isInteger(page) && page >= 1 ? page : 1;
+  return Number.isInteger(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1;
 }
 
 /** The list's search, filters and page, as its address carries them. */

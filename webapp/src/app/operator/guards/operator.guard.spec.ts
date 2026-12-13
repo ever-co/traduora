@@ -50,6 +50,14 @@ describe('operatorGuard', () => {
     expect(url(await result)).toBe('/404');
   });
 
+  it('opens the page when the check itself failed: the page says what failed, never that it does not exist', async () => {
+    signIn(true);
+    const result = run();
+    http.expectOne(`${endpoint}/auth/providers`).flush({ data: [], saas: true });
+    http.expectOne(`${endpoint}/operator/status`).flush({ error: { code: 'Internal' } }, { status: 500, statusText: 'Server Error' });
+    expect(await result).toBe(true);
+  });
+
   it('sends everyone to the not-found page on a self-hosted install', async () => {
     signIn(true);
     const result = run();

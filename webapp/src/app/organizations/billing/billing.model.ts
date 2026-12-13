@@ -59,13 +59,18 @@ export function billingDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '' : dates.format(date);
 }
 
-/** "$49.00", from cents and Stripe's currency code */
+/**
+ * "$49.00", from Stripe's amount in the currency's smallest unit and its code: cents for most, the unit itself for a
+ * zero-decimal currency (¥1,000 is 1000), as many digits as the currency has
+ */
 export function money(amount: number | null | undefined, currency: string | null | undefined): string {
   if (typeof amount !== 'number' || !currency) {
     return '';
   }
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() }).format(amount / 100);
+    const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() });
+    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+    return format.format(amount / 10 ** digits);
   } catch {
     return `${(amount / 100).toFixed(2)} ${currency.toUpperCase()}`;
   }
@@ -83,6 +88,12 @@ export function billingStatusLine(billing: OrganizationBilling): string {
     case 'active':
       return billing.nextInvoice?.date ? `Renews ${billingDate(billing.nextInvoice.date)}` : 'Active';
     case 'past_due':
+      if (billing.plan.code === 'starter' && billing.subscribedPlan.code !== 'starter') {
+        // The grace is over: Starter's limits apply already
+        return billing.graceEndsAt
+          ? `Payment failed. Starter's limits apply since ${billingDate(billing.graceEndsAt)}`
+          : "Payment failed. Starter's limits apply";
+      }
       return billing.graceEndsAt
         ? `Payment failed. The plan's limits stay until ${billingDate(billing.graceEndsAt)}, then Starter's apply`
         : 'Payment failed';

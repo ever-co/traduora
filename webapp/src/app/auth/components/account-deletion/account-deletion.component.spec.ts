@@ -159,7 +159,9 @@ describe('AccountDeletionComponent', () => {
   it('says that the paid subscription of an organization deleted with the account is cancelled with it', () => {
     const paid = { ...preflight.organizations[1], subscribed: true };
     const fixture = open({ projects: [], organizations: [paid] });
-    expect(el(fixture, '[data-test="alone"] [data-test="alone-subscribed"]').textContent?.trim()).toBe('Its paid subscription is cancelled with it');
+    const note = el(fixture, '[data-test="alone"] [data-test="alone-subscribed"]').textContent?.replace(/\s+/g, ' ').trim();
+    // Asked for with the deletion, not promised done: a cancellation Stripe refuses is left to support
+    expect(note).toBe('Its paid subscription is cancelled with it; should Stripe not answer, support finishes the cancellation');
   });
 
   it('checks again after a refusal when there was nothing to decide before (someone left meanwhile)', () => {
@@ -179,6 +181,17 @@ describe('AccountDeletionComponent', () => {
     http.expectOne(`${endpoint}/users/me/deletion`).flush({ data: preflight });
     fixture.detectChanges();
     expect(el(fixture, '[data-test="project"]').textContent).toContain('Website');
+  });
+
+  it('offers no hand-over of a project in a suspended organization, and sends nothing', () => {
+    const frozen = { ...preflight.projects[0], organizationStatus: 'suspended' as const, members: [] };
+    const fixture = open({ projects: [frozen], organizations: [] });
+    expect(el(fixture, '[data-test="blocked-project"]').textContent).toContain('Website needs a new admin, and its organization is suspended');
+    expect(q(fixture, '[data-test="project"]')).toBeNull();
+    setValue(fixture, '[data-test="email"]', 'ada@example.test');
+    expect(submit(fixture).disabled).toBe(true);
+    submit(fixture).click();
+    http.expectNone(`${endpoint}/users/me`);
   });
 
   it('cancels back to the first step', () => {

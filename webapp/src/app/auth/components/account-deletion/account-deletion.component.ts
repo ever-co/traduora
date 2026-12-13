@@ -6,7 +6,7 @@ import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { countOf } from '../../../organizations/models/organization';
 import { errorToMessage } from '../../../shared/util/api-error';
-import { AccountDeletionChoices, AccountDeletionPreflight, DeletionOrganization } from '../../models/account-deletion';
+import { AccountDeletionChoices, AccountDeletionPreflight, DeletionOrganization, DeletionProject } from '../../models/account-deletion';
 import { User } from '../../models/user';
 import { AuthService } from '../../services/auth.service';
 import { ClearMessages, DeleteAccount } from '../../stores/auth.state';
@@ -28,6 +28,9 @@ function choices(ids: string[], validator: (id: string) => ValidatorFn): Choices
   }
   return new FormGroup(controls);
 }
+
+/** A project whose organization an operator suspended */
+const isSuspendedProject = (project: DeletionProject): boolean => project.organizationStatus === 'suspended';
 
 /**
  * Account settings → Delete account. It first asks the API what stands in the way: nothing, and the person confirms
@@ -54,6 +57,10 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
   ownedAlone: DeletionOrganization[] = [];
   /** Organizations an operator suspended: the account cannot be deleted until support restores them. */
   blocked: DeletionOrganization[] = [];
+  /** Projects that need a new admin, in an organization that is not suspended: one of their members is chosen. */
+  handOver: DeletionProject[] = [];
+  /** Projects that need a new admin in a suspended organization: nothing changes hands there, they block the deletion. */
+  blockedProjects: DeletionProject[] = [];
   busy = false;
   errorMessage: string | undefined;
 
@@ -65,6 +72,11 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
     private readonly store: Store,
     private readonly authService: AuthService,
   ) {}
+
+  /** Something only support can unblock (a suspended organization): nothing is sent */
+  get isBlocked(): boolean {
+    return this.blocked.length > 0 || this.blockedProjects.length > 0;
+  }
 
   get submitLabel(): string {
     return this.ownedAlone.length ? `Delete my account and ${countOf(this.ownedAlone.length, 'organization', 'organizations')}` : 'Delete my account';
@@ -86,6 +98,8 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
       next: preflight => {
         this.preflight = preflight;
         this.blocked = preflight.organizations.filter(organization => organization.status === 'suspended');
+        this.blockedProjects = preflight.projects.filter(project => isSuspendedProject(project));
+        this.handOver = preflight.projects.filter(project => !isSuspendedProject(project));
         const open = preflight.organizations.filter(organization => organization.status !== 'suspended');
         this.ownedWithOthers = open.filter(organization => !organization.onlyMember);
         this.ownedAlone = open.filter(organization => organization.onlyMember);
@@ -110,6 +124,8 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
     this.ownedWithOthers = [];
     this.ownedAlone = [];
     this.blocked = [];
+    this.handOver = [];
+    this.blockedProjects = [];
     this.errorMessage = undefined;
     this.form = this.buildForm({ projects: [], organizations: [] });
   }
@@ -122,8 +138,8 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
     }
     const { admins, owners, slugs } = this.form.getRawValue();
     const body: AccountDeletionChoices = {};
-    if (preflight.projects.length) {
-      body.projectAdmins = preflight.projects.map(project => ({ projectId: project.id, userId: admins[project.id] }));
+    if (this.handOver.length) {
+      body.projectAdmins = this.handOver.map(project => ({ projectId: project.id, userId: admins[project.id] }));
     }
     if (this.ownedWithOthers.length) {
       body.organizationOwners = this.ownedWithOthers.map(organization => ({ organizationId: organization.id, userId: owners[organization.id] }));
@@ -136,7 +152,7 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
 
   submit(): void {
     this.form.markAllAsTouched();
-    if (this.step !== 'confirm' || this.form.invalid || this.busy || this.blocked.length > 0) {
+    if (this.step !== 'confirm' || this.form.invalid || this.busy || this.isBlocked) {
       return;
     }
     this.busy = true;
@@ -172,7 +188,7 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
     return new FormGroup({
       email: new FormControl('', { nonNullable: true, validators: [Validators.required, typedExactly(() => this.user?.email ?? '')] }),
       admins: choices(
-        preflight.projects.map(project => project.id),
+        preflight.projects.filter(project => !isSuspendedProject(project)).map(project => project.id),
         () => Validators.required,
       ),
       owners: choices(

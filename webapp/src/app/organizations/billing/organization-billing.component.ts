@@ -54,6 +54,9 @@ export class OrganizationBillingComponent implements OnInit {
   /** Back from Checkout, the reads after it ended before Stripe's webhook confirmed the subscription */
   confirmationDelayed = false;
   private readonly reload$ = new BehaviorSubject<void>(undefined);
+  /** Every change of the order form; a reload after a successful change resets the form only if nothing changed since */
+  private edits = 0;
+  private resetIfNoEditsSince: number | undefined;
 
   readonly plans = PAID_PLANS;
   readonly maxExtraSeats = MAX_EXTRA_SEATS;
@@ -137,6 +140,7 @@ export class OrganizationBillingComponent implements OnInit {
         seats.disable({ emitEvent: false });
       }
     });
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.edits++);
     this.route.queryParamMap.pipe(take(1)).subscribe(params => {
       const checkout = params.get('checkout');
       this.returnedFrom = checkout === 'success' || checkout === 'canceled' ? checkout : undefined;
@@ -150,9 +154,15 @@ export class OrganizationBillingComponent implements OnInit {
         switchMap(([organization]) => {
           // Another organization (the page is reused for it): nothing shown before stays; a reload keeps "Saved"
           if (this.organization?.id !== organization.id) {
+            if (this.organization) {
+              // The return from Checkout was the first organization's: another one did not go to Checkout
+              this.returnedFrom = undefined;
+              this.confirmationDelayed = false;
+            }
             this.billing = undefined;
             this.saved = false;
             this.pendingChange = false;
+            this.resetIfNoEditsSince = undefined;
             this.form.markAsPristine();
           }
           this.organization = organization;
@@ -193,9 +203,12 @@ export class OrganizationBillingComponent implements OnInit {
       extraSeats: this.extraSeats,
     };
     if (this.billing.subscribed) {
+      const editsAtSubmit = this.edits;
       this.run(this.billingService.changeSubscription(organization.id, order), ({ pending }) => {
         this.saved = !pending;
         this.pendingChange = pending;
+        // The form shows the subscription as it is now, unless the owner changed it again meanwhile
+        this.resetIfNoEditsSince = editsAtSubmit;
         this.store.dispatch(new GetOrganizations());
         this.reload$.next();
       });
@@ -210,7 +223,8 @@ export class OrganizationBillingComponent implements OnInit {
     if (!organization || !this.billing?.canManage || this.busy) {
       return;
     }
-    this.run(this.billingService.portal(organization.id), url => this.redirect(url));
+    // A change waiting for its invoice stays said while the portal opens, or fails to
+    this.run(this.billingService.portal(organization.id), url => this.redirect(url), { keepPending: true });
   }
 
   /**
@@ -257,7 +271,11 @@ export class OrganizationBillingComponent implements OnInit {
       this.loadFailed = false;
     }
     this.billing = billing;
-    if (this.form.pristine || billing.subscribed) {
+    // Untouched, or just changed and not edited since: the form shows the subscription. Choices the owner made and has
+    // not sent stay (a reload after "Try again", an edit while a change was on its way)
+    const afterChange = this.resetIfNoEditsSince !== undefined && this.resetIfNoEditsSince === this.edits;
+    this.resetIfNoEditsSince = undefined;
+    if (this.form.pristine || afterChange) {
       const subscribed = billing.subscribed && PAID_PLANS.some(plan => plan.code === billing.subscribedPlan.code);
       this.form.reset({
         plan: subscribed ? (billing.subscribedPlan.code as PaidPlan) : 'small_business',
@@ -267,12 +285,14 @@ export class OrganizationBillingComponent implements OnInit {
     }
   }
 
-  private run<T>(request: Observable<T>, done: (result: T) => void): void {
+  private run<T>(request: Observable<T>, done: (result: T) => void, options: { keepPending?: boolean } = {}): void {
     const organizationId = this.organization?.id;
     this.busy = true;
     this.errorMessage = undefined;
     this.saved = false;
-    this.pendingChange = false;
+    if (!options.keepPending) {
+      this.pendingChange = false;
+    }
     request
       .pipe(
         finalize(() => (this.busy = false)),

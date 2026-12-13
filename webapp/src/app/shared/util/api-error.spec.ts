@@ -26,6 +26,8 @@ describe('errorToMessage', () => {
     expect(errorToMessage(refusal('owner_required', "Transfer the ownership of 'Acme' first"), 'DeleteAccount')).toBe(
       'Choose a new owner for every organization you own with other members.',
     );
+    // A choice the API refuses names both ways the form went out of date
+    expect(errorToMessage({ status: 400, error: { error: { code: 'transfer_invalid' } } }, 'DeleteAccount')).toContain('someone joined');
     // The other refusal of the deletion keeps its message
     expect(errorToMessage({ status: 422, error: { error: { code: 'UnprocessableEntity' } } }, 'DeleteAccount')).toContain('last admin');
   });

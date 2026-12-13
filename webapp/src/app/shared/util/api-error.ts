@@ -33,7 +33,9 @@ const ACCOUNT_MESSAGES: { [code: string]: string } = {
  */
 const ACCOUNT_DELETION_MESSAGES: { [code: string]: string } = {
   owner_required: 'Choose a new owner for every organization you own with other members.',
-  transfer_invalid: 'A person you chose is no longer a member there. Check again and choose someone else.',
+  // A person chosen left, or someone joined an organization to delete with the account: the form is out of date
+  transfer_invalid:
+    'Something changed since this form was opened: a person you chose left, or someone joined an organization you would delete. Check again.',
   slug_mismatch: 'An address you typed does not match its organization. Type each one exactly as shown.',
   organization_suspended: 'An organization you own is suspended. Contact support before deleting your account.',
 };

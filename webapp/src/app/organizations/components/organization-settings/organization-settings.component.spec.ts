@@ -206,7 +206,7 @@ describe('OrganizationSettingsComponent danger zone', () => {
     const fixture = render(acme);
     const button = q(fixture, 'delete-button') as HTMLButtonElement;
     expect(el(fixture, 'delete').textContent).toContain('every project goes');
-    expect(el(fixture, 'delete').textContent).toContain('the subscription is cancelled');
+    expect(el(fixture, 'delete').textContent).toContain('its subscription is cancelled; should Stripe not answer, support finishes the cancellation');
     expect(button.disabled).toBe(true);
 
     typeSlug(fixture, 'acm');
@@ -246,6 +246,29 @@ describe('OrganizationSettingsComponent danger zone', () => {
     req.flush(null, { status: 204, statusText: 'No Content' });
     http.expectOne(`${endpoint}/organizations`).flush({ data: [other] });
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('moves on after the deletion even when the page was taken away before the list came back', () => {
+    const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+    const fixture = render(acme);
+    typeSlug(fixture, 'acme');
+    el(fixture, 'delete-button').click();
+    http.expectOne(request => request.method === 'DELETE').flush(null, { status: 204, statusText: 'No Content' });
+    // The deleted organization left the list: its page shows nothing any more and goes away
+    fixture.destroy();
+    http.expectOne(`${endpoint}/organizations`).flush({ data: [other] });
+    expect(navigate).toHaveBeenCalledWith(['/orgs', 'globex', 'projects'], { replaceUrl: true });
+  });
+
+  it("clears the previous organization's export progress when the page shows another", () => {
+    const fixture = render(acme);
+    el(fixture, 'export-button').click();
+    const req = http.expectOne(`${endpoint}/organizations/o1/export`);
+    req.event({ type: HttpEventType.DownloadProgress, loaded: 3 * 1024 * 1024 });
+    store.dispatch(new SetCurrentOrganization(other.id));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.exportedBytes).toBe(0);
+    req.flush(new Blob(['PK']));
   });
 
   it('stays put when the page shows another organization by the time the deletion answers', () => {

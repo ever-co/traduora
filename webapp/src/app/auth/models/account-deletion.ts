@@ -11,6 +11,8 @@ export interface DeletionProject {
   id: string;
   name: string;
   organizationId: string;
+  /** `suspended`: nothing is handed over there and nobody is listed; it blocks the deletion until support restores it */
+  organizationStatus?: 'active' | 'suspended' | 'deleted';
   members: DeletionCandidate[];
 }
 

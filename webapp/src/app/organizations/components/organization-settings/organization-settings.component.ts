@@ -119,6 +119,8 @@ export class OrganizationSettingsComponent implements OnInit {
           this.saved = false;
           this.errorMessage = undefined;
           this.exportError = undefined;
+          // The previous organization's export may still be downloading: its progress is not this one's
+          this.exportedBytes = 0;
           this.deleteSlug.reset('');
           this.deleteError = undefined;
           this.loadCandidates();
@@ -231,22 +233,24 @@ export class OrganizationSettingsComponent implements OnInit {
     this.organizations
       .remove(organization.id, this.deleteSlug.value.trim())
       .pipe(
-        // Decided when the deletion answers: the refresh below makes the page show another organization anyway
-        map(() => !this.destroyed && this.organization?.id === organization.id),
+        // Decided when the deletion answers: the removal below takes this page away (its organization is gone), so
+        // whether to move on rests on this and on the address, not on the page still being there
+        map(() => ({ stillHere: !this.destroyed && this.organization?.id === organization.id, url: this.router.url })),
         // Deleted: out of the list at once, so a failed refresh below cannot leave it there
         tap(() => this.store.dispatch(new RemoveOrganization(organization.id))),
         // Then the list is read again
-        switchMap(stillHere =>
+        switchMap(answer =>
           this.store.dispatch(new GetOrganizations()).pipe(
             catchError(() => of(undefined)),
-            map(() => stillHere),
+            map(() => answer),
           ),
         ),
         finalize(() => (this.deleting = false)),
       )
       .subscribe({
-        next: stillHere => {
-          if (!stillHere || this.destroyed) {
+        next: ({ stillHere, url }) => {
+          // The person went elsewhere meanwhile: they stay there
+          if (!stillHere || this.router.url !== url) {
             return;
           }
           const next = this.store

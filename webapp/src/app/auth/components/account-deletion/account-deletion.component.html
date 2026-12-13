@@ -19,7 +19,7 @@
 
   @if (step === 'confirm' && preflight) {
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-      @if (blocked.length > 0) {
+      @if (isBlocked) {
         <div class="acct-blocked" data-test="blocked">
           @for (organization of blocked; track organization) {
             <p class="mb-0">
@@ -27,13 +27,18 @@
               <span class="acct-row-sub font-mono d-block">/orgs/{{ organization.slug }}</span>
             </p>
           }
+          @for (project of blockedProjects; track project) {
+            <p class="mb-0" data-test="blocked-project">
+              {{ project.name }} needs a new admin, and its organization is suspended. Contact support before deleting your account.
+            </p>
+          }
         </div>
       }
-      @if (preflight.projects.length > 0) {
+      @if (handOver.length > 0) {
         <h6 class="acct-subtitle">Projects that need a new admin</h6>
         <p class="small text-muted">You are the last admin of these projects, and others work in them. Choose who becomes the admin of each.</p>
         <div class="acct-list" formGroupName="admins">
-          @for (project of preflight.projects; track project) {
+          @for (project of handOver; track project) {
             <div class="acct-row" data-test="project">
               <label class="acct-row-title" [for]="'acctAdmin-' + project.id">{{ project.name }}</label>
               <select
@@ -90,7 +95,9 @@
                   {{ organization.name }}
                   <span class="acct-row-sub font-mono">/orgs/{{ organization.slug }} · {{ projectsLine(organization) }}</span>
                   @if (organization.subscribed) {
-                    <span class="acct-row-sub d-block" data-test="alone-subscribed">Its paid subscription is cancelled with it</span>
+                    <span class="acct-row-sub d-block" data-test="alone-subscribed"
+                      >Its paid subscription is cancelled with it; should Stripe not answer, support finishes the cancellation</span
+                    >
                   }
                 </span>
                 <a class="acct-link" [routerLink]="['/orgs', organization.slug, 'settings']">Export first</a>
@@ -129,7 +136,7 @@
         />
       </div>
       <div class="acct-actions">
-        <button type="submit" class="btn btn-danger btn-sm" [disabled]="form.invalid || busy || blocked.length > 0" data-test="submit">
+        <button type="submit" class="btn btn-danger btn-sm" [disabled]="form.invalid || busy || isBlocked" data-test="submit">
           {{ busy ? 'Deleting' : submitLabel }}
         </button>
         <button type="button" class="btn btn-link btn-sm" [disabled]="busy" data-test="cancel" (click)="cancel()">Cancel</button>

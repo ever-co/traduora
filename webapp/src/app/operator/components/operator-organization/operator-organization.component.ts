@@ -15,6 +15,7 @@ import {
   listStateFromParams,
   OperatorOrganizationDetail,
   REASON_MAX,
+  reasonLength,
   reasonValidator,
   slugReleased,
 } from '../../models/operator';
@@ -25,10 +26,14 @@ export type OperatorActionKind = 'retryBilling' | 'suspend' | 'restore' | 'relea
 
 type Loaded = { detail: OperatorOrganizationDetail } | { error: unknown };
 
-/** A load of one organization; `keepMessage` keeps the action's error in view when its load fails too. */
+/**
+ * A load of one organization; `keepMessage` keeps the action's error in view when its load fails too. `written` is how
+ * many action answers the page had shown when the load started: a load older than the latest one is dropped.
+ */
 interface LoadRequest {
   id: string;
   keepMessage: boolean;
+  written?: number;
 }
 
 /** The answers that mean the organization changed meanwhile: the page reads it again. */
@@ -76,6 +81,8 @@ export class OperatorOrganizationComponent implements OnInit {
   confirming: OperatorActionKind | null = null;
   /** The list's search, filters and page, carried back by "All organizations". */
   backParams: Params = {};
+  /** The detail shown may be out of date (its reload after a refused action failed): nothing is offered on it. */
+  stale = false;
 
   readonly reasons: Record<OperatorActionKind, FormControl<string>> = {
     retryBilling: reasonControl(),
@@ -90,6 +97,8 @@ export class OperatorOrganizationComponent implements OnInit {
    * only while the visit it started in is the one shown.
    */
   private visit = 0;
+  /** How many action answers wrote the detail: a read that started before the latest one is older than it */
+  private written = 0;
   private readonly load$ = new Subject<LoadRequest>();
 
   constructor(
@@ -104,7 +113,7 @@ export class OperatorOrganizationComponent implements OnInit {
    */
   get actions(): OperatorActionKind[] {
     const organization = this.organization;
-    if (!organization) {
+    if (!organization || this.stale) {
       return [];
     }
     const actions: OperatorActionKind[] = [];
@@ -149,6 +158,7 @@ export class OperatorOrganizationComponent implements OnInit {
         this.busy = null;
         this.organizationId = id;
         this.organization = undefined;
+        this.stale = false;
         this.notFound = false;
         this.loadError = undefined;
         this.errorMessage = undefined;
@@ -163,13 +173,13 @@ export class OperatorOrganizationComponent implements OnInit {
   }
 
   reasonLength(kind: OperatorActionKind): number {
-    return this.reasons[kind].value.trim().length;
+    return reasonLength(this.reasons[kind].value);
   }
 
   reload(): void {
     if (this.organizationId) {
       this.loadError = undefined;
-      this.load$.next({ id: this.organizationId, keepMessage: false });
+      this.load$.next({ id: this.organizationId, keepMessage: false, written: this.written });
     }
   }
 
@@ -225,7 +235,10 @@ export class OperatorOrganizationComponent implements OnInit {
           if (!current()) {
             return;
           }
+          // Newer than any read still on its way: that read's answer is dropped (see `show`)
+          this.written += 1;
           this.organization = detail;
+          this.stale = false;
           this.confirming = null;
           reason.reset('');
         },
@@ -237,7 +250,7 @@ export class OperatorOrganizationComponent implements OnInit {
           this.errorMessage = organizationErrorMessage(error);
           if (STALE_CODES.has(error?.error?.error?.code)) {
             // Another operator, or the retries, changed it meanwhile: show what it is now, the reason stays typed
-            this.load$.next({ id: organization.id, keepMessage: true });
+            this.load$.next({ id: organization.id, keepMessage: true, written: this.written });
           }
         },
       });
@@ -278,13 +291,21 @@ export class OperatorOrganizationComponent implements OnInit {
       // An answer for an organization the page no longer shows
       return;
     }
+    if (request.written !== undefined && request.written !== this.written) {
+      // Read before an action's answer that came since: older than what the page shows
+      return;
+    }
     if ('detail' in result) {
       this.notFound = false;
       this.loadError = undefined;
+      this.stale = false;
       this.organization = result.detail;
       return;
     }
     if (request.keepMessage) {
+      // The action's message stays, and so does the detail, marked out of date until a reload succeeds
+      this.stale = !!this.organization;
+      this.loadError = organizationErrorMessage(result.error);
       return;
     }
     if (result.error instanceof HttpErrorResponse && result.error.status === 404) {
