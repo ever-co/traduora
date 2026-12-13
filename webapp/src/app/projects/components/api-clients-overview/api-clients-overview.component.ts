@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { Observable, Subscription } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -12,6 +12,7 @@ import { ProjectsState } from '../../stores/projects.state';
   standalone: false,
   selector: 'app-api-clients-overview',
   templateUrl: './api-clients-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./api-clients-overview.component.css'],
 })
 export class ApiClientsOverviewComponent implements OnInit, OnDestroy {
@@ -21,7 +22,7 @@ export class ApiClientsOverviewComponent implements OnInit, OnDestroy {
   @Select(ProjectClientState.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.projectClients.errorMessage)
+  @Select(state => state.projectClients?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   @Select(ProjectClientState.clients)

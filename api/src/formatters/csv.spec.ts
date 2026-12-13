@@ -1,4 +1,4 @@
-import * as parse from 'csv-parse';
+import { parse } from 'csv-parse';
 import { IntermediateTranslationFormat } from '../domain/formatters';
 import { csvExporter, csvParser } from './csv';
 import { loadFixture, riskyPayloads, simpleFormatFixture } from './fixtures';
@@ -8,10 +8,12 @@ const parseRows = (csv: string): Promise<string[][]> =>
   new Promise((resolve, reject) => parse(csv, { skip_empty_lines: true }, (err, rows) => (err ? reject(err) : resolve(rows))));
 
 // Reads the cells the way a spreadsheet whose list separator is ';' does: a new cell starts after every ';'.
-// `relax` keeps a quote inside a cell as text (csv-parse 4 name of the `relax_quotes` option)
+// `relax_quotes` keeps a quote inside a cell as text
 const parseSemicolonRows = (csv: string): Promise<string[][]> =>
   new Promise((resolve, reject) =>
-    parse(csv, { delimiter: ';', relax: true, relax_column_count: true, skip_empty_lines: true }, (err, rows) => (err ? reject(err) : resolve(rows))),
+    parse(csv, { delimiter: ';', relax_quotes: true, relax_column_count: true, skip_empty_lines: true }, (err, rows) =>
+      err ? reject(err) : resolve(rows),
+    ),
   );
 
 test('should parse csv files', async () => {
@@ -20,13 +22,24 @@ test('should parse csv files', async () => {
   expect(result).toEqual(simpleFormatFixture);
 });
 
+test('should tolerate trailing empty columns from spreadsheet exports', async () => {
+  const input = 'term.one,translation one,,,\nterm.two,translation two,';
+  const result = await csvParser(input);
+  expect(result).toEqual({
+    translations: [
+      { term: 'term.one', translation: 'translation one' },
+      { term: 'term.two', translation: 'translation two' },
+    ],
+  });
+});
+
 test('should fail if file is malformed, invalid or empty', async () => {
   const inputs = [
     'term.one, translation\nterm.two in new line and no second column',
     'term.one',
     'term.one: translation',
-    'term.one, translation,',
     'term.one, val1, val2',
+    'term.one, translation, extra data',
   ];
 
   expect.assertions(inputs.length);
@@ -34,6 +47,18 @@ test('should fail if file is malformed, invalid or empty', async () => {
   for (const input of inputs) {
     await expect(csvParser(input)).rejects.toBeDefined();
   }
+});
+
+test('should explain that values containing commas must be quoted', async () => {
+  await expect(csvParser('term.one,an unquoted, comma')).rejects.toThrow(
+    'Line 1 has content after the translation column. Values containing commas must be quoted.',
+  );
+});
+
+test('should report source line numbers even when blank lines are skipped', async () => {
+  await expect(csvParser('term.one,ok\n\nterm.two,an unquoted, comma')).rejects.toThrow(
+    'Line 3 has content after the translation column. Values containing commas must be quoted.',
+  );
 });
 
 test('should export csv files', async () => {

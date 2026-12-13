@@ -1,5 +1,5 @@
-import { NgClass, NgIf } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { NgClass } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -19,8 +19,9 @@ import { GetUserInfo, Logout, SetUserInfo } from '../../stores/auth.state';
  */
 @Component({
   selector: 'app-check-inbox',
-  imports: [NgIf, NgClass, ReactiveFormsModule, SharedModule],
+  imports: [NgClass, ReactiveFormsModule, SharedModule],
   templateUrl: './check-inbox.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./check-inbox.component.css'],
 })
 export class CheckInboxComponent implements OnInit {

@@ -448,9 +448,13 @@ describe('Organizations in SaaS mode (e2e)', () => {
       expect(await seats()).toBe(1);
     });
 
-    it('grants the role of an organization invite accepted after a project invite made the person a member', async () => {
-      const owner = await signupTestUser(app, 'ranks-owner@test.com');
-      const person = await signupTestUser(app, 'ranks-person@test.com', false);
+    /**
+     * A person who joins a new organization through a project invite (as a member) while an admin invitation to the
+     * organization itself is still pending: the owner, the person, the organization and that invitation's token
+     */
+    const memberThroughProjectInvite = async (label: string) => {
+      const owner = await signupTestUser(app, `${label}-owner@test.com`);
+      const person = await signupTestUser(app, `${label}-person@test.com`, false);
       const organization = await onlyOrganizationOf(owner);
       const project = await createProject(owner, organization.id);
       const projectInvite = await request(server())
@@ -461,7 +465,6 @@ describe('Organizations in SaaS mode (e2e)', () => {
       const organizationInvite = await inviteToOrganization(owner, organization.id, person.email, 'admin').expect(201);
       const tokenOf = (res: request.Response) => new URL(res.body.data.inviteUrl).searchParams.get('invite');
       await confirmEmail(person);
-
       // The project invite first: the person joins as a member
       await request(server())
         .post('/api/v1/auth/accept-invite')
@@ -469,15 +472,42 @@ describe('Organizations in SaaS mode (e2e)', () => {
         .send({ inviteToken: tokenOf(projectInvite) })
         .expect(200);
       expect((await organizationsOf(person)).find(o => o.id === organization.id)?.role).toBe('member');
+      return { owner, person, organization, organizationToken: tokenOf(organizationInvite) };
+    };
+
+    it('grants the role of an organization invite accepted after a project invite made the person a member', async () => {
+      const { person, organization, organizationToken } = await memberThroughProjectInvite('ranks');
       // Then the organization invite: its admin role applies, and is the role answered
       const accepted = await request(server())
         .post('/api/v1/auth/accept-organization-invite')
         .set(auth(person))
-        .send({ inviteToken: tokenOf(organizationInvite) })
+        .send({ inviteToken: organizationToken })
         .expect(200);
       expect(accepted.body.data.role).toBe('admin');
       expect((await organizationsOf(person)).find(o => o.id === organization.id)?.role).toBe('admin');
     });
+
+    it('ends the pending organization invitation of a removed member, so its link does not bring them back', async () => {
+      const { owner, person, organization, organizationToken } = await memberThroughProjectInvite('rejoin');
+
+      await request(server()).delete(`/api/v1/organizations/${organization.id}/members/${person.id}`).set(auth(owner)).expect(204);
+
+      await request(server()).post('/api/v1/auth/accept-organization-invite').set(auth(person)).send({ inviteToken: organizationToken }).expect(404);
+      expect((await organizationsOf(person)).map(o => o.id)).not.toContain(organization.id);
+    });
+
+    it("keeps someone else's invitation when a member who typed that address into their profile leaves", () =>
+      withoutVerificationGate(async () => {
+        const owner = await signupTestUser(app, 'claim-owner@test.com');
+        const member = await signupTestUser(app, 'claim-member@test.com');
+        const organization = await onlyOrganizationOf(owner);
+        await inviteToOrganization(owner, organization.id, member.email).expect(201);
+        const invited = await inviteToOrganization(owner, organization.id, 'claim-invitee@test.com', 'admin').expect(201);
+        // The member types the invited address into their profile, without confirming it, then leaves
+        await request(server()).patch('/api/v1/users/me').set(auth(member)).send({ email: 'claim-invitee@test.com' }).expect(200);
+        await request(server()).delete(`/api/v1/organizations/${organization.id}/members/${member.id}`).set(auth(member)).expect(204);
+        expect(await dataSource.getRepository(OrganizationInvite).count({ where: { id: invited.body.data.id } })).toBe(1);
+      }));
 
     it('accepts no invite of an organization that is not active', async () => {
       const owner = await signupTestUser(app, 'suspended-inviter@test.com');
@@ -566,6 +596,75 @@ describe('Organizations in SaaS mode (e2e)', () => {
           .send({ email: 'demoted-outsider@test.com', role: 'viewer' });
         expect([res.status, res.body.error?.code]).toEqual([403, 'organization_admin_required']);
         expect(await dataSource.getRepository(Invite).count({ where: { email: 'demoted-outsider@test.com' } })).toBe(0);
+      });
+    });
+
+    describe('a member write whose caller stops being an organization admin meanwhile', () => {
+      afterEach(() => jest.restoreAllMocks());
+
+      /** An owner, an admin and a member of a new organization of their own */
+      const team = async (label: string) => {
+        const owner = await signupTestUser(app, `${label}-owner@test.com`);
+        const admin = await signupTestUser(app, `${label}-admin@test.com`);
+        const member = await signupTestUser(app, `${label}-member@test.com`);
+        const organization = await onlyOrganizationOf(owner);
+        await inviteToOrganization(owner, organization.id, admin.email, 'admin').expect(201);
+        await inviteToOrganization(owner, organization.id, member.email, 'member').expect(201);
+        return { owner, admin, member, organization };
+      };
+
+      /**
+       * The next request is checked twice, by the route's access guard and by its handler; after the handler's check,
+       * before the write takes the organization lock, the admin becomes a member
+       */
+      const demoteAfterTheChecks = (organizationId: string, admin: TestingUser) => {
+        const authorization = app.get(AuthorizationService);
+        const checked = authorization.authorizeOrganizationAction.bind(authorization);
+        let checks = 0;
+        jest.spyOn(authorization, 'authorizeOrganizationAction').mockImplementation(async (...args: Parameters<typeof checked>) => {
+          const membership = await checked(...args);
+          checks += 1;
+          if (checks === 2) {
+            await dataSource.getRepository(OrganizationUser).update({ organizationId, userId: admin.id }, { role: OrganizationRole.Member });
+          }
+          return membership;
+        });
+      };
+      // A refused action answers 404 here, like every 403 of the API (CustomExceptionFilter)
+      const roleOf = async (organizationId: string, userId: string) =>
+        (await dataSource.getRepository(OrganizationUser).findOneBy({ organizationId, userId }))?.role;
+
+      it('changes no role: the role is checked again under the lock', async () => {
+        const { admin, member, organization } = await team('demoted-role');
+        demoteAfterTheChecks(organization.id, admin);
+        await request(server())
+          .patch(`/api/v1/organizations/${organization.id}/members/${member.id}`)
+          .set(auth(admin))
+          .send({ role: 'admin' })
+          .expect(404);
+        expect(await roleOf(organization.id, member.id)).toBe(OrganizationRole.Member);
+      });
+
+      it('removes no member', async () => {
+        const { admin, member, organization } = await team('demoted-removal');
+        demoteAfterTheChecks(organization.id, admin);
+        await request(server()).delete(`/api/v1/organizations/${organization.id}/members/${member.id}`).set(auth(admin)).expect(404);
+        expect(await roleOf(organization.id, member.id)).toBe(OrganizationRole.Member);
+      });
+
+      it('invites no one', async () => {
+        const { admin, organization } = await team('demoted-invite');
+        demoteAfterTheChecks(organization.id, admin);
+        await inviteToOrganization(admin, organization.id, 'demoted-invitee@test.com', 'admin').expect(404);
+        expect(await dataSource.getRepository(OrganizationInvite).count({ where: { email: 'demoted-invitee@test.com' } })).toBe(0);
+      });
+
+      it('revokes no invitation', async () => {
+        const { owner, admin, organization } = await team('demoted-revoke');
+        const invited = await inviteToOrganization(owner, organization.id, 'demoted-pending@test.com').expect(201);
+        demoteAfterTheChecks(organization.id, admin);
+        await request(server()).delete(`/api/v1/organizations/${organization.id}/invites/${invited.body.data.id}`).set(auth(admin)).expect(404);
+        expect(await dataSource.getRepository(OrganizationInvite).count({ where: { id: invited.body.data.id } })).toBe(1);
       });
     });
 

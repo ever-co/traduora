@@ -24,13 +24,13 @@ design says how it is built.
 
 | Phase | State | PR | Notes |
 |---|---|---|---|
-| P0 Design | ✅ merged | [#665](https://github.com/ever-co/ever-traduora/pull/665) | `docs/saas/DESIGN.md`; owner questions OD-T1..T14 with defaults in §12; bot findings fixed (an upgrade never widens access) |
-| P1 Organizations | ✅ merged | [#666](https://github.com/ever-co/ever-traduora/pull/666) | Merged as `2a9aa6f`; see "P1 Organizations" below |
-| P2 Isolation | ✅ merged, live on demo and app-dev | [#672](https://github.com/ever-co/ever-traduora/pull/672) | Mutation check 66.7 %; see "P2 Isolation" below |
-| P3 Plans and seats | ✅ merged, live on demo and app-dev | [#674](https://github.com/ever-co/ever-traduora/pull/674) | See "P3 Plans, seats and strings" below |
-| P4 Billing (Stripe test mode) | 🔍 open, next to merge | [#678](https://github.com/ever-co/ever-traduora/pull/678) | All 40 bot threads and the 8 review findings fixed. Local e2e 505/0, Karma 297. In-cluster CI was pending at the pause. After the merge, the real Checkout through a deployed webhook on app-dev is a claimed step. See "P4 Billing" below |
-| P5 Accounts and hardening | ✅ merged `2c346ca37`, live on demo and app-dev | [#679](https://github.com/ever-co/ever-traduora/pull/679) | See "P5 Accounts and hardening" below |
-| P6 Operator console and data rights | 🔍 open, after P4 | [#680](https://github.com/ever-co/ever-traduora/pull/680) | Review round 1 fixed. Needs a rebase on P4, then item 2: every move to `deleted` is refused by P4's guard or goes through the billing outbox |
+| P0 Design | ✅ merged | [#665](https://github.com/ever-co/traduora/pull/665) | `docs/saas/DESIGN.md`; owner questions OD-T1..T14 with defaults in §12; bot findings fixed (an upgrade never widens access) |
+| P1 Organizations | ✅ merged | [#666](https://github.com/ever-co/traduora/pull/666) | Merged as `2a9aa6f`; see "P1 Organizations" below |
+| P2 Isolation | ✅ merged, live on demo and app-dev | [#672](https://github.com/ever-co/traduora/pull/672) | Mutation check 66.7 %; see "P2 Isolation" below |
+| P3 Plans and seats | ✅ merged, live on demo and app-dev | [#674](https://github.com/ever-co/traduora/pull/674) | See "P3 Plans, seats and strings" below |
+| P4 Billing (Stripe test mode) | 🔍 open, next to merge | [#678](https://github.com/ever-co/traduora/pull/678) | All 40 bot threads and the 8 review findings fixed. Local e2e 505/0, Karma 297. In-cluster CI was pending at the pause. After the merge, the real Checkout through a deployed webhook on app-dev is a claimed step. See "P4 Billing" below |
+| P5 Accounts and hardening | ✅ merged `2c346ca37`, live on demo and app-dev | [#679](https://github.com/ever-co/traduora/pull/679) | See "P5 Accounts and hardening" below |
+| P6 Operator console and data rights | 🔍 open, after P4 | [#680](https://github.com/ever-co/traduora/pull/680) | Review round 1 fixed. Needs a rebase on P4, then item 2: every move to `deleted` is refused by P4's guard or goes through the billing outbox |
 | P7 Environments (dev, stage, prod) | ✅ live 2026-11-26 23:5xZ | k8s-gitops `54463a2b`, `6378a731`, `7783981f` | `app-dev.traduora.co`, `app-stage.traduora.co` (noindex); prod on nip.io until P8; Postgres `ever_traduora_<env>`; sign-ups off until P1+P2 ship. Runbook: homelab `projects/traduora/knowledge/runbooks/hosted-traduora.md`. Owed: first prod restore drill. Moved to P8: prod Valkey + 2 replicas |
 | P8 Go live | ⏳ | — | Stripe live keys and webhook are a claimed change |
 | P9 Open the sale | ⏳ | — | |
@@ -406,7 +406,7 @@ DESIGN §3.8, §4.5 (P5 columns), §7 (P5 variables), §10; the P3 "Left" follow
   confirms its address. `verify-email.txt` was already there.
 - **Terms and privacy** (migration `1795565000000-add-terms-acceptance.ts`: `terms_version`, `privacy_version`,
   `terms_accepted_at` on `user`; camelCase on MySQL). The versions come from **`@ever-co/legal`** (product `traduora`,
-  English: terms 1.1.0, privacy 1.0.2 in 0.7.1), read as Ever Rec reads them (`require('@ever-co/legal/index.json')`,
+  English: terms 1.1.0, privacy 1.0.2 in 0.8.0), read as Ever Rec reads them (`require('@ever-co/legal/index.json')`,
   `accounts/legal-documents.ts`). `TR_TERMS_VERSION` / `TR_PRIVACY_VERSION` override them, `TR_TERMS_URL` /
   `TR_PRIVACY_URL` are the links (default traduora.co/tos, /privacy). SaaS mode: `POST /auth/signup` needs the versions
   in force (400 `terms_not_accepted`), they are recorded with the account; `GET /auth/providers` lists them (`legal`);
@@ -912,7 +912,7 @@ The build goes on with the defaults of `DESIGN.md` §12 (OD-T1 … OD-T14). Noth
 
 Decisions taken with a default, to confirm:
 
-- **Legal texts for the hosted service (P5, before P8):** `@ever-co/legal` 0.7.1 is the source of the versions a
+- **Legal texts for the hosted service (P5, before P8):** `@ever-co/legal` 0.8.0 is the source of the versions a
   sign-up accepts (Traduora terms 1.1.0, privacy 1.0.2), but its Traduora terms still say "There is no hosted Ever
   Traduora" and leave out accounts, seats and fees. The hosted text needs publishing in `ever-co/legal` (owner's npm
   publish); bumping the package then asks every account to accept again. The package is `UNLICENSED` and 15 MB unpacked,
@@ -926,7 +926,7 @@ Decisions taken with a default, to confirm:
 
 ## How to run the checks
 
-- Node 26 first on `PATH` (CI uses 26.12.1).
+- Node 26.15.0 or later first on `PATH` (the root `engines`; CI uses 26.15.0).
 - `yarn install --frozen-lockfile` at the root.
 - API: `yarn --cwd api lint`, `yarn --cwd api test`, then e2e with `yarn --cwd api test:e2e` (it sets `NODE_ENV=e2e`, the 100-string default plan, stats off and its own SQLite file). On Windows, run jest with `--runInBand` if the formatter specs fail with EPERM on cache renames.
 - Web app: `yarn --cwd webapp test --watch=false --browsers=ChromeHeadlessCI`, `yarn --cwd webapp build:prod`.

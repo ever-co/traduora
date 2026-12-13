@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -45,7 +45,7 @@ describe('UserSettingsComponent connected sign-in methods', () => {
     TestBed.configureTestingModule({
       declarations: [UserSettingsComponent],
       imports: [ReactiveFormsModule, NgxsModule.forRoot([AuthState])],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
       schemas: [NO_ERRORS_SCHEMA],
     });
     store = TestBed.inject(Store);

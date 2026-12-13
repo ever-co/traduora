@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { Select, Store } from '@ngxs/store';
 import { combineLatest, Observable, Subscription } from 'rxjs';
@@ -25,6 +25,7 @@ import {
   standalone: false,
   selector: 'app-user-settings',
   templateUrl: './user-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./user-settings.component.css'],
 })
 export class UserSettingsComponent implements OnInit, OnDestroy {
@@ -41,19 +42,19 @@ export class UserSettingsComponent implements OnInit, OnDestroy {
   @Select(AuthState.user)
   user$: Observable<User | undefined>;
 
-  @Select(state => state.auth.errorMessage)
+  @Select(state => state.auth?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   @Select(AuthState.statusMessage)
   statsMessage$: Observable<string | undefined>;
 
-  @Select(state => state.auth.isLoading)
+  @Select(state => state.auth?.isLoading)
   isLoading$: Observable<boolean>;
 
   verificationEmail: 'unsent' | 'sending' | 'sent' | 'failed' = 'unsent';
 
   // Connected sign-in methods: shown only while Ever ID sign-in is on
-  @Select(state => state.auth.providers)
+  @Select(state => state.auth?.providers)
   providers$: Observable<Provider[] | undefined>;
 
   @Select(AuthState.identities)

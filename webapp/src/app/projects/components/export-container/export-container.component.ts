@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { Observable, Subscription } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
@@ -12,6 +12,7 @@ import { ClearMessages, GetProjectLocales, TranslationsState } from '../../store
   standalone: false,
   selector: 'app-export-container',
   templateUrl: './export-container.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./export-container.component.css'],
 })
 export class ExportContainerComponent implements OnInit, OnDestroy {

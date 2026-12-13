@@ -1,9 +1,10 @@
-import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
   standalone: false,
   selector: 'app-editable-text',
   templateUrl: './editable-text.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./editable-text.component.css'],
 })
 export class EditableTextComponent implements OnChanges {
@@ -18,6 +19,10 @@ export class EditableTextComponent implements OnChanges {
 
   @Input()
   placeholder = '';
+
+  /** The name of the field for screen readers, e.g. the term it holds: a filled field shows no placeholder. */
+  @Input()
+  ariaLabel: string | undefined;
 
   @Input()
   allowEmpty = true;

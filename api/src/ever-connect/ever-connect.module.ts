@@ -5,6 +5,7 @@ import { EverConnectConnection } from '../entity/ever-connect-connection.entity'
 import { EverConnectIntegration } from '../entity/ever-connect-integration.entity';
 import { EverConnectManagedOperation } from '../entity/ever-connect-managed-operation.entity';
 import { EverConnectManagedPolicy } from '../entity/ever-connect-managed-policy.entity';
+import { EverConnectOrgLink } from '../entity/ever-connect-org-link.entity';
 import { EverConnectPersonExport } from '../entity/ever-connect-person-export.entity';
 import { EverConnectPersonLink } from '../entity/ever-connect-person-link.entity';
 import { EverConnectPersonRequest } from '../entity/ever-connect-person-request.entity';
@@ -13,6 +14,8 @@ import { UserIdentity } from '../entity/user-identity.entity';
 import { EverInstanceModule } from '../ever-instance/ever-instance.module';
 import { EverConnectAuditService } from './ever-connect-audit.service';
 import { EverConnectManagedService } from './ever-connect-managed.service';
+import { EverConnectOrgLinksController, EverConnectOrgLinksEnabledGuard } from './ever-connect-org-links.controller';
+import { EverConnectOrgLinksService } from './ever-connect-org-links.service';
 import { EverConnectPersonController, EverSignedInUserGuard } from './ever-connect-person.controller';
 import { EverConnectPersonService } from './ever-connect-person.service';
 import { EVER_CONNECT_CLIENT_FACTORY, sdkPlatformClient } from './ever-connect-platform.client';
@@ -29,7 +32,8 @@ const logger = new Logger('EverConnectModule');
  * The optional Ever Platform connection: connect this installation to an organization with a code, verified
  * entitlement documents, integrations consented in app.ever.co, a person's deletion and export requests and person
  * links, maintenance operations the operator opted in to, provisioning handed off from app.ever.co (with
- * `TR_EVER_CONNECT_PROVISION_ENABLED=true`), and disconnect at any time. Loaded only with
+ * `TR_EVER_CONNECT_PROVISION_ENABLED=true`), organizations linked by their owner or an admin with a link code (with
+ * `TR_EVER_CONNECT_ORG_LINKS_ENABLED=true`), and disconnect at any time. Loaded only with
  * `TR_EVER_CONNECT_ENABLED=true` (see `app.module.ts`); until an operator connects, it calls nothing. See
  * `docs/ever-platform/connection.md`.
  */
@@ -46,11 +50,12 @@ const logger = new Logger('EverConnectModule');
       EverConnectManagedPolicy,
       EverConnectManagedOperation,
       EverConnectProvision,
+      EverConnectOrgLink,
       // A person's requests and links read the accounts' Ever IDs (and, for an export, the account's own data)
       UserIdentity,
     ]),
   ],
-  controllers: [EverConnectController, EverConnectPersonController, EverConnectProvisionController],
+  controllers: [EverConnectController, EverConnectPersonController, EverConnectProvisionController, EverConnectOrgLinksController],
   providers: [
     {
       provide: EVER_CONNECT_SETTINGS,
@@ -70,6 +75,8 @@ const logger = new Logger('EverConnectModule');
     EverConnectManagedService,
     EverConnectProvisionService,
     EverConnectProvisionEnabledGuard,
+    EverConnectOrgLinksService,
+    EverConnectOrgLinksEnabledGuard,
     EverSignedInUserGuard,
     EverConnectSchedulerService,
   ],

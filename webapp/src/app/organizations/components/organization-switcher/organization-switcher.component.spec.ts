@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -52,7 +52,7 @@ describe('OrganizationSwitcherComponent', () => {
     }
     TestBed.configureTestingModule({
       imports: [OrganizationSwitcherComponent, NgxsModule.forRoot([AuthState, ProjectsState, OrganizationsState])],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([])],
     });
     store = TestBed.inject(Store);
     http = TestBed.inject(HttpTestingController);

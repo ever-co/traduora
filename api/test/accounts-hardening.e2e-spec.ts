@@ -393,10 +393,10 @@ describe('Accounts and hardening (e2e)', () => {
       const forgot = (address: string) =>
         request(server()).post('/api/v1/auth/forgot-password').set('X-Forwarded-For', address).send({ email: 'nobody@test.com' });
       for (let i = 0; i < config.throttle.auth.limit; i++) {
-        await forgot('198.51.100.1').expect(404);
+        await forgot('198.51.100.1').expect(200);
       }
       await forgot('198.51.100.1').expect(429);
-      await forgot('198.51.100.2').expect(404);
+      await forgot('198.51.100.2').expect(200);
     });
 
     it('puts IPv6 addresses of one /64 in one bucket, for the sign-up limit and the auth limit', async () => {
@@ -415,10 +415,10 @@ describe('Accounts and hardening (e2e)', () => {
       const forgot = (address: string) =>
         request(server()).post('/api/v1/auth/forgot-password').set('X-Forwarded-For', address).send({ email: 'nobody@test.com' });
       for (let i = 0; i < config.throttle.auth.limit; i++) {
-        await forgot(`2001:db8:9:9::${i + 1}`).expect(404);
+        await forgot(`2001:db8:9:9::${i + 1}`).expect(200);
       }
       await forgot('2001:db8:9:9::ffff').expect(429);
-      await forgot('2001:db8:9:a::1').expect(404);
+      await forgot('2001:db8:9:a::1').expect(200);
     });
 
     it("counts a sign-up only once it passed the bot check, so refused bots use up nobody's sign-ups", async () => {

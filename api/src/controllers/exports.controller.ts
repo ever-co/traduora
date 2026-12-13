@@ -1,11 +1,12 @@
 import { BadRequestException, Controller, Get, HttpStatus, NotFoundException, Param, Query, Req, Res } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Request, Response } from 'express';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { ProjectAction } from '../domain/actions';
 import { IntermediateTranslationFormat } from '../domain/formatters';
 import { ExportQuery, ImportExportFormat } from '../domain/http';
 import { ProjectLocale } from '../entity/project-locale.entity';
+import { Label } from '../entity/label.entity';
 import { Term } from '../entity/term.entity';
 import { csvExporter } from '../formatters/csv';
 import { jsonFlatExporter } from '../formatters/jsonflat';
@@ -37,6 +38,7 @@ export class ExportsController {
     @InjectRepository(Term) private termRepo: Repository<Term>,
     @InjectRepository(ProjectLocale)
     private projectLocaleRepo: Repository<ProjectLocale>,
+    @InjectRepository(Label) private labelRepo: Repository<Label>,
   ) {}
 
   @Access('project:ExportTranslation')
@@ -49,9 +51,10 @@ export class ExportsController {
   @ApiResponse({ status: HttpStatus.NOT_MODIFIED, description: 'The If-None-Match header matches the current export, so no body is sent' })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
-    description: 'Bad request, or the format cannot hold some terms of the project: the error message then names them',
+    description:
+      'Bad request (e.g. translatedOnly together with untranslated=true), or the format cannot hold some terms of the project: the error message then names them',
   })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Project or locale not found' })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Project, locale or label (labelId) not found' })
   @ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'Unauthorized' })
   async export(@Req() req: Request, @Res() res: Response, @Param('projectId') projectId: string, @Query() query: ExportQuery) {
     const user = this.auth.getRequestUserOrClient(req);
@@ -59,6 +62,11 @@ export class ExportsController {
 
     if (!query.locale) {
       throw new BadRequestException('locale is a required param');
+    }
+
+    if (query.translatedOnly && query.untranslated) {
+      // The two filters keep opposite sets of terms: the export would always be empty
+      throw new BadRequestException('translatedOnly cannot be combined with untranslated=true');
     }
 
     // Ensure locale is requested project locale
@@ -77,12 +85,22 @@ export class ExportsController {
       throw new NotFoundException('unknown locale code');
     }
 
+    if (query.labelId) {
+      // A label of another project is as unknown as a deleted one
+      const label = await this.labelRepo.findOne({ where: { id: query.labelId, project: { id: membership.project.id } } });
+      if (!label) {
+        throw new NotFoundException('unknown label');
+      }
+    }
+
     const queryBuilder = this.termRepo
       .createQueryBuilder('term')
       .leftJoinAndSelect('term.translations', 'translation', `translation.${resolveColumnName('projectLocaleId')} = :projectLocaleId`, {
         projectLocaleId: projectLocale.id,
       })
       .where(`term.${resolveColumnName('projectId')} = :projectId`, { projectId });
+
+    this.filterByLabel(queryBuilder, query.labelId);
 
     queryBuilder.orderBy(getLexicalOrderClause('term.value'), 'ASC');
 
@@ -126,6 +144,9 @@ export class ExportsController {
           })
           .where(`term.${resolveColumnName('projectId')} = :projectId`, { projectId });
 
+        // The fallback must not bring back the terms the label left out
+        this.filterByLabel(fallbackQueryBuilder, query.labelId);
+
         fallbackQueryBuilder.orderBy(getLexicalOrderClause('term.value'), 'ASC');
 
         const fallbackTermsWithTranslations = await fallbackQueryBuilder.getMany();
@@ -151,6 +172,11 @@ export class ExportsController {
       }
     }
 
+    if (query.translatedOnly) {
+      // Applied last, so a value the fallback locale brought in is kept and only what is still empty is left out
+      exported = { iso: exported.iso, translations: exported.translations.filter(t => t.translation !== '') };
+    }
+
     const serialized = await this.dump(query.format, exported);
 
     // The export is the file that apps and CI jobs poll for. A validator lets them skip the download
@@ -170,6 +196,13 @@ export class ExportsController {
     res.status(HttpStatus.OK);
     res.contentType('application/octet-stream');
     res.send(serialized);
+  }
+
+  /** Keeps the terms that carry the label. A join of its own, so the filter does not depend on what else is selected */
+  private filterByLabel(queryBuilder: SelectQueryBuilder<Term>, labelId: string | undefined): void {
+    if (labelId) {
+      queryBuilder.innerJoin('term.labels', 'filterLabel', 'filterLabel.id = :labelId', { labelId });
+    }
   }
 
   private async dump(format: ImportExportFormat, data: IntermediateTranslationFormat): Promise<string | Buffer> {

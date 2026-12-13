@@ -1,5 +1,4 @@
-import { NgIf } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -20,8 +19,9 @@ import { GetUserInfo, Logout, SetUserInfo } from '../../stores/auth.state';
  */
 @Component({
   selector: 'app-accept-terms',
-  imports: [NgIf, ReactiveFormsModule, SharedModule],
+  imports: [ReactiveFormsModule, SharedModule],
   templateUrl: './accept-terms.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./accept-terms.component.css'],
 })
 export class AcceptTermsComponent implements OnInit, OnDestroy {

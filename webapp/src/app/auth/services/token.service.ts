@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import jwtDecode from 'jwt-decode';
+import { jwtDecode } from 'jwt-decode';
 
 @Injectable({
   providedIn: 'root',
@@ -26,7 +26,7 @@ export class TokenService {
       return undefined;
     }
     try {
-      const claims = jwtDecode(token) as { sub?: unknown };
+      const claims = jwtDecode<{ sub?: unknown }>(token);
       return typeof claims.sub === 'string' ? claims.sub : undefined;
     } catch {
       return undefined;
@@ -38,7 +38,7 @@ export class TokenService {
     if (!token) {
       return false;
     }
-    const claims = jwtDecode(token) as { iat: number; exp: number; sub: string };
+    const claims = jwtDecode<{ iat: number; exp: number; sub: string }>(token);
     const now = Math.round(new Date().getTime() / 1000);
     const expired = claims.exp <= now;
     return !expired;

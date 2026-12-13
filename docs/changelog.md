@@ -6,7 +6,152 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
-## next
+## 0.27.0
+
+Released 2026-12-12.
+
+- Password reset API: `POST /api/v1/auth/forgot-password` answers 200 with the same body whether or not an account has
+  the email, and sends an email only when one does. Before, an unknown email was answered 404 "No user with such email
+  found", so anyone could check whether an email has an account here (VulDB submission 1121962). The token is now made
+  and hashed before the account is looked up, so an unknown email takes about as long to answer as a known one. The web
+  app's message after the request says a link is on its way if an account uses the email, instead of saying one was
+  sent. A client that took 404 to mean "no account" now gets 200 for it
+
+- Organizations (SaaS mode): removing a member also ends their pending invitation to the organization. Before, someone
+  who had joined through a project invite kept it, and accepting it after the removal made them a member again with
+  its role. An owner or admin who loses that role while a role change, a removal, an invitation or a revoke of theirs
+  waits is refused (404) instead of having it applied. A single-tenant install (`TR_SAAS_ENABLED` unset) has none of
+  these routes
+- Web app: a direct link to a project's import page opens. Before, the page never finished loading: its access check
+  waited for the project, which the page loads only after that check. In SaaS mode, the default organization's owner
+  can save a new name in its settings; before, its reserved address `default` kept Save disabled
+- Node 26.15.0 in the Docker images (on Alpine 3.25) and in CI, up from 26.12.1. The release tooling at the repository
+  root (semantic-release 26, commitizen 6) now needs Node 26.15.0 or later; the API still runs on the Node versions it
+  did before (for the web app, see the Angular 22 entry below)
+- Web app: Angular 22 (from 19), built with the esbuild application builder (`@angular/build`), with ng-bootstrap 21,
+  NGXS 22 and TypeScript 6. Building it needs Node ^22.22.3, ^24.15.0 or 26 and later (Angular 22's range). The unused
+  protractor e2e setup and codelyzer are gone. Together with lockfile refreshes in the API, the docs and the root, this
+  closes the open critical and high Dependabot alerts except tar (root release tooling, which still needs tar 7)
+- Sign-in API: `POST /api/v1/auth/token` with the password grant takes about as long for an email that has no account
+  as for a wrong password. Before, an unknown email was answered at once, while a known one waited for its password to
+  be checked, so the time of the 401 told whether an account has the email (as VulDB submission 1121962 reported for
+  forgot-password). An unknown email, and an account without a password (still 422), now check the password against a
+  hash of the same cost made at start-up. This evens out the bcrypt work, which takes most of a sign-in's time; a known
+  account still makes a few database writes that an unknown email does not, and an account at its attempt limit still
+  answers 429, which an unknown email never gets. The answers and the counting of sign-in attempts are unchanged
+- Ever Platform organization links on MySQL: two link requests for one organization at the same moment no longer
+  deadlock (one answered 503) when the organization's row was deleted but InnoDB had not purged it yet. The link
+  requests of one organization now take its row one at a time, under the organization's lock, and a request that waited
+  sees the row as the other one left it. Seen in the API's two-process lock tests, which delete the row between rounds.
+  The answers are unchanged on every database
+
+## 0.26.0
+
+Released 2026-12-07.
+
+- Ever Platform connection: an organization's owner or admin can connect the organization to an organization on
+  Ever Platform with a link code from app.ever.co (**Organization settings**, **Connect to Ever Platform**), see the link
+  and disconnect it. Off by default: `TR_EVER_CONNECT_ORG_LINKS_ENABLED=true` turns it on, with
+  `TR_EVER_CONNECT_ENABLED=true`. Only the code and the organization id are sent. It needs an Ever Platform that links
+  one Traduora organization at a time; an Ever Platform that links the whole installation instead gets
+  `409 org_links_unsupported` and no link is stored here (Traduora tries to remove a whole-installation link the code
+  made; when that fails, remove it in app.ever.co).
+  One database migration: a new, empty table `ever_connect_org_link`; no existing table changes
+
+- Export API: `GET /api/v1/projects/:projectId/exports` takes an optional `translatedOnly=true` and then leaves out
+  the terms that have no translation, instead of exporting them with an empty value. An app that falls back to another
+  language at runtime needs the key to be absent: an empty string would hide the fallback. It is applied after
+  `fallbackLocale`, so a value the fallback brought in is kept, and it combines with `labelId`. Combined with
+  `untranslated=true` it answers 400, as the two keep opposite sets of terms. Without it the export is the same as before
+
+- Editing a translation (`PATCH /api/v1/projects/:projectId/translations/:localeCode`) answers 404 only when the
+  project does not have the locale or the term. Before, any error while looking them up was reported as 404 "not
+  found", so a database outage or deadlock during an edit looked like a missing term. Such an error now reaches the
+  exception filter, which answers 500, or 503 with `Retry-After` for a deadlock or lock timeout. A `termId` that is not
+  a string is refused with 400
+
+- Android XML import keeps the entities in the attributes of an inline tag: `<a href="?a=1&amp;b=2">here</a>` is
+  stored as it is in the file. Before, it was stored as `<a href="?a=1&b=2">here</a>`, which is not well-formed XML, and
+  `<b title="&amp;lt;b&amp;gt;">` was stored as `<b title="&lt;b&gt;">`, whose title now reads `<b>`. The text in the
+  tag was already kept escaped. `&`, `<` and `>` in an attribute are written as `&amp;`, `&lt;` and `&gt;`, also in a
+  tag nested in another one, and `"` as `&quot;`
+
+- Screen readers name the text fields of the Terms and Translations pages after their term: "Term greeting", "Context
+  of term greeting", and "Translation of greeting in fr" (the reference field names its own locale). Before, each
+  field was read as an unnamed edit field, and a filled one lost even its placeholder. The fields no longer share one
+  id, which a project with 100 terms repeated 200 times, and the label filter of the Terms page is named "Filter terms
+  by label"
+
+- An import file with a term longer than 255 characters, the most a term can have, is refused with 400 and a message
+  that names the term by its first 40 characters, and nothing in it is imported. Before, on Postgres and MySQL the whole
+  import failed with 404 "resource not found" without naming the term, which was common with gettext PO files, whose
+  keys are the source sentences; on SQLite the term was stored, and its context could not be saved afterwards. Such a
+  term that SQLite stored already still imports its translations. The web app now shows the reason the API gives for an
+  import it refuses, such as the line of a malformed CSV file
+
+- An import file with a translation larger than 65,535 bytes in UTF-8, the most MySQL stores, is refused with 400 and
+  a message that names its term by its first 40 characters, and nothing in it is imported. Before, on MySQL the whole
+  import failed with 404 "resource not found" without naming the term; on SQLite and Postgres the value was stored. The
+  size is counted in bytes: 20,000 emoji are 80,000 bytes. The check applies on every database, so a file imports the
+  same way on each, and a translation the import does not write (a filled one, with overwrite set to false) is not
+  checked
+
+- Screen readers name the role menu of each row of the Team and API Keys pages after its member, invite or API client:
+  "Change role of Ada Lovelace, now Editor". Before, every row was read as "Editor, button" with no word of whose role
+  it changes. The menu buttons no longer share the id `roleSelect`, which the page repeated once per row, and are
+  plain buttons (`type="button"`), so they cannot submit a form
+
+- The list of the translations of a locale (`GET /api/v1/projects/:projectId/translations/:localeCode`) answers 404
+  from its locale lookup only when the project does not have that locale (the access check still refuses a missing
+  or inaccessible project before that: 404, or 403 `organization_suspended` for a suspended organization). Before, a database error while it read the locale or its
+  translations was answered with 404 too, so a client pulling translations took a deadlock or a lost connection for a
+  deleted locale. A deadlock or a lock timeout now answers 503 with `Retry-After`, as on the other routes, and any other
+  database error goes to the shared exception filter: 500, unless the filter maps it to another status (409 for a
+  duplicate key, 404 for a malformed UUID on PostgreSQL)
+
+- A user's project count stays right when that user creates or deletes several projects at the same time. Before,
+  parallel creates could each pass the `TR_MAX_PROJECTS_PER_USER` check, so a user one project below the limit who sent
+  five at once could end with four projects over it; parallel deletes left the count too high, and a later create was
+  refused with 429 below the limit. A create now counts itself in the database only while the user is under the limit,
+  and a delete takes one off the count of the user who deletes, only for a project it really deleted
+
+## 0.25.0
+
+Released 2026-11-30.
+
+- Organizations: every project and every account now belongs to an organization. The upgrade puts every existing
+  project and user into one default organization (`TR_DEFAULT_ORGANIZATION_NAME`, "My organization" by default): the
+  account with `TR_ADMIN_EMAIL` becomes its owner (else the earliest project admin, else the earliest account),
+  everyone else a member, and nobody gets access to a project they could not open before. With `TR_SAAS_ENABLED` unset,
+  the default, the web app shows no organization and works as before. `TR_SAAS_ENABLED=true` is the hosted,
+  multi-tenant mode of app.traduora.co: an organization per sign-up, plans with seat and string limits, e-mail
+  confirmation, terms acceptance, and a bot check once the Turnstile keys are set. See [Configuration](configuration.md)
+
+- Security headers on every install: a Content-Security-Policy that allows the app itself and Google Fonts (and
+  Cloudflare Turnstile and the Ever ID issuer when they are configured), HSTS when `TR_VIRTUAL_HOST` is https, and
+  helmet's other headers. A browser now refuses to show Traduora in a frame of another site, and refuses scripts that a
+  proxy injects into its pages. `TR_CORS_ORIGINS` limits CORS to a list of origins, and `TR_TRUST_PROXY` lets the rate
+  limits see each visitor's own address behind a reverse proxy
+
+- Export API: `GET /api/v1/projects/:projectId/exports` takes an optional `labelId` and then exports only the terms
+  that carry that label, so a build or CI job can fetch the strings of one feature instead of the whole project. It
+  combines with `untranslated` and `fallbackLocale` (the fallback locale does not bring back terms the label left
+  out). A `labelId` that is not a label id answers 400, and one that is not a label of the project answers 404.
+  Without `labelId` the export is the same as before
+
+- [PR-555:](https://github.com/ever-co/ever-traduora/pull/555) Fix slow flat exports (JSON flat, YAML flat, properties, strings, gettext) for projects with many terms (thanks @joelsoedito)
+
+- SQLite: deleting a term or a locale deletes its translations again. Since two old migrations rebuilt the translation
+  table without its foreign keys, those translations stayed in the database. The upgrade restores the foreign keys and
+  removes the translations left behind by terms and locales deleted before; every other translation and its labels stay.
+  The index on the translation's modification date, which the monthly count of changed translations reads, is kept.
+  PostgreSQL and MySQL are not touched
+
+- XLIFF 1.2 export: a translation with `&amp;` in it (`Use &amp; for an ampersand`) is written with every `&` escaped
+  (`<target>Use &amp;amp; for an ampersand</target>`, also in `<source>`) and reads back as it was saved. Before, the
+  export wrote `Use &amp; for an ampersand`, which translation tools and Traduora's own import read as
+  `Use & for an ampersand`, so importing the file back changed the translation. Other values, the trans-unit ids and
+  the layout of the file are written as before
 
 - Android XML and RESX export: a translation with `&amp;` in it (`Use &amp; for an ampersand`) is written with every
   `&` escaped (`Use &amp;amp; for an ampersand`) and reads back as it was saved. Before, the export wrote

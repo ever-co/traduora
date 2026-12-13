@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { Select, Store } from '@ngxs/store';
 import { Observable } from 'rxjs';
@@ -9,6 +9,7 @@ import { ClearMessages, GetProviders, Login } from '../../stores/auth.state';
   standalone: false,
   selector: 'app-login',
   templateUrl: './login.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./login.component.css'],
 })
 export class LoginComponent implements OnInit, OnDestroy {
@@ -17,13 +18,13 @@ export class LoginComponent implements OnInit, OnDestroy {
     password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
-  @Select(state => state.auth.errorMessage)
+  @Select(state => state.auth?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
-  @Select(state => state.auth.isLoading)
+  @Select(state => state.auth?.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.auth.providers)
+  @Select(state => state.auth?.providers)
   providers$: Observable<Provider[]>;
 
   constructor(

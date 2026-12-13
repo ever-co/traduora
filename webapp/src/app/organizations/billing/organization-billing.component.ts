@@ -1,5 +1,5 @@
-import { DOCUMENT, NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, Inject, OnInit } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, Inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -35,8 +35,9 @@ const AFTER_CHECKOUT_POLLS = 6;
  */
 @Component({
   selector: 'app-organization-billing',
-  imports: [NgIf, NgFor, ReactiveFormsModule],
+  imports: [ReactiveFormsModule],
   templateUrl: './organization-billing.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./organization-billing.component.css'],
 })
 export class OrganizationBillingComponent implements OnInit {

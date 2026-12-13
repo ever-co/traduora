@@ -7,7 +7,7 @@ connected), and **only their own calls** when they are on. Every call they can m
 
 ## The harness
 
-The harness is the egress audit of the public Ever Platform SDK (`ever-co/ever-connect-sdk`), published as the dev-only
+The harness is the egress audit of the public Ever Platform SDK (`ever-co/connect-sdk`), published as the dev-only
 npm package `@ever-co/connect-tools` (`ever-egress-audit`). The workflow downloads exactly the version
 [`harness.json`](harness.json) pins and refuses it unless its integrity matches; nothing of it is copied here. It runs the
 compose file below with every Docker network sealed (no route out), makes CoreDNS the only resolver, captures every

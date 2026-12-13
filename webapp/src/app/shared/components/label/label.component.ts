@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { Label } from '../../../projects/models/label';
 import { hexToHSL } from '../../util/color-utils';
 
@@ -6,6 +6,7 @@ import { hexToHSL } from '../../util/color-utils';
   standalone: false,
   selector: 'app-label',
   templateUrl: './label.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./label.component.css'],
 })
 export class LabelComponent {
