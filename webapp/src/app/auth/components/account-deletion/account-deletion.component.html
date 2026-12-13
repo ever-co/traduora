@@ -89,6 +89,9 @@
                 <span class="acct-row-title">
                   {{ organization.name }}
                   <span class="acct-row-sub font-mono">/orgs/{{ organization.slug }} · {{ projectsLine(organization) }}</span>
+                  @if (organization.subscribed) {
+                    <span class="acct-row-sub d-block" data-test="alone-subscribed">Its paid subscription is cancelled with it</span>
+                  }
                 </span>
                 <a class="acct-link" [routerLink]="['/orgs', organization.slug, 'settings']">Export first</a>
               </div>

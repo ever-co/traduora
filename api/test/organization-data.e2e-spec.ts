@@ -1,7 +1,7 @@
 // Many deletions from one address in this file: above the rate limit of organization changes (read with the config)
 process.env.TR_ORGANIZATION_CHANGES_LIMIT = '1000';
 
-import { INestApplication, Module, ServiceUnavailableException } from '@nestjs/common';
+import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
 import { ExpressAdapter, NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
@@ -27,12 +27,12 @@ import { BillingCancellationStatus, OrganizationBillingCancellation } from '../s
 import { BILLING_CANCELLATION, BillingCancellation } from '../src/services/organization/billing-cancellation';
 import * as membership from '../src/services/organization/organization-membership';
 import { OrganizationExport } from '../src/services/organization/organization-export.service';
-import { createAndMigrateApp, signupTestUser, TestingUser } from './util';
+import { createAndMigrateApp, currentTerms, signupTestUser, TestingUser } from './util';
 import { readZip, zipJson } from './zip';
 
 const byText = (left: string, right: string) => left.localeCompare(right);
 
-/** What the billing module (P4) would be asked: here a fake, registered the way P4 registers its own. */
+/** What the billing module (P4) is asked: here a fake in place of its `BILLING_CANCELLATION` (`overrideProvider`). */
 const billing: BillingCancellation & {
   calls: string[];
   /** How many of the next calls fail */
@@ -56,9 +56,6 @@ const billing: BillingCancellation & {
     }
   },
 };
-
-@Module({ providers: [{ provide: BILLING_CANCELLATION, useValue: billing }] })
-class FakeBillingModule {}
 
 /** Collects a binary response body (supertest leaves application/zip unparsed otherwise). */
 const binary = (res: request.Response, callback: (error: Error | null, body: Buffer) => void) => {
@@ -105,7 +102,7 @@ describe('Organization export and deletion (e2e)', () => {
   async function signup(email: string, organizationName: string): Promise<TestingUser> {
     const res = await request(server())
       .post('/api/v1/auth/signup')
-      .send({ name: email, email, password: 'mysupersecretpassword', organizationName })
+      .send({ name: email, email, password: 'mysupersecretpassword', ...currentTerms(), organizationName })
       .expect(200);
     await dataSource.getRepository(User).update({ id: res.body.data.id }, { emailVerified: true });
     return res.body.data;
@@ -226,7 +223,10 @@ describe('Organization export and deletion (e2e)', () => {
 
   beforeAll(async () => {
     config.saasEnabled = true;
-    const moduleFixture = await Test.createTestingModule({ imports: [AppModule, FakeBillingModule] }).compile();
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(BILLING_CANCELLATION)
+      .useValue(billing)
+      .compile();
     app = moduleFixture.createNestApplication<NestExpressApplication>(new ExpressAdapter());
     addPipesAndFilters(app as NestExpressApplication);
     await app.init();

@@ -455,6 +455,62 @@ describe('BillingService', () => {
     });
   });
 
+  describe("cancelForDeletion (P6's BILLING_CANCELLATION)", () => {
+    /** The `deleted` tombstone the deletion hands over, with P4's billing columns as they were */
+    const tombstone = (overrides: Partial<Organization> = {}) =>
+      organization({
+        status: OrganizationStatus.Deleted,
+        stripeCustomerId: 'cus_1',
+        stripeSubscriptionId: 'sub_1',
+        billingStatus: 'active',
+        ...overrides,
+      });
+
+    it('cancels the live subscription at once, without proration, from the row read again under the lock', async () => {
+      const stripe = mockStripe();
+      stripe.subscriptions.cancel.mockResolvedValue(subscription({ status: 'canceled' }));
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'canceled' }));
+      const { tx, dataSource } = mockDataSource(() => tombstone());
+      await new BillingService(stripe as any, dataSource).cancelForDeletion(tombstone());
+      expect(stripe.subscriptions.cancel).toHaveBeenCalledWith(
+        'sub_1',
+        { prorate: false, invoice_now: false },
+        { idempotencyKey: 'traduora-cancel-sub_1' },
+      );
+      // The state is written as the webhook would: Starter, canceled
+      expect(tx.update).toHaveBeenCalledWith(
+        Organization,
+        { id: ORG_ID },
+        expect.objectContaining({ billingStatus: 'canceled', planCode: 'starter' }),
+      );
+    });
+
+    it('asks Stripe nothing when there is nothing to cancel: never subscribed, or canceled already (a retry)', async () => {
+      for (const row of [tombstone({ stripeSubscriptionId: null, billingStatus: null }), tombstone({ billingStatus: 'canceled' })]) {
+        const stripe = mockStripe();
+        const { dataSource } = mockDataSource(() => row);
+        await expect(new BillingService(stripe as any, dataSource).cancelForDeletion(row)).resolves.toBeUndefined();
+        expect(stripe.subscriptions.cancel).not.toHaveBeenCalled();
+      }
+    });
+
+    it('fails while Stripe does, so the outbox keeps it for the operators', async () => {
+      const stripe = mockStripe();
+      stripe.subscriptions.cancel.mockRejectedValue(new Error('An error occurred with our connection to Stripe.'));
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ status: 'active' }));
+      const { dataSource } = mockDataSource(() => tombstone());
+      await expect(new BillingService(stripe as any, dataSource).cancelForDeletion(tombstone())).rejects.toThrow('connection to Stripe');
+    });
+
+    it('fails without billing for an organization that still holds a live subscription, and passes for one without', async () => {
+      const { dataSource } = mockDataSource(() => tombstone());
+      const off = new BillingService(null, dataSource);
+      await expect(off.cancelForDeletion(tombstone())).rejects.toThrow('the live subscription could not be canceled');
+      await expect(off.cancelForDeletion(tombstone({ stripeSubscriptionId: null, billingStatus: null }))).resolves.toBeUndefined();
+      expect(dataSource.manager.transaction).not.toHaveBeenCalled();
+    });
+  });
+
   describe('raisesTheBillOf', () => {
     const priced = (lookupKey: string, amount: number, interval: 'month' | 'year' = 'month') =>
       ({ id: `price_${lookupKey}`, lookup_key: lookupKey, unit_amount: amount, recurring: { interval } }) as unknown as Stripe.Price;

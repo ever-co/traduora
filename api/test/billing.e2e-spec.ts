@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Agent } from 'http';
 import { AddressInfo } from 'net';
 import * as request from 'supertest';
@@ -7,7 +8,9 @@ import { BillingService, idempotencyKey } from '../src/billing/billing.service';
 import { STRIPE_CLIENT } from '../src/billing/stripe-client';
 import { config } from '../src/config';
 import { BillingEvent } from '../src/entity/billing-event.entity';
+import { BillingCancellationStatus, OrganizationBillingCancellation } from '../src/entity/organization-billing-cancellation.entity';
 import { Organization } from '../src/entity/organization.entity';
+import { BILLING_CANCELLATION, billingCancellation, settleBillingCancellations } from '../src/services/organization/billing-cancellation';
 import { FAKE_STRIPE_KEY, FAKE_WEBHOOK_SECRET, FakeStripe, PLAN_KEY, SEAT_KEY, signedEvent } from './fake-stripe';
 import { createAndMigrateAppWith, signupTestUser, TestingUser } from './util';
 
@@ -722,6 +725,81 @@ describe('Billing (e2e)', () => {
       expect(await billingState(leavingId)).toMatchObject({ planCode: 'starter', status: 'canceled' });
       // Nothing left to cancel
       expect(await app.get(BillingService).cancelSubscription(leavingId)).toBe(false);
+    });
+
+    /** The outbox row of the organization's cancellation (P6), as the operators see it */
+    const cancellationOf = (id: string) => dataSource.getRepository(OrganizationBillingCancellation).findOneBy({ organizationId: id });
+
+    /** An organization of its own owner with a live Small Business subscription `subscription` */
+    async function paidOrganization(label: string, subscription: string) {
+      const paid = await newOwner(label);
+      await checkout(paid.owner, { plan: 'small_business', interval: 'monthly' }, paid.organizationId).expect(200);
+      await subscribe(paid.organizationId, { subscription, status: 'active' });
+      expect(await billingState(paid.organizationId)).toMatchObject({ planCode: 'small_business', status: 'active' });
+      stripe.reset();
+      return { ...paid, slug: (await organization(paid.organizationId)).slug };
+    }
+
+    it('is the BILLING_CANCELLATION the deletion finds', () => {
+      expect(billingCancellation(app.get(ModuleRef))).toBe(app.get(BillingService));
+      expect(app.get(BILLING_CANCELLATION)).toBe(app.get(BillingService));
+    });
+
+    it('ends the subscription once the owner deleted the organization, and cancels nothing on a refused deletion', async () => {
+      const { owner: closing, organizationId: closingId, slug } = await paidOrganization('closing-owner', 'sub_closing');
+      const remove = (body: object) => send('delete', `/api/v1/organizations/${closingId}`).set(auth(closing)).send(body);
+
+      const refused = await remove({ slug: `${slug}-typo` }).expect(400);
+      expect(refused.body.error.code).toBe('slug_mismatch');
+      expect(stripe.callsTo('subscriptions.cancel')).toEqual([]);
+      expect(await cancellationOf(closingId)).toBeNull();
+
+      await remove({ slug }).expect(204);
+      const cancels = stripe.callsTo('subscriptions.cancel');
+      expect(cancels.map(call => call.args.slice(0, 2))).toEqual([['sub_closing', { prorate: false, invoice_now: false }]]);
+      expect(stripe.subscriptionsById.get('sub_closing').status).toBe('canceled');
+      expect((await organization(closingId)).status).toBe('deleted');
+      expect(await billingState(closingId)).toMatchObject({ planCode: 'starter', status: 'canceled', subscription: 'sub_closing' });
+      expect(await cancellationOf(closingId)).toMatchObject({ status: BillingCancellationStatus.Done, attempts: 1, lastError: null });
+    });
+
+    it("ends the subscription of an organization deleted with its owner's account", async () => {
+      const { owner: leaving, organizationId: leavingId, slug } = await paidOrganization('account-owner', 'sub_account');
+      // The deletion form says so beforehand
+      const plan = (await send('get', '/api/v1/users/me/deletion').set(auth(leaving)).expect(200)).body.data;
+      expect(plan.organizations).toEqual([expect.objectContaining({ id: leavingId, onlyMember: true, subscribed: true })]);
+      await send('delete', '/api/v1/users/me')
+        .set(auth(leaving))
+        .send({ deleteOrganizations: [{ organizationId: leavingId, slug }] })
+        .expect(204);
+      expect(stripe.callsTo('subscriptions.cancel').map(call => call.args[0])).toEqual(['sub_account']);
+      expect((await organization(leavingId)).status).toBe('deleted');
+      expect(await billingState(leavingId)).toMatchObject({ planCode: 'starter', status: 'canceled' });
+      expect(await cancellationOf(leavingId)).toMatchObject({ status: BillingCancellationStatus.Done });
+    });
+
+    it('leaves a cancellation Stripe keeps refusing to the operators, and their retry ends it', async () => {
+      const { owner: closing, organizationId: closingId, slug } = await paidOrganization('unreachable-owner', 'sub_unreachable');
+      stripe.failCancels = 3;
+      try {
+        // The deletion happened: the owner gets 204 even though the subscription could not be canceled yet
+        await send('delete', `/api/v1/organizations/${closingId}`).set(auth(closing)).send({ slug }).expect(204);
+      } finally {
+        stripe.failCancels = 0;
+      }
+      expect(stripe.callsTo('subscriptions.cancel')).toHaveLength(3);
+      expect((await organization(closingId)).status).toBe('deleted');
+      expect(stripe.subscriptionsById.get('sub_unreachable').status).toBe('active');
+      const failed = await cancellationOf(closingId);
+      expect(failed).toMatchObject({ status: BillingCancellationStatus.Failed, attempts: 3 });
+      expect(failed.lastError).toContain('connection to Stripe');
+
+      // What `POST /operator/organizations/:id/billing-cancellation` runs
+      const settled = await settleBillingCancellations(app.get(ModuleRef), dataSource.manager, [closingId], [0]);
+      expect(settled.get(closingId)).toBe(BillingCancellationStatus.Done);
+      expect(stripe.subscriptionsById.get('sub_unreachable').status).toBe('canceled');
+      expect(await billingState(closingId)).toMatchObject({ planCode: 'starter', status: 'canceled' });
+      expect(await cancellationOf(closingId)).toMatchObject({ status: BillingCancellationStatus.Done, attempts: 4, lastError: null });
     });
   });
 

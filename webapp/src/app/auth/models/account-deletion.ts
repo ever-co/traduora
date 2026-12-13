@@ -25,6 +25,8 @@ export interface DeletionOrganization {
   status: 'active' | 'suspended' | 'deleted';
   projectsCount: number;
   onlyMember: boolean;
+  /** A live paid subscription: deleted with the account, it is cancelled with the organization. */
+  subscribed?: boolean;
   members: DeletionCandidate[];
 }
 

@@ -1,5 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
+import { hasLiveSubscription } from '../../domain/billing-status';
 import { OrganizationRole, OrganizationStatus } from '../../domain/organization-actions';
 import { OrganizationUser } from '../../entity/organization-user.entity';
 import { Organization } from '../../entity/organization.entity';
@@ -45,6 +46,11 @@ export interface AccountDeletionPlan {
     status: OrganizationStatus;
     projectsCount: number;
     onlyMember: boolean;
+    /**
+     * A live Stripe subscription (P4): deleted with the account, the organization's subscription is canceled after the
+     * commit; left to close by itself, it would refuse the deletion (422 `subscription_active`).
+     */
+    subscribed: boolean;
     members: DeletionCandidate[];
   }>;
 }
@@ -90,6 +96,7 @@ export async function accountDeletionPlan(manager: EntityManager, userId: string
       status: organization.status,
       projectsCount: await manager.count(Project, { where: { organizationId: organization.id } }),
       onlyMember: others.length === 0,
+      subscribed: hasLiveSubscription(organization),
       members: others,
     });
   }

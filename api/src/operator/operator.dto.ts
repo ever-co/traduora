@@ -317,6 +317,12 @@ export class AccountDeletionOrganizationDTO {
   projectsCount: number;
   @ApiProperty({ description: 'Nobody else is in it: it may be deleted with the account' })
   onlyMember: boolean;
+  @ApiProperty({
+    description:
+      'It holds a live paid subscription: deleted with the account, the subscription is canceled with it; closed without ' +
+      'being deleted, the deletion answers 422 subscription_active',
+  })
+  subscribed: boolean;
   @ApiProperty({ type: OrganizationMemberDTO, isArray: true, description: 'The other members, one of whom becomes owner' })
   members: OrganizationMemberDTO[];
 }

@@ -84,6 +84,8 @@ export class FakeStripe {
   readonly openInvoices = new Map<string, Array<{ id: string; finalizedAt: number }>>();
   /** Refunds made so far, as `refunds.list` answers them */
   readonly refundsMade: any[] = [];
+  /** How many of the next `subscriptions.cancel` calls fail (Stripe unreachable): the subscription stays as it is */
+  failCancels = 0;
 
   private record(method: string, ...args: any[]) {
     this.calls.push({ method, args });
@@ -237,6 +239,10 @@ export class FakeStripe {
     },
     cancel: async (id: string, params?: any, options?: any) => {
       this.record('subscriptions.cancel', id, params, options);
+      if (this.failCancels > 0) {
+        this.failCancels -= 1;
+        throw Object.assign(new Error('An error occurred with our connection to Stripe.'), { type: 'StripeConnectionError' });
+      }
       const subscription = this.subscriptionsById.get(id);
       if (subscription) {
         subscription.status = 'canceled';

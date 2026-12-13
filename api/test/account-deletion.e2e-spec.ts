@@ -1,4 +1,4 @@
-import { INestApplication, Module, ServiceUnavailableException } from '@nestjs/common';
+import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
 import { ExpressAdapter, NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
@@ -22,7 +22,7 @@ import { createAndMigrateApp, signupTestUser, TestingUser } from './util';
  * member who becomes owner of an organization they own, or the deletion of an organization they are alone in (its slug
  * typed). Without a body it behaves as before.
  */
-/** Billing (P4) as the deletion sees it: here a fake, registered the way P4 registers its own. */
+/** Billing (P4) as the deletion sees it: here a fake in place of its `BILLING_CANCELLATION` (`overrideProvider`). */
 const billing: BillingCancellation & {
   calls: Array<{ id: string; status: string; accountGone: boolean }>;
   failing: number;
@@ -39,9 +39,6 @@ const billing: BillingCancellation & {
     }
   },
 };
-
-@Module({ providers: [{ provide: BILLING_CANCELLATION, useValue: billing }] })
-class FakeBillingModule {}
 
 describe('Account deletion with hand-overs (e2e)', () => {
   let app: INestApplication;
@@ -72,7 +69,10 @@ describe('Account deletion with hand-overs (e2e)', () => {
 
   beforeAll(async () => {
     config.saasEnabled = true;
-    const moduleFixture = await Test.createTestingModule({ imports: [AppModule, FakeBillingModule] }).compile();
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(BILLING_CANCELLATION)
+      .useValue(billing)
+      .compile();
     app = moduleFixture.createNestApplication<NestExpressApplication>(new ExpressAdapter());
     addPipesAndFilters(app as NestExpressApplication);
     await app.init();
@@ -98,7 +98,16 @@ describe('Account deletion with hand-overs (e2e)', () => {
     expect(await plan(alone)).toEqual({
       projects: [],
       organizations: [
-        { id: organization.id, name: organization.name, slug: organization.slug, status: 'active', projectsCount: 0, onlyMember: true, members: [] },
+        {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          status: 'active',
+          projectsCount: 0,
+          onlyMember: true,
+          subscribed: false,
+          members: [],
+        },
       ],
     });
     await deleteAccount(alone).expect(204);

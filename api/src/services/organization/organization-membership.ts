@@ -290,13 +290,24 @@ export { activeMemberships } from './organization-scope';
 /**
  * Closes an organization that has no member left (not the default one, which the next account joins): it becomes
  * `deleted`, so nobody reaches it, and its pending invites go, so nobody joins it. Its data stays; deleting it is the
- * organization deletion of P6. Needs the organization row locked by the caller's transaction.
+ * organization deletion of P6. Never while it holds a live Stripe subscription (422 `subscription_active`, see
+ * `assertNoLiveSubscription`): every caller (an account deletion, Ever Connect's person deletion, the removal of a
+ * member) would otherwise leave Stripe charging an organization nobody reaches, and nothing here cancels it. Needs the
+ * organization row locked by the caller's transaction.
  */
 export async function closeIfEmpty(tx: EntityManager, organizationId: string): Promise<boolean> {
   const organization = await tx.findOne(Organization, { where: { id: organizationId } });
-  if (!organization || organization.isDefault || (await tx.exists(OrganizationUser, { where: { organizationId } }))) {
+  if (
+    !organization ||
+    organization.isDefault ||
+    // Deleted already, in this transaction too (an organization deleted with its owner's account): its subscription's
+    // cancellation is queued, and the outbox settles it after the commit
+    organization.status === OrganizationStatus.Deleted ||
+    (await tx.exists(OrganizationUser, { where: { organizationId } }))
+  ) {
     return false;
   }
+  assertNoLiveSubscription(organization);
   await tx.delete(OrganizationInvite, { organizationId, status: InviteStatus.Sent });
   await tx.update(Organization, { id: organizationId }, { status: OrganizationStatus.Deleted });
   await recountSeats(tx, organizationId);

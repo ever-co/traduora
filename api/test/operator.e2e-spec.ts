@@ -7,7 +7,7 @@ import { OperatorAudit } from '../src/entity/operator-audit.entity';
 import { OrganizationUser } from '../src/entity/organization-user.entity';
 import { Organization } from '../src/entity/organization.entity';
 import { User } from '../src/entity/user.entity';
-import { createAndMigrateApp, signupTestUser, TestingUser } from './util';
+import { createAndMigrateApp, currentTerms, signupTestUser, TestingUser } from './util';
 
 /**
  * The operator console (DESIGN §3.9): only the installation's operators (a verified e-mail in TR_EVER_ADMIN_EMAILS,
@@ -35,7 +35,7 @@ describe('Operator console (e2e)', () => {
   async function signup(email: string, organizationName: string): Promise<TestingUser> {
     const res = await request(server())
       .post('/api/v1/auth/signup')
-      .send({ name: email, email, password: 'mysupersecretpassword', organizationName })
+      .send({ name: email, email, password: 'mysupersecretpassword', ...currentTerms(), organizationName })
       .expect(200);
     await dataSource.getRepository(User).update({ id: res.body.data.id }, { emailVerified: true });
     return res.body.data;
@@ -127,12 +127,21 @@ describe('Operator console (e2e)', () => {
       expect(await dataSource.getRepository(OperatorAudit).count()).toBe(0);
     });
 
-    it('answers 404 to an operator whose e-mail is not verified', async () => {
+    it('refuses an operator whose e-mail is not verified: 403 while it must be confirmed (P5), else 404', async () => {
+      const requireVerifiedBefore = config.accounts.requireVerifiedEmail;
       await dataSource.getRepository(User).update({ id: operator.id }, { emailVerified: false });
       try {
+        // SaaS mode asks every account to confirm its e-mail first: the pending account check answers before the route's
+        for (const path of ['/api/v1/operator/status', '/api/v1/operator/organizations']) {
+          const res = await request(server()).get(path).set(as(operator)).expect(403);
+          expect(res.body.error.code).toBe('email_not_verified');
+        }
+        // Without that requirement, the operator check itself still wants a verified e-mail
+        config.accounts.requireVerifiedEmail = false;
         await request(server()).get('/api/v1/operator/status').set(as(operator)).expect(404);
         await request(server()).get('/api/v1/operator/organizations').set(as(operator)).expect(404);
       } finally {
+        config.accounts.requireVerifiedEmail = requireVerifiedBefore;
         await dataSource.getRepository(User).update({ id: operator.id }, { emailVerified: true });
       }
     });

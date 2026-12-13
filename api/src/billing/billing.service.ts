@@ -17,6 +17,7 @@ import {
   organizationOfCustomer,
   writeBillingFields,
 } from '../services/organization/organization-billing';
+import { BillingCancellation } from '../services/organization/billing-cancellation';
 import { isDuplicateKey } from '../services/organization/organization-membership';
 import { countSeats, limitsOf } from '../services/organization/organization-usage';
 import { readCommittedTransaction, withEditLock } from '../utils/database-locks';
@@ -123,7 +124,7 @@ const fromEpochSeconds = (seconds: number | null | undefined): Date | null =>
  * other products of the shared account) is ignored.
  */
 @Injectable()
-export class BillingService {
+export class BillingService implements BillingCancellation {
   private readonly logger = new Logger('Billing');
   private prices: { readAt: number; byKey: Map<string, Stripe.Price> } | undefined;
   /** The invoice previews of the billing page, by organization and subscription, kept a minute */
@@ -330,6 +331,24 @@ export class BillingService {
     }
     await this.reconcile(read.id, read.stripeSubscriptionId);
     return true;
+  }
+
+  /**
+   * P6's `BillingCancellation` (registered as `BILLING_CANCELLATION` by `BillingModule`): called after an organization's
+   * deletion committed, with its `deleted` tombstone, from the cancellation outbox (`settleBillingCancellations`), and
+   * again by an operator's retry. Ends the live subscription through {@link cancelSubscription}, which reads the row
+   * again under the organization lock, so a repeated call for a subscription that has ended does nothing. With billing
+   * off (no Stripe key, or outside SaaS mode) an organization that still holds a live subscription fails, so the
+   * operators see it as unsettled rather than done while Stripe goes on charging; one without has nothing to cancel.
+   */
+  async cancelForDeletion(organization: Organization): Promise<void> {
+    if (!this.enabled) {
+      if (hasLiveSubscription(organization)) {
+        throw new Error('Billing is not set up on this installation, so the live subscription could not be canceled');
+      }
+      return;
+    }
+    await this.cancelSubscription(organization.id);
   }
 
   /**

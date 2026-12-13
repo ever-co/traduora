@@ -110,6 +110,8 @@ describe('AccountDeletionComponent', () => {
     expect(el(fixture, '[data-test="owned"]').textContent).toContain('/orgs/acme');
     expect(el(fixture, '[data-test="alone"]').textContent).toContain('/orgs/side-project · 1 project');
     expect(el(fixture, '[data-test="alone"] a').getAttribute('href')).toBe('/orgs/side-project/settings');
+    // No paid subscription: nothing to say about one
+    expect(q(fixture, '[data-test="alone-subscribed"]')).toBeNull();
     expect(submit(fixture).textContent?.trim()).toBe('Delete my account and 1 organization');
 
     setValue(fixture, '[data-test="email"]', 'ada@example.test');
@@ -152,6 +154,12 @@ describe('AccountDeletionComponent', () => {
     http.expectOne(`${endpoint}/users/me/deletion`).flush({ data: { projects: [], organizations: [] } });
     fixture.detectChanges();
     expect(q(fixture, '[data-test="owned"]')).toBeNull();
+  });
+
+  it('says that the paid subscription of an organization deleted with the account is cancelled with it', () => {
+    const paid = { ...preflight.organizations[1], subscribed: true };
+    const fixture = open({ projects: [], organizations: [paid] });
+    expect(el(fixture, '[data-test="alone"] [data-test="alone-subscribed"]').textContent?.trim()).toBe('Its paid subscription is cancelled with it');
   });
 
   it('cancels back to the first step', () => {

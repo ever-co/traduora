@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { config } from '../config';
 import { BillingEvent } from '../entity/billing-event.entity';
+import { BILLING_CANCELLATION } from '../services/organization/billing-cancellation';
 import BillingController from './billing.controller';
 import { BillingService } from './billing.service';
 import BillingWebhookController from './billing-webhook.controller';
@@ -17,11 +18,20 @@ import { BillingThrottleGuard } from './billing-throttle.guard';
  *   changes, the portal and the webhook answer 404 `billing_disabled`.
  * Nothing is sent to Stripe in either. The webhook's raw body is mounted by `addPipesAndFilters`
  * (`mountBillingWebhookBody`).
+ *
+ * `BILLING_CANCELLATION` is the billing service itself: an organization's deletion (P6, `DELETE
+ * /organizations/:organizationId`, or with its owner's account) cancels the subscription through it once the deletion
+ * committed. The deletion finds it by its token across modules (`billingCancellation`), so it imports nothing from here.
  */
 @Module({
   imports: [TypeOrmModule.forFeature([BillingEvent])],
   controllers: [BillingController, BillingWebhookController],
-  providers: [{ provide: STRIPE_CLIENT, useFactory: () => stripeClientFor(config) }, BillingService, BillingThrottleGuard],
-  exports: [BillingService],
+  providers: [
+    { provide: STRIPE_CLIENT, useFactory: () => stripeClientFor(config) },
+    BillingService,
+    { provide: BILLING_CANCELLATION, useExisting: BillingService },
+    BillingThrottleGuard,
+  ],
+  exports: [BillingService, BILLING_CANCELLATION],
 })
 export class BillingModule {}
