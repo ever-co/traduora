@@ -99,11 +99,18 @@ export const globalThrottle = (values: { ttl?: string; limit?: string; saas: boo
 /**
  * Unix socket for the database (TR_DB_SOCKET_PATH, with TR_DB_SOCKET as an alias), e.g. a Cloud SQL socket on
  * Cloud Run (`/cloudsql/<instance-connection-name>`). When it is set, the database is reached through the socket
- * instead of TR_DB_HOST/TR_DB_PORT. Unset or blank: no socket, the host and port are used as before.
+ * instead of TR_DB_HOST (and, for MySQL, TR_DB_PORT too; for a PostgreSQL socket directory TR_DB_PORT still
+ * selects the `.s.PGSQL.<port>` socket file in it). Unset or blank: no socket, the host and port are used as before.
  */
 export const resolveDbSocketPath = (socketPath: string | undefined, socket: string | undefined): string | undefined => {
   const path = (socketPath || '').trim() || (socket || '').trim();
   return path || undefined;
+};
+
+/** Port from TR_DB_PORT, defaulting per database type when unset or invalid: PostgreSQL 5432, otherwise 3306. */
+export const resolveDbPort = (port: string | undefined, dbType: string | undefined): number => {
+  const parsed = parseInt(port, 10);
+  return parsed || (dbType === 'postgres' ? 5432 : 3306);
 };
 
 /** Allowed CORS origins (TR_CORS_ORIGINS), each as an origin (`https://app.example.com`, no path or trailing slash). */
@@ -193,10 +200,11 @@ export const config = {
     default: {
       type: env.TR_DB_TYPE || 'better-sqlite3',
       host: env.TR_DB_HOST || '127.0.0.1',
-      // Unix socket to connect through instead of host/port (MySQL: the socket file itself, e.g.
-      // /cloudsql/<instance>/.s.MYSQL; PostgreSQL: its directory, see connection/datasource.ts)
+      // Unix socket to connect through instead of the host (MySQL: the socket file itself, e.g.
+      // /cloudsql/<instance> itself on Cloud Run; PostgreSQL: its directory, whose TR_DB_PORT below still
+      // selects the socket file in it, see connection/datasource.ts)
       socketPath: resolveDbSocketPath(env.TR_DB_SOCKET_PATH, env.TR_DB_SOCKET),
-      port: parseInt(env.TR_DB_PORT, 10) || 3306,
+      port: resolveDbPort(env.TR_DB_PORT, env.TR_DB_TYPE),
       username: env.TR_DB_USER || 'root',
       password: env.TR_DB_PASSWORD || '',
       database: env.TR_DB_DATABASE || 'data/tr_dev.sqlite3',

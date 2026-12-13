@@ -1,4 +1,4 @@
-import { globalThrottle, parseCorsOrigins, parseTrustProxy, resolveDbSocketPath, resolveSecret } from './config';
+import { globalThrottle, parseCorsOrigins, parseTrustProxy, resolveDbPort, resolveDbSocketPath, resolveSecret } from './config';
 
 test('should refuse to run in production without a secret', () => {
   expect(() => resolveSecret(undefined, 'production')).toThrow(/TR_SECRET/);
@@ -51,9 +51,20 @@ describe('P5 settings (DESIGN §3.8)', () => {
     expect(resolveDbSocketPath(undefined, undefined)).toBeUndefined();
     expect(resolveDbSocketPath('', '')).toBeUndefined();
     expect(resolveDbSocketPath('  ', ' ')).toBeUndefined();
-    expect(resolveDbSocketPath('/cloudsql/project:region:instance/.s.MYSQL', undefined)).toBe('/cloudsql/project:region:instance/.s.MYSQL');
+    // On Cloud Run the Cloud SQL MySQL socket is /cloudsql/<instance> itself (no socket-filename suffix), forwarded unchanged.
+    expect(resolveDbSocketPath('/cloudsql/project:region:instance', undefined)).toBe('/cloudsql/project:region:instance');
     expect(resolveDbSocketPath(undefined, '/cloudsql/project:region:instance')).toBe('/cloudsql/project:region:instance');
     expect(resolveDbSocketPath(' /var/run/mysqld/mysqld.sock ', '/cloudsql/project:region:instance')).toBe('/var/run/mysqld/mysqld.sock');
+  });
+
+  it('defaults TR_DB_PORT per database type when unset, so a PostgreSQL socket directory uses 5432 not 3306', () => {
+    expect(resolveDbPort(undefined, 'postgres')).toBe(5432);
+    expect(resolveDbPort('', 'postgres')).toBe(5432);
+    expect(resolveDbPort('not-a-port', 'postgres')).toBe(5432);
+    expect(resolveDbPort(undefined, 'mysql')).toBe(3306);
+    expect(resolveDbPort(undefined, undefined)).toBe(3306);
+    expect(resolveDbPort('5433', 'postgres')).toBe(5433);
+    expect(resolveDbPort('3307', 'mysql')).toBe(3307);
   });
 
   it('reads TR_CORS_ORIGINS as origins', () => {
