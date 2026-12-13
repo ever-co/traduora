@@ -11,6 +11,9 @@
   <div class="alert org-notice" data-test="checkout-success">
     @if (billing?.subscribed) {
       Your {{ billing?.subscribedPlan?.name }} subscription is in place.
+    } @else if (confirmationDelayed) {
+      <span data-test="checkout-delayed">Stripe has not confirmed the subscription yet. This can take a minute.</span>
+      <button type="button" class="btn btn-sm btn-link p-0" data-test="check-again" (click)="checkAgain()">Check again</button>
     } @else {
       Stripe is confirming the subscription. This page updates when it arrives.
     }
