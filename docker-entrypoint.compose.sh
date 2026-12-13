@@ -5,13 +5,21 @@ set -ex
 
 # A Unix socket (TR_DB_SOCKET_PATH, with TR_DB_SOCKET as an alias, or a slash-prefixed TR_DB_HOST) replaces the
 # TCP endpoint, so there is no host:port to wait on: ./wait only checks TCP and the socket may be ready without one.
-db_socket="${TR_DB_SOCKET_PATH:-${TR_DB_SOCKET:-}}"
-case "$db_socket" in
-    *[![:space:]]*) ;;
-    *) db_socket='' ;;
-esac
-if [ -z "$db_socket" ]; then
-    case "$TR_DB_HOST" in
+# A blank value (empty or whitespace only) counts as unset, as in config.ts, so a blank TR_DB_SOCKET_PATH still
+# falls back to TR_DB_SOCKET.
+is_blank() {
+    case "$1" in
+        *[![:space:]]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+db_socket=''
+if ! is_blank "${TR_DB_SOCKET_PATH:-}"; then
+    db_socket="$TR_DB_SOCKET_PATH"
+elif ! is_blank "${TR_DB_SOCKET:-}"; then
+    db_socket="$TR_DB_SOCKET"
+else
+    case "${TR_DB_HOST:-}" in
         /*) db_socket="$TR_DB_HOST" ;;
     esac
 fi

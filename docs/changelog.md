@@ -6,6 +6,13 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
+## next
+
+- Database over a Unix socket: `TR_DB_SOCKET_PATH` (or `TR_DB_SOCKET`) connects to MySQL or PostgreSQL through a
+  socket instead of `TR_DB_HOST`, e.g. Cloud SQL on Cloud Run (`/cloudsql/<project>:<region>:<instance>`), and the
+  Docker Compose entrypoint then skips its TCP wait. A `TR_DB_HOST` starting with `/` is read as a socket path too.
+  `TR_DB_PORT` now defaults to 5432 for PostgreSQL (3306 otherwise; before, 3306 for both)
+
 ## 0.27.0
 
 Released 2026-12-12.
