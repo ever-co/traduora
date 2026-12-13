@@ -6,9 +6,9 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
-## Unreleased
+## next
 
-- Export only the empty terms: `GET /api/v1/projects/:projectId/exports` takes `onlyEmpty=true` (or `untranslatedOnly=true`; `untranslated=true` already meant the same) and then exports only the terms that have no translation in the exported locale, an empty value or no translation row at all. With `fallbackLocale` those terms carry the fallback locale's value, so the file can be sent to a translator as it is, without cleaning out the terms that are already translated. Combined with `translatedOnly=true` it answers 400, as the two keep opposite sets of terms. The checkbox on the export page is labelled "Export only not translated terms" now, and it stays ticked when ticked: before, the tick was taken back while the export still used the ticked value, so the page showed the box unticked for an export of only the not translated terms
+- Export only the empty terms: `GET /api/v1/projects/:projectId/exports` takes `onlyEmpty=true` (or `untranslatedOnly=true`; `untranslated=true` already meant the same) and then exports only the terms that have no translation in the exported locale, an empty value or no translation row at all. With `fallbackLocale` those terms carry the fallback locale's value, so the file can be sent to a translator as it is, without cleaning out the terms that are already translated. Combined with `translatedOnly=true` it answers 400, as the two keep opposite sets of terms. The checkbox on the export page is labelled "Export only not translated terms" now, and it stays ticked when ticked: before, the tick was taken back while the export still used the ticked value, so the page showed the box unticked for an export of only the not translated terms. `untranslated` and `translatedOnly` now answer 400 for a value other than `true` or `false` (before, any other value counted as `false` and exported every term)
 
 ## 0.27.0
 
