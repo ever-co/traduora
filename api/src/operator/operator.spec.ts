@@ -3,7 +3,14 @@ import { config } from '../config';
 import { Organization } from '../entity/organization.entity';
 import { User } from '../entity/user.entity';
 import { BillingCancellationStatus } from '../entity/organization-billing-cancellation.entity';
-import { billingCancellation, NO_BILLING_CANCELLATION, settleBillingCancellations } from '../services/organization/billing-cancellation';
+import {
+  billingCancellation,
+  BillingCancellationRecovery,
+  NO_BILLING_CANCELLATION,
+  settleBillingCancellations,
+  settleStalePendingCancellations,
+  STALE_PENDING_MS,
+} from '../services/organization/billing-cancellation';
 import { exportFileName, localeFile, pathSegment, projectFolder } from '../services/organization/organization-export.service';
 import { assertDeletionConfirmed } from '../services/organization/organization-membership';
 import { releasedSlug, searchPattern } from '../services/organization/organization-operator.service';
@@ -175,6 +182,43 @@ describe('billing cancellation', () => {
     unwritten.manager.update.mockRejectedValue(new Error('connection lost'));
     expect((await settleBillingCancellations({ get: () => billing } as any, unwritten.manager as any, ['o1'], [0])).size).toBe(0);
     expect(rows[0].status).toBe(BillingCancellationStatus.Pending);
+  });
+
+  it('settles the cancellations a request left pending (its process ended), and leaves the failed ones to the operators', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const rows: Row[] = [{ organizationId: 'o1', status: 'pending', attempts: 0 }];
+    const { manager } = store(rows);
+    const queried: any[] = [];
+    const find = manager.find;
+    const spied = {
+      ...manager,
+      find: jest.fn(async (...args: any[]) => {
+        queried.push(args[1]);
+        return find();
+      }),
+    };
+    const seen: string[] = [];
+    const billing = { cancelForDeletion: async organization => void seen.push(organization.id) };
+    expect(await settleStalePendingCancellations({ get: () => billing } as any, spied as any, now, [0])).toBe(1);
+    expect(queried[0].where.status).toBe(BillingCancellationStatus.Pending);
+    expect(queried[0].where.date.modified.value).toEqual(new Date(now.getTime() - STALE_PENDING_MS));
+    expect(seen).toEqual(['o1']);
+    expect(rows[0]).toMatchObject({ status: BillingCancellationStatus.Done, attempts: 1 });
+  });
+
+  it('runs its recovery one pass at a time, and survives a failing one', async () => {
+    let calls = 0;
+    const manager = {
+      find: jest.fn(async () => {
+        calls++;
+        throw new Error('connection lost');
+      }),
+    };
+    const recovery = new BillingCancellationRecovery({ get: () => NO_BILLING_CANCELLATION } as any, { manager } as any);
+    await Promise.all([recovery.run(), recovery.run()]);
+    expect(calls).toBe(1);
+    await recovery.run();
+    expect(calls).toBe(2);
   });
 
   it('does nothing without a queued cancellation', async () => {

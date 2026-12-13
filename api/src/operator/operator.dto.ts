@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsIn,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -76,6 +77,8 @@ export class OperatorAuditQuery extends OperatorPageQuery {
 
 export class OperatorReasonRequest {
   @ApiProperty({ description: 'Why: written to the audit log', minLength: REASON_MIN, maxLength: REASON_MAX })
+  // Measured as it is kept: without the spaces around it
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @Length(REASON_MIN, REASON_MAX)
   @Validate(IsNotOnlyWhitespace)
@@ -125,6 +128,8 @@ export class DeleteAccountRequest {
   @unlessOmitted
   @IsArray()
   @ArrayMaxSize(500)
+  // Each one an object: `[[]]` would reach the database with both ids missing
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => ProjectAdminChoice)
   projectAdmins?: ProjectAdminChoice[];
@@ -133,6 +138,7 @@ export class DeleteAccountRequest {
   @unlessOmitted
   @IsArray()
   @ArrayMaxSize(100)
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => OrganizationOwnerChoice)
   organizationOwners?: OrganizationOwnerChoice[];
@@ -141,6 +147,7 @@ export class DeleteAccountRequest {
   @unlessOmitted
   @IsArray()
   @ArrayMaxSize(100)
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => OrganizationDeletionChoice)
   deleteOrganizations?: OrganizationDeletionChoice[];

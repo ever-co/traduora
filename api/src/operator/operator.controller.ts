@@ -173,7 +173,9 @@ export class OperatorController {
       throw new NotFoundException();
     }
     const reason = typeof payload?.reason === 'string' ? payload.reason.trim() : '';
-    if (reason.length < REASON_MIN || reason.length > REASON_MAX) {
+    // In characters, as the request's validation counts them (an emoji is one)
+    const length = [...reason].length;
+    if (length < REASON_MIN || length > REASON_MAX) {
       throw new BadRequestException(`a reason of ${REASON_MIN} to ${REASON_MAX} characters is required`);
     }
     if (!isId(id)) {

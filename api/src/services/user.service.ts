@@ -29,6 +29,7 @@ import {
   personalOrganizationName,
   projectIdsOfOrganizations,
   releaseFormerEmailInvites,
+  retryOnProjectsChanged,
 } from './organization/organization-membership';
 import {
   AccountDeletionChoices,
@@ -344,6 +345,21 @@ export class UserService {
    */
   async deleteAccount(user: User, choices: AccountDeletionChoices = {}) {
     const deleteOrganizations = choices.deleteOrganizations ?? [];
+    // Again from the start when a project was added to an organization being deleted (see `deleteOrganizationData`)
+    await retryOnProjectsChanged(() => this.deleteAccountOnce(user, choices, deleteOrganizations));
+    // After the commit only: the organizations deleted with the account take their subscriptions with them
+    await settleBillingCancellations(
+      this.moduleRef,
+      this.userRepo.manager,
+      deleteOrganizations.map(choice => choice.organizationId),
+    );
+  }
+
+  private async deleteAccountOnce(
+    user: User,
+    choices: AccountDeletionChoices,
+    deleteOrganizations: NonNullable<AccountDeletionChoices['deleteOrganizations']>,
+  ): Promise<void> {
     await readCommittedTransaction(this.userRepo.manager, async manager => {
       await lockAccount(manager, user.id);
       // Read only, before any write: the organizations to delete with the account, as they are now (each is checked
@@ -354,7 +370,7 @@ export class UserService {
         deletedOrganizations.map(organization => organization.id),
       );
       await lockProjectsOf(manager, [user.id], deletedProjectIds);
-      await handOverProjects(manager, user.id, choices.projectAdmins ?? []);
+      const handedOverIn = await handOverProjects(manager, user.id, choices.projectAdmins ?? []);
       const memberships = manager.getRepository(ProjectUser);
       const ownedProjects = await memberships.find({
         where: { user: { id: user.id }, role: ProjectRole.Admin },
@@ -389,15 +405,11 @@ export class UserService {
         {
           newOwners: new Map((choices.organizationOwners ?? []).map(choice => [choice.organizationId, choice.userId])),
           deleteOrganizations: new Map(deleteOrganizations.map(choice => [choice.organizationId, choice.slug])),
+          lockedProjectIds: new Set(deletedProjectIds),
+          handedOverIn,
         },
       );
     });
-    // After the commit only: the organizations deleted with the account take their subscriptions with them
-    await settleBillingCancellations(
-      this.moduleRef,
-      this.userRepo.manager,
-      deleteOrganizations.map(choice => choice.organizationId),
-    );
   }
 
   async changePassword(userId: string, oldPassword: string, newPassword: string): Promise<User> {

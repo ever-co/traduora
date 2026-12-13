@@ -33,11 +33,17 @@ export interface DeletionCandidate {
 }
 
 export interface AccountDeletionPlan {
-  /** Projects the person is the last admin of while others use them: one of `members` must become admin. */
-  projects: Array<{ id: string; name: string; organizationId: string; members: DeletionCandidate[] }>;
+  /**
+   * Projects the person is the last admin of while others use them: one of `members` must become admin. In a suspended
+   * organization (`organizationStatus`) nothing is handed over and nobody is listed: it blocks the deletion until
+   * support restores the organization.
+   */
+  projects: Array<{ id: string; name: string; organizationId: string; organizationStatus: OrganizationStatus; members: DeletionCandidate[] }>;
   /**
    * Organizations other than the default one that the person owns: with others in it, one of `members` must become its
    * owner; alone in it (`onlyMember`), the person may delete it with the account, else it is closed with its data kept.
+   * A suspended one lists nobody (it blocks the deletion; its members' names and e-mails are not shown while it is
+   * suspended).
    */
   organizations: Array<{
     id: string;
@@ -61,17 +67,25 @@ const byName = (a: DeletionCandidate, b: DeletionCandidate) => a.name.localeComp
 export async function accountDeletionPlan(manager: EntityManager, userId: string): Promise<AccountDeletionPlan> {
   const plan: AccountDeletionPlan = { projects: [], organizations: [] };
 
-  const administered = await manager.find(ProjectUser, { where: { user: { id: userId }, role: ProjectRole.Admin }, relations: ['project'] });
+  const administered = await manager.find(ProjectUser, {
+    where: { user: { id: userId }, role: ProjectRole.Admin },
+    relations: ['project', 'project.organization'],
+  });
   for (const membership of administered.filter(m => m.project)) {
     const everyone = await manager.find(ProjectUser, { where: { project: { id: membership.project.id } }, relations: ['user'] });
     const others = everyone.filter(other => other.user && other.user.id !== userId);
     // The rule of the deletion itself: others use the project and none of them is an admin
     if (others.length > 0 && !others.some(other => other.role === ProjectRole.Admin)) {
+      const organizationStatus = membership.project.organization?.status ?? OrganizationStatus.Active;
       plan.projects.push({
         id: membership.project.id,
         name: membership.project.name,
         organizationId: membership.project.organizationId,
-        members: others.map(other => ({ userId: other.user.id, name: other.user.name, email: other.user.email, role: other.role })).sort(byName),
+        organizationStatus,
+        members:
+          organizationStatus === OrganizationStatus.Active
+            ? others.map(other => ({ userId: other.user.id, name: other.user.name, email: other.user.email, role: other.role })).sort(byName)
+            : [],
       });
     }
   }
@@ -89,6 +103,7 @@ export async function accountDeletionPlan(manager: EntityManager, userId: string
       .filter(member => member.userId !== userId && member.user)
       .map(member => ({ userId: member.userId, name: member.user.name, email: member.user.email, role: member.role }))
       .sort(byName);
+    const open = organization.status === OrganizationStatus.Active;
     plan.organizations.push({
       id: organization.id,
       name: organization.name,
@@ -97,7 +112,8 @@ export async function accountDeletionPlan(manager: EntityManager, userId: string
       projectsCount: await manager.count(Project, { where: { organizationId: organization.id } }),
       onlyMember: others.length === 0,
       subscribed: hasLiveSubscription(organization),
-      members: others,
+      // Suspended: nobody of it is shown (no choice can be made there anyway)
+      members: open ? others : [],
     });
   }
   plan.organizations.sort((a, b) => a.name.localeCompare(b.name));
@@ -147,17 +163,39 @@ export async function organizationsDeletedWithAccount(
  * Makes each chosen member an admin of the project, where the person deleting their account is an admin and the chosen
  * one a member. Runs in the deletion's transaction, after its project locks and before it counts the admins.
  */
-export async function handOverProjects(manager: EntityManager, userId: string, choices: AccountDeletionChoices['projectAdmins'] = []): Promise<void> {
+export async function handOverProjects(
+  manager: EntityManager,
+  userId: string,
+  choices: AccountDeletionChoices['projectAdmins'] = [],
+): Promise<Set<string>> {
   const memberships = manager.getRepository(ProjectUser);
+  const organizationIds = new Set<string>();
   for (const choice of choices) {
-    const mine = await memberships.findOne({ where: { project: { id: choice.projectId }, user: { id: userId } } });
+    // TypeORM drops an undefined from a where clause: without both ids this would read some other membership
+    if (!isId(choice?.projectId) || !isId(choice?.userId)) {
+      throw invalidTransfer('Choose a project and one of its members');
+    }
+    const mine = await memberships.findOne({ where: { project: { id: choice.projectId }, user: { id: userId } }, relations: ['project'] });
     const theirs =
       choice.userId === userId ? null : await memberships.findOne({ where: { project: { id: choice.projectId }, user: { id: choice.userId } } });
-    if (mine?.role !== ProjectRole.Admin || !theirs) {
+    if (mine?.role !== ProjectRole.Admin || !theirs || !mine.project) {
       throw invalidTransfer('Only an admin of the project hands the admin role over, to one of its members');
     }
+    // A suspended organization's projects change hands only once support restored it (as the project role route)
+    const organization = await manager.findOne(Organization, { where: { id: mine.project.organizationId }, select: ['id', 'status', 'name'] });
+    if (organization?.status !== OrganizationStatus.Active) {
+      throw new OrganizationException(
+        HttpStatus.FORBIDDEN,
+        'organization_suspended',
+        `'${organization?.name ?? 'The organization'}' is suspended: contact support before deleting your account`,
+      );
+    }
+    organizationIds.add(organization.id);
     if (theirs.role !== ProjectRole.Admin) {
       await memberships.update({ id: theirs.id }, { role: ProjectRole.Admin });
     }
   }
+  return organizationIds;
 }
+
+const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0;

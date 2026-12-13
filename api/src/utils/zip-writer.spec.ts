@@ -130,6 +130,37 @@ describe('ZipWriter', () => {
     await expect(finishing).rejects.toBeInstanceOf(ZipAbortedError);
   });
 
+  it("answers every finish with the first one's outcome, a failure included", async () => {
+    const { out } = sink();
+    const done = new ZipWriter(out);
+    const first = done.finish();
+    expect(done.finish()).toBe(first);
+    await first;
+    await expect(done.finish()).resolves.toBeUndefined();
+
+    const closed = new PassThrough();
+    closed.destroy();
+    const failed = new ZipWriter(closed);
+    await expect(failed.finish()).rejects.toBeInstanceOf(ZipAbortedError);
+    await expect(failed.finish()).rejects.toBeInstanceOf(ZipAbortedError);
+    await expect(failed.add('late.json', '{}')).rejects.toThrow('the archive is finished');
+  });
+
+  it('refuses to end a stream that closed unflushed before the end began, instead of waiting for events gone by', async () => {
+    const out = new Writable({ write: (_chunk, _encoding, done) => done() });
+    const zip = new ZipWriter(out);
+    out.destroy();
+    await new Promise(resolve => setImmediate(resolve));
+    const outcome = await Promise.race([
+      (zip as unknown as { end(): Promise<void> }).end().then(
+        () => 'ended',
+        error => error,
+      ),
+      new Promise(resolve => setTimeout(() => resolve('still waiting'), 200)),
+    ]);
+    expect(outcome).toBeInstanceOf(ZipAbortedError);
+  });
+
   it('stops a streamed entry when the stream closes on the way', async () => {
     const out = new PassThrough({ highWaterMark: 16 });
     out.resume();

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { OPERATOR_CHECK } from '../access/operator-check';
 import { Organization } from '../entity/organization.entity';
+import { BillingCancellationRecovery } from '../services/organization/billing-cancellation';
 import { OrganizationDeletion } from '../services/organization/organization-deletion.service';
 import { OrganizationExport } from '../services/organization/organization-export.service';
 import { OperatorOrganizations } from '../services/organization/organization-operator.service';
@@ -23,6 +24,8 @@ import { OrganizationDataController } from './organization-data.controller';
     OperatorOrganizations,
     OrganizationExport,
     OrganizationDeletion,
+    // Settles the subscription cancellations a deletion left pending when its process ended
+    BillingCancellationRecovery,
     OperatorCheckService,
     // The check of the access guard's `operator` rule, also without the Ever Platform modules
     { provide: OPERATOR_CHECK, useExisting: OperatorCheckService },

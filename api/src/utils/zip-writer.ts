@@ -93,6 +93,8 @@ export class ZipWriter {
   private readonly names = new Set<string>();
   private offset = 0;
   private finished = false;
+  /** The end of the archive, once `finish` started: every later call answers the same outcome */
+  private finishing: Promise<void> | undefined;
   private readonly stamp: { time: number; date: number };
   /** The stream's first error: every later write and the end refuse with it. */
   private failure: Error | undefined;
@@ -178,12 +180,19 @@ export class ZipWriter {
     await this.write(descriptor);
   }
 
-  /** Writes the central directory and the end record, then ends the stream. */
-  async finish(): Promise<void> {
-    if (this.finished) {
-      return;
+  /**
+   * Writes the central directory and the end record, then ends the stream. A second call answers what the first one
+   * did (its failure too), once that is known; no entry is taken after the first.
+   */
+  finish(): Promise<void> {
+    if (!this.finishing) {
+      this.finished = true;
+      this.finishing = this.writeEnd();
     }
-    this.finished = true;
+    return this.finishing;
+  }
+
+  private async writeEnd(): Promise<void> {
     const directoryOffset = this.offset;
     for (const entry of this.entries) {
       const header = Buffer.alloc(46);
@@ -262,6 +271,13 @@ export class ZipWriter {
     const out = this.out;
     if (this.failure) {
       return Promise.reject(this.failure);
+    }
+    if (out.writableFinished) {
+      return Promise.resolve();
+    }
+    if (out.destroyed) {
+      // Closed before everything was flushed, and before these listeners could see it
+      return Promise.reject(new ZipAbortedError());
     }
     return new Promise<void>((resolve, reject) => {
       const settle = (error?: Error) => {

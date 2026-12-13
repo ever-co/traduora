@@ -27,6 +27,13 @@ describe('Operator console (e2e)', () => {
   let keyToken: string;
   const saasBefore = config.saasEnabled;
   const operatorsBefore = process.env.TR_EVER_ADMIN_EMAILS;
+  const adminEnvBefore = process.env.TR_ADMIN_EMAIL;
+  const adminEmailsBefore = config.everPlatform.adminEmails;
+  /**
+   * The operator of these tests: the built-in fallback address, whatever TR_ADMIN_EMAIL or TR_EVER_ADMIN_EMAILS this
+   * machine sets (the fallback test needs it to be that address)
+   */
+  const OPERATOR_EMAIL = 'local.admin@ever.co';
 
   const server = () => app.getHttpServer();
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -49,12 +56,14 @@ describe('Operator console (e2e)', () => {
   beforeAll(async () => {
     config.saasEnabled = true;
     // The console takes only operators the environment names (never the built-in fallback address)
-    process.env.TR_EVER_ADMIN_EMAILS = config.everPlatform.adminEmails[0];
+    (config.everPlatform as { adminEmails: ReadonlyArray<string> }).adminEmails = [OPERATOR_EMAIL];
+    process.env.TR_EVER_ADMIN_EMAILS = OPERATOR_EMAIL;
+    delete process.env.TR_ADMIN_EMAIL;
     app = await createAndMigrateApp();
     dataSource = app.get(DataSource);
 
     // The operator of the installation (TR_EVER_ADMIN_EMAILS, else TR_ADMIN_EMAIL), with a verified e-mail
-    operator = await signupTestUser(app, config.everPlatform.adminEmails[0]);
+    operator = await signupTestUser(app, OPERATOR_EMAIL);
     owner = await signup('owner-acme@test.com', 'Acme Translations');
     member = await signup('member-acme@test.com', 'Member own organization');
     outsider = await signup('outsider@test.com', 'Outsider organization');
@@ -85,7 +94,9 @@ describe('Operator console (e2e)', () => {
 
   afterAll(async () => {
     config.saasEnabled = saasBefore;
+    (config.everPlatform as { adminEmails: ReadonlyArray<string> }).adminEmails = adminEmailsBefore;
     restoreEnv('TR_EVER_ADMIN_EMAILS', operatorsBefore);
+    restoreEnv('TR_ADMIN_EMAIL', adminEnvBefore);
     await app.close();
   });
 

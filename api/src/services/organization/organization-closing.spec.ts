@@ -2,7 +2,17 @@ import { HttpStatus } from '@nestjs/common';
 import { config } from '../../config';
 import { OrganizationPlanCode, OrganizationStatus } from '../../domain/organization-actions';
 import { Organization } from '../../entity/organization.entity';
-import { assertNoLiveSubscription, closeIfEmpty } from './organization-membership';
+import { OrganizationRole } from '../../domain/organization-actions';
+import { OrganizationUser } from '../../entity/organization-user.entity';
+import { Project } from '../../entity/project.entity';
+import {
+  assertNoLiveSubscription,
+  closeIfEmpty,
+  deleteOrganizationData,
+  organizationDeletionHold,
+  ProjectsChangedError,
+  retryOnProjectsChanged,
+} from './organization-membership';
 
 const organization = (overrides: Partial<Organization> = {}): Organization =>
   Object.assign(new Organization(), {
@@ -76,5 +86,76 @@ describe('closing an organization with nobody left', () => {
       "'Acme' has a paid subscription. Cancel it under Billing, Manage billing, or delete the organization with your account",
     );
     expect(() => assertNoLiveSubscription(null)).not.toThrow();
+  });
+});
+
+describe('the hold of a deletion without choices (Ever Connect)', () => {
+  /** A manager with these memberships: the deleting account's, then each organization's members */
+  const manager = (mine: object[], members: Record<string, object[]>) =>
+    ({
+      find: jest.fn(async (entity: unknown, options: { where: { userId?: unknown; organizationId?: string } }) =>
+        entity === OrganizationUser && options.where.organizationId ? (members[options.where.organizationId] ?? []) : mine,
+      ),
+    }) as any;
+  const membership = (role: OrganizationRole, overrides: Partial<Organization> = {}) => ({
+    organizationId: 'org-1',
+    userId: 'u1',
+    role,
+    organization: organization(overrides),
+  });
+
+  it('holds a suspended organization its owner or last member would leave, as the deletion would refuse it', async () => {
+    const suspended = { status: OrganizationStatus.Suspended };
+    const alone = { 'org-1': [{ userId: 'u1' }] };
+    const withOwner = { 'org-1': [{ userId: 'u1' }, { userId: 'u2' }] };
+    expect(await organizationDeletionHold(manager([membership(OrganizationRole.Owner, suspended)], alone), ['u1'])).toBe('Acme');
+    expect(await organizationDeletionHold(manager([membership(OrganizationRole.Member, suspended)], alone), ['u1'])).toBe('Acme');
+    // A member who is not the last one leaves a suspended organization as usual
+    expect(await organizationDeletionHold(manager([membership(OrganizationRole.Member, suspended)], withOwner), ['u1'])).toBeNull();
+  });
+
+  it('holds an owner with members left, and an organization that would close under a live subscription', async () => {
+    const paid = { stripeSubscriptionId: 'sub_1', billingStatus: 'active' };
+    expect(
+      await organizationDeletionHold(manager([membership(OrganizationRole.Owner)], { 'org-1': [{ userId: 'u1' }, { userId: 'u2' }] }), ['u1']),
+    ).toBe('Acme');
+    expect(await organizationDeletionHold(manager([membership(OrganizationRole.Owner, paid)], { 'org-1': [{ userId: 'u1' }] }), ['u1'])).toBe('Acme');
+    expect(await organizationDeletionHold(manager([membership(OrganizationRole.Owner)], { 'org-1': [{ userId: 'u1' }] }), ['u1'])).toBeNull();
+  });
+});
+
+describe('an organization deletion and its locked projects', () => {
+  it('deletes nothing and asks to start again when a project it did not lock was added', async () => {
+    const tx = {
+      find: jest.fn(async () => [{ id: 'p1' }, { id: 'p2' }]),
+      delete: jest.fn(async () => undefined),
+      update: jest.fn(async () => undefined),
+    };
+    await expect(deleteOrganizationData(tx as any, 'org-1', new Set(['p1']))).rejects.toBeInstanceOf(ProjectsChangedError);
+    expect(tx.find).toHaveBeenCalledWith(Project, expect.anything());
+    expect(tx.delete).not.toHaveBeenCalled();
+    expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it('runs the deletion again, up to three times, then answers 409 projects_changed', async () => {
+    let runs = 0;
+    expect(
+      await retryOnProjectsChanged(async () => {
+        if (++runs < 3) {
+          throw new ProjectsChangedError();
+        }
+        return 'deleted';
+      }),
+    ).toBe('deleted');
+    runs = 0;
+    await expect(
+      retryOnProjectsChanged(async () => {
+        runs++;
+        throw new ProjectsChangedError();
+      }),
+    ).rejects.toMatchObject({ code: 'projects_changed', status: 409 });
+    expect(runs).toBe(3);
+    // Anything else is no reason to start again
+    await expect(retryOnProjectsChanged(() => Promise.reject(new Error('other')))).rejects.toThrow('other');
   });
 });

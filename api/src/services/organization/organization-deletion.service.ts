@@ -8,7 +8,13 @@ import { User } from '../../entity/user.entity';
 import { OrganizationException } from '../../errors';
 import { lockAccountRow, lockProjects, readCommittedTransaction } from '../../utils/database-locks';
 import { settleBillingCancellations } from './billing-cancellation';
-import { assertDeletionConfirmed, deleteOrganizationData, lockOrganization, projectIdsOfOrganizations } from './organization-membership';
+import {
+  assertDeletionConfirmed,
+  deleteOrganizationData,
+  lockOrganization,
+  projectIdsOfOrganizations,
+  retryOnProjectsChanged,
+} from './organization-membership';
 import { assertOrganizationOpen, membershipOf } from './organization-scope';
 
 /**
@@ -28,10 +34,17 @@ export class OrganizationDeletion {
   ) {}
 
   async deleteByOwner(owner: User, organizationId: string, typedSlug: string): Promise<void> {
+    await retryOnProjectsChanged(() => this.deleteOnce(owner, organizationId, typedSlug));
+    // After the commit only: the data is gone, so the subscription goes too
+    await settleBillingCancellations(this.moduleRef, this.organizations.manager, [organizationId]);
+  }
+
+  private async deleteOnce(owner: User, organizationId: string, typedSlug: string): Promise<void> {
     await readCommittedTransaction(this.organizations.manager, async tx => {
       // The owner's account (its project count changes), then the projects, then the organization
       const account = await lockAccountRow(tx, owner.id);
-      await lockProjects(tx, await projectIdsOfOrganizations(tx, [organizationId]));
+      const projectIds = await projectIdsOfOrganizations(tx, [organizationId]);
+      await lockProjects(tx, projectIds);
       const locked = await lockOrganization(tx, organizationId);
       if (!locked) {
         throw new NotFoundException('organization not found');
@@ -43,14 +56,12 @@ export class OrganizationDeletion {
       if (membership?.role !== OrganizationRole.Owner) {
         throw new OrganizationException(HttpStatus.FORBIDDEN, 'owner_required', 'Only the owner can delete the organization');
       }
-      const projects = await deleteOrganizationData(tx, organizationId);
+      const projects = await deleteOrganizationData(tx, organizationId, new Set(projectIds));
       // As a project deletion does, the deleting person's project count goes down with the projects
       if (account && projects > 0) {
         const current = await tx.findOne(User, { where: { id: owner.id }, select: ['id', 'numProjectsCreated'] });
         await tx.update(User, { id: owner.id }, { numProjectsCreated: Math.max(0, (current?.numProjectsCreated ?? 0) - projects) });
       }
     });
-    // After the commit only: the data is gone, so the subscription goes too
-    await settleBillingCancellations(this.moduleRef, this.organizations.manager, [organizationId]);
   }
 }

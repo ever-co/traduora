@@ -343,24 +343,30 @@ export async function isOpenForMembers(manager: EntityManager, organizationId: s
 }
 
 /**
- * Why deleting these accounts would leave an organization without its owner, `null` when it would not: an account owns
- * an organization other than the default one where someone not being deleted remains, or one that would close with a
- * live subscription (see `deleteAccountsWithOrganizations`). Reads only; the deletion itself checks again under the
- * organization locks.
+ * Why deleting these accounts (without any choice, as Ever Connect's person deletion does) would be refused by
+ * `deleteAccountsWithOrganizations`, `null` when it would not: in an organization other than the default one, an
+ * account is its owner while someone not being deleted remains (422 `owner_required`), the organization would close
+ * with a live subscription (422 `subscription_active`), or it is suspended and an account is its owner or its last
+ * member (403 `organization_suspended`). Reads only, before anything is written; the deletion itself checks again under
+ * the organization locks.
  */
 export async function organizationDeletionHold(manager: EntityManager, userIds: ReadonlyArray<string>): Promise<string | null> {
   const deleting = new Set(userIds);
-  const owned = await manager.find(OrganizationUser, {
-    where: { userId: In([...deleting]), role: OrganizationRole.Owner },
-    relations: ['organization'],
-  });
-  for (const ownership of owned) {
-    if (ownership.organization?.isDefault) {
+  const memberships = await manager.find(OrganizationUser, { where: { userId: In([...deleting]) }, relations: ['organization'] });
+  for (const membership of memberships) {
+    const organization = membership.organization;
+    if (!organization || organization.isDefault || organization.status === OrganizationStatus.Deleted) {
       continue;
     }
-    const members = await manager.find(OrganizationUser, { where: { organizationId: ownership.organizationId } });
-    if (members.some(member => !deleting.has(member.userId)) || hasLiveSubscription(ownership.organization)) {
-      return ownership.organization?.name ?? ownership.organizationId;
+    const members = await manager.find(OrganizationUser, { where: { organizationId: membership.organizationId } });
+    const remaining = members.filter(member => !deleting.has(member.userId)).length;
+    const owner = membership.role === OrganizationRole.Owner;
+    if (
+      (owner && remaining > 0) ||
+      (remaining === 0 && hasLiveSubscription(organization)) ||
+      (organization.status === OrganizationStatus.Suspended && (owner || remaining === 0))
+    ) {
+      return organization.name ?? membership.organizationId;
     }
   }
   return null;
@@ -375,16 +381,46 @@ export async function organizationDeletionHold(manager: EntityManager, userIds: 
  * Answers the number of projects deleted.
  *
  * Needs, in the caller's transaction, the global lock order (see `lockOrganization`): the projects locked first
- * (`projectIdsOfOrganizations`, then `lockProjects`), then the organization. The caller decides who may do this.
+ * (`projectIdsOfOrganizations`, then `lockProjects`), then the organization. A project created between the caller's
+ * read of the ids and its organization lock is not locked: then nothing is deleted and {@link ProjectsChangedError}
+ * asks the caller to start again (`retryOnProjectsChanged`), rather than lock that project out of order. The caller
+ * decides who may do this.
  */
-export async function deleteOrganizationData(tx: EntityManager, organizationId: string): Promise<number> {
-  const projects = await tx.count(Project, { where: { organizationId } });
+export async function deleteOrganizationData(tx: EntityManager, organizationId: string, lockedProjectIds: ReadonlySet<string>): Promise<number> {
+  const current = await projectIdsOfOrganizations(tx, [organizationId]);
+  if (current.some(id => !lockedProjectIds.has(id))) {
+    throw new ProjectsChangedError();
+  }
+  const projects = current.length;
   await tx.delete(Project, { organizationId });
   await tx.delete(OrganizationInvite, { organizationId });
   await tx.delete(OrganizationUser, { organizationId });
   await tx.update(Organization, { id: organizationId }, { status: OrganizationStatus.Deleted, seatsUsed: 0, stringsUsed: 0 });
   await queueBillingCancellation(tx, organizationId);
   return projects;
+}
+
+/** The organization got a project its deletion did not lock: the deletion's transaction starts again. */
+export class ProjectsChangedError extends OrganizationException {
+  constructor() {
+    super(HttpStatus.CONFLICT, 'projects_changed', 'A project was added to the organization meanwhile. Try again.');
+  }
+}
+
+/**
+ * Runs an organization deletion's transaction again (up to `attempts` times in all) when a project was added between
+ * its read of the project ids and its organization lock; the last refusal answers 409 `projects_changed`.
+ */
+export async function retryOnProjectsChanged<T>(work: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof ProjectsChangedError) || attempt >= attempts) {
+        throw error;
+      }
+    }
+  }
 }
 
 /** The ids of the projects of these organizations, to be locked before an organization deletion takes its lock. */
@@ -497,9 +533,16 @@ export interface OrganizationChoices {
   /**
    * Organization id → its slug as the person typed it: the organization is deleted with the account
    * (`deleteOrganizationData`). Only an active organization other than the default one, which the account owns and is
-   * the only member of; its projects must be locked by the caller before this runs.
+   * the only member of; its projects must be locked by the caller before this runs (`lockedProjectIds`).
    */
   deleteOrganizations?: ReadonlyMap<string, string>;
+  /** The projects the caller locked for `deleteOrganizations` (see `deleteOrganizationData`). */
+  lockedProjectIds?: ReadonlySet<string>;
+  /**
+   * The organizations where the caller handed a project's admin role over in this transaction: each must still be
+   * active under its lock (403 `organization_suspended`), or the hand-over rolls back with the deletion.
+   */
+  handedOverIn?: ReadonlySet<string>;
 }
 
 /**
@@ -540,11 +583,19 @@ export async function deleteAccountsWithOrganizations(
       const leavingOwner = members.find(member => deleting.has(member.userId) && member.role === OrganizationRole.Owner);
       const remaining = members.filter(member => !deleting.has(member.userId));
       assertOperatorStateKept(organization, !!leavingOwner, remaining.length);
+      if (choices.handedOverIn?.has(organizationId) && organization?.status !== OrganizationStatus.Active) {
+        // Suspended since the hand-over read it: the operator's decision stands, nothing of it changes hands
+        throw new OrganizationException(
+          HttpStatus.FORBIDDEN,
+          'organization_suspended',
+          `'${organization?.name}' is suspended: contact support before deleting your account`,
+        );
+      }
       const typedSlug = choices.deleteOrganizations?.get(organizationId);
       if (typedSlug !== undefined) {
         assertDeletableWithAccount(organization, !!leavingOwner, remaining.length, typedSlug);
         // Its subscription's cancellation is queued in this transaction; the caller settles it after the commit
-        await deleteOrganizationData(tx, organizationId);
+        await deleteOrganizationData(tx, organizationId, choices.lockedProjectIds ?? new Set());
         continue;
       }
       if (remaining.length === 0) {

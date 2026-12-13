@@ -133,6 +133,7 @@ describe('Account deletion with hand-overs (e2e)', () => {
         id: project.id,
         name: 'Shared project',
         organizationId: organization.id,
+        organizationStatus: 'active',
         members: expect.arrayContaining([
           { userId: editor.id, name: editor.name, email: editor.email, role: 'editor' },
           { userId: viewer.id, name: viewer.name, email: viewer.email, role: 'viewer' },
@@ -301,7 +302,10 @@ describe('Account deletion with hand-overs (e2e)', () => {
     await invite(owner, organization.id, member);
     await dataSource.getRepository(Organization).update({ id: organization.id }, { status: OrganizationStatus.Suspended });
     try {
-      expect((await plan(owner)).organizations).toEqual([expect.objectContaining({ id: organization.id, status: 'suspended', onlyMember: false })]);
+      // Listed as what blocks the deletion, without its people: their names and e-mails stay behind the suspension
+      expect((await plan(owner)).organizations).toEqual([
+        expect.objectContaining({ id: organization.id, status: 'suspended', onlyMember: false, members: [] }),
+      ]);
       for (const body of [undefined, { organizationOwners: [{ organizationId: organization.id, userId: colleague.id }] }]) {
         const res = await deleteAccount(owner, body).expect(403);
         expect(res.body.error.code).toBe('organization_suspended');
@@ -316,6 +320,43 @@ describe('Account deletion with hand-overs (e2e)', () => {
     } finally {
       await dataSource.getRepository(Organization).update({ id: organization.id }, { status: OrganizationStatus.Active });
     }
+  });
+
+  it('hands no project of a suspended organization over, and shows none of its people', async () => {
+    const owner = await person('frozen-owner');
+    const organization = await ownOrganization(owner);
+    const admin = await person('frozen-admin');
+    const viewer = await person('frozen-viewer');
+    await invite(owner, organization.id, admin);
+    await invite(owner, organization.id, viewer);
+    const project = await newProject(owner, organization.id, 'Frozen project');
+    await addToProject(owner, project.id, admin, 'admin');
+    await addToProject(owner, project.id, viewer, 'viewer');
+    // The owner leaves the project: the admin is its last admin, the viewer uses it
+    await dataSource.getRepository(ProjectUser).delete({ project: { id: project.id }, user: { id: owner.id } });
+    await dataSource.getRepository(Organization).update({ id: organization.id }, { status: OrganizationStatus.Suspended });
+    try {
+      expect((await plan(admin)).projects).toEqual([
+        expect.objectContaining({ id: project.id, organizationId: organization.id, organizationStatus: 'suspended', members: [] }),
+      ]);
+      const refused = await deleteAccount(admin, { projectAdmins: [{ projectId: project.id, userId: viewer.id }] }).expect(403);
+      expect(refused.body.error.code).toBe('organization_suspended');
+      const roles = await dataSource.getRepository(ProjectUser).find({ where: { project: { id: project.id } }, relations: ['user'] });
+      expect(roles.map(role => `${role.user.id}:${role.role}`).sort((x, y) => x.localeCompare(y))).toEqual(
+        [`${admin.id}:admin`, `${viewer.id}:viewer`].sort((x, y) => x.localeCompare(y)),
+      );
+      expect(await exists(admin)).toBe(true);
+    } finally {
+      await dataSource.getRepository(Organization).update({ id: organization.id }, { status: OrganizationStatus.Active });
+    }
+  });
+
+  it('refuses a list of choices whose items are not objects', async () => {
+    const someone = await person('nested');
+    for (const body of [{ projectAdmins: [[]] }, { organizationOwners: [[]] }, { deleteOrganizations: [['x']] }]) {
+      await deleteAccount(someone, body).expect(400);
+    }
+    expect(await exists(someone)).toBe(true);
   });
 
   it('refuses to delete an organization with other members, or a suspended one, with the account', async () => {

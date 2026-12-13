@@ -1,6 +1,7 @@
-import { Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, LessThan } from 'typeorm';
+import { config } from '../../config';
 import { BillingCancellationStatus, OrganizationBillingCancellation } from '../../entity/organization-billing-cancellation.entity';
 import { Organization } from '../../entity/organization.entity';
 
@@ -141,4 +142,82 @@ async function settleOne(
   // Done meanwhile by another settlement: that outcome stands
   const now = await manager.findOne(OrganizationBillingCancellation, { where: { organizationId }, select: ['organizationId', 'status'] });
   return now?.status ?? BillingCancellationStatus.Failed;
+}
+
+/** A pending cancellation older than this has no request settling it any more (the process ended after the commit) */
+export const STALE_PENDING_MS = 5 * 60 * 1000;
+/** How often the API looks for them, and how many it settles at a time */
+export const RECOVERY_INTERVAL_MS = 15 * 60 * 1000;
+const RECOVERY_BATCH = 50;
+
+/**
+ * Settles the cancellations still `pending` after {@link STALE_PENDING_MS}: their deletion committed, but the process
+ * that was to settle them ended first (a restart, a crash), so nothing else would. A `failed` one stays for the
+ * operators. Safe beside a request that settles the same row (the cancellation is idempotent, and the outcome is written
+ * only while the row is still open). Answers how many it tried.
+ */
+export async function settleStalePendingCancellations(
+  moduleRef: ModuleRef | undefined,
+  manager: EntityManager,
+  now: Date = new Date(),
+  delays: ReadonlyArray<number> = SETTLE_DELAYS_MS,
+): Promise<number> {
+  const stale = await manager.find(OrganizationBillingCancellation, {
+    where: { status: BillingCancellationStatus.Pending, date: { modified: LessThan(new Date(now.getTime() - STALE_PENDING_MS)) } },
+    order: { date: { modified: 'ASC' } },
+    take: RECOVERY_BATCH,
+  });
+  if (stale.length) {
+    logger.warn(`billing_cancellation state=recovering count=${stale.length}`);
+    await settleBillingCancellations(
+      moduleRef,
+      manager,
+      stale.map(row => row.organizationId),
+      delays,
+    );
+  }
+  return stale.length;
+}
+
+/**
+ * The consumer of the cancellation outbox when no request is (SaaS mode): once a minute after the API started, then
+ * every {@link RECOVERY_INTERVAL_MS}, it settles the pending cancellations a request left behind. Its timers never keep
+ * the process alive, and stop with the application.
+ */
+@Injectable()
+export class BillingCancellationRecovery implements OnApplicationBootstrap, OnApplicationShutdown {
+  private timers: NodeJS.Timeout[] = [];
+  private running = false;
+
+  constructor(
+    private readonly moduleRef: ModuleRef,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    if (!config.saasEnabled) {
+      return;
+    }
+    this.timers.push(setTimeout(() => void this.run(), 60_000).unref(), setInterval(() => void this.run(), RECOVERY_INTERVAL_MS).unref());
+  }
+
+  onApplicationShutdown(): void {
+    this.timers.forEach(timer => clearTimeout(timer));
+    this.timers = [];
+  }
+
+  /** One pass; a pass still running is not doubled, and a failure waits for the next one. */
+  async run(): Promise<void> {
+    if (this.running) {
+      return;
+    }
+    this.running = true;
+    try {
+      await settleStalePendingCancellations(this.moduleRef, this.dataSource.manager);
+    } catch (error) {
+      logger.error(`billing_cancellation state=recovery_failed error=${describe(error)}`);
+    } finally {
+      this.running = false;
+    }
+  }
 }

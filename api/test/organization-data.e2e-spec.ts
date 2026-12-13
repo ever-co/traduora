@@ -312,9 +312,17 @@ describe('Organization export and deletion (e2e)', () => {
           ['hello.a', 'greeting', ['web-a']],
         ]);
         // With the translations each label is on (the label of the term went to its translations)
-        expect(zipJson(entries, `${website}/labels.json`)).toEqual([{ value: 'web-a', color: '#336699', translations: expect.any(Array) }]);
-        const onTranslations = zipJson(entries, `${website}/labels.json`)[0].translations;
-        expect(onTranslations.every(on => on.term === 'hello.a' && ['de', 'en'].includes(on.locale))).toBe(true);
+        expect(zipJson(entries, `${website}/labels.json`)).toEqual([
+          {
+            value: 'web-a',
+            color: '#336699',
+            // Both translations of the labelled term, by term and locale
+            translations: [
+              { term: 'hello.a', locale: 'de' },
+              { term: 'hello.a', locale: 'en' },
+            ],
+          },
+        ]);
         expect(zipJson(entries, `${website}/translations/de.json`)).toEqual({ 'bye.a': '', 'hello.a': 'Hallo A' });
         expect(zipJson(entries, `${website}/translations/en.json`)).toEqual({ 'bye.a': '', 'hello.a': 'Hello A' });
 
@@ -378,22 +386,32 @@ describe('Organization export and deletion (e2e)', () => {
 
     it('breaks the download off when the organization is suspended during the export', async () => {
       const original = (OrganizationExport.prototype as any).writeProject;
-      jest.spyOn(OrganizationExport.prototype as any, 'writeProject').mockImplementationOnce(async function (this: unknown, ...args: unknown[]) {
+      let suspendedMidway = false;
+      const spy = jest.spyOn(OrganizationExport.prototype as any, 'writeProject').mockImplementationOnce(async function (
+        this: unknown,
+        ...args: unknown[]
+      ) {
         await original.apply(this, args);
         await dataSource.getRepository(Organization).update({ id: a.organization.id }, { status: OrganizationStatus.Suspended });
+        suspendedMidway = true;
       });
       try {
         const outcome = await exportOf(a.organization.id, a.owner).then(
           res => ({ body: res.body as Buffer }),
           error => ({ error }),
         );
+        // The export got as far as its first project, and the suspension came then
+        expect(suspendedMidway).toBe(true);
         if ('body' in outcome) {
-          // Ended without the end record: not an archive anyone can take as whole
+          // It had started as a zip file (its first entry's signature), and ended without the end record
+          expect(outcome.body.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
           expect(() => readZip(outcome.body)).toThrow();
         } else {
-          expect(outcome.error).toBeTruthy();
+          // Broken off on the way: the connection ended before the response did
+          expect(String(outcome.error?.code ?? outcome.error?.message)).toMatch(/ECONNRESET|aborted|socket hang up/i);
         }
       } finally {
+        spy.mockRestore();
         await dataSource.getRepository(Organization).update({ id: a.organization.id }, { status: OrganizationStatus.Active });
       }
       // The claim was released with the broken download
