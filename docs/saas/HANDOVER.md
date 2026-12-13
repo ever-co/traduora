@@ -30,7 +30,7 @@ design says how it is built.
 | P3 Plans and seats | ✅ merged, live on demo and app-dev | [#674](https://github.com/ever-co/traduora/pull/674) | See "P3 Plans, seats and strings" below |
 | P4 Billing (Stripe test mode) | 🔍 open, next to merge | [#678](https://github.com/ever-co/traduora/pull/678) | All 40 bot threads and the 8 review findings fixed. Local e2e 505/0, Karma 297. In-cluster CI was pending at the pause. After the merge, the real Checkout through a deployed webhook on app-dev is a claimed step. See "P4 Billing" below |
 | P5 Accounts and hardening | ✅ merged `2c346ca37`, live on demo and app-dev | [#679](https://github.com/ever-co/traduora/pull/679) | See "P5 Accounts and hardening" below |
-| P6 Operator console and data rights | 🔍 open, after P4 | [#680](https://github.com/ever-co/traduora/pull/680) | P4 (`5ff350d`, with develop 0.27.0) merged in (`a656f1b`, `93052ab`). Item 2 done (`ca2bf66`): the billing module registers `BILLING_CANCELLATION`, so a deleted organization's subscription ends after the commit; `closeIfEmpty` refuses under a live subscription. The 16 open bot threads fixed or answered (`4aaf569`, `c118353`). See "P6 Operator console and data rights" below |
+| P6 Operator console and data rights | 🔍 open, next to merge | [#680](https://github.com/ever-co/traduora/pull/680) | P4 (`5ff350d`, with develop 0.27.0) merged in (`a656f1b`, `93052ab`), then develop with P4's squash `e430e58` (`3714bd3`, same tree). Item 2 done (`ca2bf66`): the billing module registers `BILLING_CANCELLATION`, so a deleted organization's subscription ends after the commit; `closeIfEmpty` refuses under a live subscription. Round 2: 16 bot threads (`4aaf569`, `c118353`); round 3: 57 threads of CodeRabbit's full review, P4's billing included, and the Ever Works AI notes (`fb7fb0c`, `8d39bdd`, `e44b750`). See "P6 Operator console and data rights" below |
 | P7 Environments (dev, stage, prod) | ✅ live 2026-11-26 23:5xZ | k8s-gitops `54463a2b`, `6378a731`, `7783981f` | `app-dev.traduora.co`, `app-stage.traduora.co` (noindex); prod on nip.io until P8; Postgres `ever_traduora_<env>`; sign-ups off until P1+P2 ship. Runbook: homelab `projects/traduora/knowledge/runbooks/hosted-traduora.md`. Owed: first prod restore drill. Moved to P8: prod Valkey + 2 replicas |
 | P8 Go live | ⏳ | — | Stripe live keys and webhook are a claimed change |
 | P9 Open the sale | ⏳ | — | |
@@ -709,7 +709,8 @@ Needs a public URL, so it is left to a claimed change on `app-dev.traduora.co` (
    `POST /v1/webhook_endpoints`):
    - URL `https://app-dev.traduora.co/api/v1/billing/webhook`;
    - events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
-     `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`;
+     `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, and `refund.failed` (added with P6's
+     review: a refund of the backstop that Stripe could not make after all is logged and recorded for the operators);
    - API version: **pin `2026-11-18.endive`**, the version of the `stripe` package (23.2.0) the API uses. The handler
      reads only ids from the payload and fetches the subscription itself, and an invoice's subscription is read from
      either shape (`parent.subscription_details.subscription`, or `subscription` before 2025-03-31), but a pinned
@@ -1066,6 +1067,35 @@ P4's head `5ff350d` (`93052ab`). Merge order P5, P4, P6.
   | Cache `GET /operator/status` | Not done: one small request per app bar and per `/operator` navigation; a cache would need clearing on every sign-in and account switch | answered |
 
   CodeRabbit's "outside diff" finding of the same review (closing an organization left Stripe charging) is item 2.
+- **Review round 3 (CodeRabbit's full review of `321f18f`: 57 threads, 24 of them on P4's billing; the Ever Works AI
+  notes)**, all fixed, answered on their thread and resolved. P4 is merged (`e430e58`, squashed); its code is fixed here
+  and reaches develop with P6. The changes in behaviour:
+  - Billing (`fb7fb0c`): the routes answer 404 `saas_disabled` before sign-in on a single-tenant install; Checkout and a
+    subscription change decide under the organization lock with the role and status of now (an ownership handed over,
+    or a suspension, meanwhile refuses before Stripe); Checkout refuses a live subscription before it reads prices; a
+    replayed Checkout session that was expired is replaced; a failed store never expires a session another request
+    handed out; a change is checked against what Stripe holds afterwards and corrected once (no seat item left billed
+    next to Enterprise); the webhook ends a deleted organization's own subscription without refunding it (only a
+    subscription paid after the deletion is refunded); refunds read every page of payments, a `pending` refund is
+    logged as such, and `refund.failed` is recorded (`refund_failed`) for the operators (the webhook endpoint must send
+    it: added to the app-dev steps above); `paused` and `incomplete` subscriptions keep the plan they buy as
+    `planCode` with Starter's limits (`effectivePlan`), and the page's bought seats are the purchased ones; the throttle
+    key takes a uuid in its canonical form; `TR_BILLING_TRIAL_DAYS` above 730 is refused at start; the smoke script
+    fails on a failed clean-up and checks the declined upgrade.
+  - P6 API (`8d39bdd`): an organization deletion that finds a project it did not lock starts its transaction again (409
+    `projects_changed` after three tries); the deletion plan lists nobody of a suspended organization, and projects carry
+    `organizationStatus`; no project of a suspended organization changes hands (checked again under the organization
+    lock); the choice lists refuse non-objects; Ever Connect's deletion holds a suspended organization instead of
+    failing the request; pending cancellations a process left behind are settled by `BillingCancellationRecovery`
+    (5 minutes old, every 15 minutes, 50 at a time); the operator reason is trimmed before its length is checked;
+    `ZipWriter.finish()` answers every caller the same outcome and `end()` refuses a stream that closed before it.
+  - Web app (`e44b750`): the operator detail drops a read older than an action's answer and shows a failed refresh; the
+    list follows its address without stale typing, recovers a page that no longer exists, hides another query's rows,
+    caps pages at 100,000; a failed operator check (not a 404) opens the page and is asked again when the menu opens;
+    reasons count characters as the API does; the billing page forgets a Checkout return on another organization, keeps
+    unsent choices, keeps the pending notice when the portal fails, formats zero-decimal currencies, and says when
+    Starter's limits apply after the grace; organization settings move on after a deletion even when the page went
+    away, and reset the export progress; the deletion texts no longer promise a finished cancellation.
 
 ### Deviations from DESIGN.md (DESIGN updated where it names them)
 
@@ -1114,6 +1144,11 @@ After the merge with P4 and develop 0.27.0, item 2 and review round 2 (2026-12-1
 - Web app: Karma 408 of 408; `ng build --configuration production` succeeds (the operator pages' lazy chunk is 45.0 kB);
   `ng lint` reports nothing new in the files P6 changes (the findings there are develop's: `prefer-standalone`, `any`).
 - The isolation mutation check was not run again.
+
+After review round 3 (2026-12-13): API `tsc` and tslint on the changed files clean; unit 79 suites, 835 passed, 9
+failed (the same 5 formatter suites as above); e2e 43 suites, 41 passed, 1 skipped, 1 failed (a plan shape the round
+changed, `organizationStatus`; fixed, that suite then 12 of 12); tests 609 passed, 17 skipped. Web app: Karma 425 of
+425, `ng build --configuration production` succeeds (operator chunk 45.7 kB).
 
 Before (2026-11-28):
 
