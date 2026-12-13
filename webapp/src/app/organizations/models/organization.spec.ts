@@ -5,11 +5,16 @@ describe('organization model', () => {
     expect(slugFromName('Acme GmbH & Co.')).toBe('acme-gmbh-co');
     expect(slugFromName('Café Zürich')).toBe('cafe-zurich');
     expect(slugFromName('  ')).toBe('');
+    // `deleted-…` is the prefix of the addresses deleted organizations release
+    expect(slugFromName('Deleted Things Ltd')).toBe('org-deleted-things-ltd');
+    expect(slugFromName('Deleted')).toBe('deleted');
+    expect(isAllowedSlug(slugFromName('Deleted Things Ltd'))).toBe(true);
   });
 
   it('allows the same slugs as the API', () => {
     expect(isAllowedSlug('acme')).toBe(true);
-    for (const slug of ['ab', 'admin', 'default', 'a--b', '-abc', 'abc-', 'Acme', 'x'.repeat(41)]) {
+    expect(isAllowedSlug('deleted')).toBe(true);
+    for (const slug of ['ab', 'admin', 'default', 'a--b', '-abc', 'abc-', 'Acme', 'x'.repeat(41), 'deleted-things-ltd']) {
       expect(isAllowedSlug(slug)).withContext(slug).toBe(false);
     }
   });

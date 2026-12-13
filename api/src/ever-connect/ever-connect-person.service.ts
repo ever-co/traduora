@@ -415,7 +415,8 @@ export class EverConnectPersonService {
     if (email && this.instanceSettings.adminEmails.map(normalizeEmail).includes(email)) {
       return 'operator';
     }
-    // The owner of an organization that keeps other members: the person transfers the ownership in Traduora first
+    // The owner of an organization that keeps other members (the person transfers the ownership in Traduora first), one
+    // that would close with a paid subscription, or a suspended one the person owns or is the last member of
     if (await organizationDeletionHold(manager, deleting)) {
       return 'organization_owner';
     }

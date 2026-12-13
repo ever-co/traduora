@@ -18,6 +18,7 @@ import { AuthState } from './stores/auth.state';
 import { SignInWithComponent } from './components/sign-in-with/sign-in-with.component';
 import { EverIdConfirmComponent } from './components/everid-confirm/everid-confirm.component';
 import { ProviderCallbackGuard } from './guards/provider-callback.guard';
+import { AccountDeletionComponent } from './components/account-deletion/account-deletion.component';
 import { TurnstileComponent } from '../shared/components/turnstile/turnstile.component';
 import { CheckInboxComponent } from './components/check-inbox/check-inbox.component';
 import { AcceptTermsComponent } from './components/accept-terms/accept-terms.component';
@@ -39,6 +40,7 @@ import { AcceptTermsComponent } from './components/accept-terms/accept-terms.com
   imports: [
     CommonModule,
     SharedModule,
+    AccountDeletionComponent,
     NgxsModule.forFeature([AuthState]),
     // Cloudflare's bot check on sign-up and forgot-password
     TurnstileComponent,

@@ -1,0 +1,257 @@
+<a class="op-back" routerLink="/operator/organizations" [queryParams]="backParams" data-test="back">
+  <i class="material-icons" aria-hidden="true">chevron_left</i>
+  <span>All organizations</span>
+</a>
+
+@if (notFound) {
+  <div class="op-empty" data-test="not-found">
+    <p class="mb-1">No organization with this id</p>
+    <p class="text-muted mb-0">It may have been typed wrong. Search for it in the list of organizations.</p>
+  </div>
+}
+
+@if (loadError) {
+  <div class="alert alert-danger d-flex align-items-center">
+    <span class="flex-1">{{ loadError }}</span>
+    <button type="button" class="btn btn-sm btn-link p-0" (click)="reload()">Try again</button>
+  </div>
+}
+
+@if (organization; as org) {
+  <header class="op-detail-header">
+    <h5 class="font-serif mb-1">{{ org.name }}</h5>
+    <p class="op-address op-mono text-muted mb-0">
+      <span>/orgs/{{ org.slug }}</span>
+      <span class="op-dot" aria-hidden="true">·</span>
+      <span class="op-status" [ngClass]="'op-status-' + org.status" data-test="status">{{ org.status }}</span>
+      @if (org.isDefault) {
+        <span class="op-dot" aria-hidden="true">·</span>
+        <span>default</span>
+      }
+    </p>
+  </header>
+  <div class="op-detail-grid">
+    <section class="card op-panel" aria-labelledby="opFacts">
+      <h6 id="opFacts" class="op-panel-title">Organization</h6>
+      <dl class="op-facts">
+        <div class="op-fact">
+          <dt>Plan</dt>
+          <dd data-test="plan">
+            {{ org.plan.name }}
+            @if (org.plan.code !== org.planCode) {
+              <span class="op-muted">, {{ planNames[org.planCode] }} lapsed</span>
+            }
+          </dd>
+        </div>
+        <div class="op-fact">
+          <dt>Owner</dt>
+          <dd>
+            @if (org.owner) {
+              <span class="d-block">{{ org.owner.name }}</span>
+              <span class="op-muted op-small">{{ org.owner.email }}</span>
+            } @else {
+              <span class="op-muted">No owner</span>
+            }
+          </dd>
+        </div>
+        <div class="op-fact">
+          <dt>Members</dt>
+          <dd class="op-mono">{{ org.membersCount | number }}</dd>
+        </div>
+        <div class="op-fact">
+          <dt>Projects</dt>
+          <dd class="op-mono" data-test="projects">{{ org.projectsCount | number }}</dd>
+        </div>
+        <div class="op-fact">
+          <dt>Created</dt>
+          <dd class="op-mono">{{ org.date.created | date: 'd MMM y' }}</dd>
+        </div>
+        <div class="op-fact">
+          <dt>Id</dt>
+          <dd class="op-mono op-id">{{ org.id }}</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="card op-panel" aria-labelledby="opUsage" data-test="usage">
+      <h6 id="opUsage" class="op-panel-title">{{ org.plan.name }} plan, used now</h6>
+      <div class="op-meter" data-test="usage-seats">
+        <span class="op-meter-label">Seats</span>
+        @if (org.usage.seats.included !== null) {
+          <progress
+            class="op-meter-bar"
+            [class.op-meter-full]="isFull(org.usage.seats.used, org.usage.seats.included)"
+            aria-label="Seats used"
+            [max]="org.usage.seats.included"
+            [value]="usageMeterValue(org.usage.seats.used, org.usage.seats.included)"
+            [attr.aria-valuetext]="usageFigure(org.usage.seats.used, org.usage.seats.included)"
+          ></progress>
+        } @else {
+          <span></span>
+        }
+        <span class="op-meter-figure op-mono">{{ usageFigure(org.usage.seats.used, org.usage.seats.included) }}</span>
+      </div>
+      <div class="op-meter" data-test="usage-strings">
+        <span class="op-meter-label">Strings</span>
+        @if (org.usage.strings.limit !== null) {
+          <progress
+            class="op-meter-bar"
+            [class.op-meter-full]="isFull(org.usage.strings.used, org.usage.strings.limit)"
+            aria-label="Strings used"
+            [max]="org.usage.strings.limit"
+            [value]="usageMeterValue(org.usage.strings.used, org.usage.strings.limit)"
+            [attr.aria-valuetext]="usageFigure(org.usage.strings.used, org.usage.strings.limit)"
+          ></progress>
+        } @else {
+          <span></span>
+        }
+        <span class="op-meter-figure op-mono">{{ usageFigure(org.usage.strings.used, org.usage.strings.limit) }}</span>
+      </div>
+      <p class="op-note text-muted">Counted now. Seats are the members plus everyone with a pending invite.</p>
+    </section>
+  </div>
+  @if (errorMessage) {
+    <div class="alert alert-danger" data-test="action-error">{{ errorMessage }}</div>
+  }
+  @if (org.billingCancellation && billingUnsettled(org.billingCancellation.status)) {
+    <section class="op-notice" data-test="billing-notice">
+      <h6 class="op-panel-title">
+        {{ org.billingCancellation.status === 'failed' ? 'The billing cancellation failed' : 'The billing cancellation is pending' }}
+      </h6>
+      <p class="op-note mt-0">
+        The subscription is cancelled after the deletion, with retries.
+        {{
+          org.billingCancellation.status === 'failed' ? 'The automatic retries stopped: an operator has to try again.' : 'It is still being tried.'
+        }}
+      </p>
+      <dl class="op-facts op-notice-facts">
+        <div class="op-fact">
+          <dt>Attempts</dt>
+          <dd class="op-mono" data-test="billing-attempts">{{ org.billingCancellation.attempts | number }}</dd>
+        </div>
+        <div class="op-fact">
+          <dt>Last try</dt>
+          <dd class="op-mono">{{ org.billingCancellation.date.modified | date: 'd MMM y, HH:mm' }}</dd>
+        </div>
+        @if (org.billingCancellation.lastError) {
+          <div class="op-fact">
+            <dt>Last error</dt>
+            <dd class="op-mono op-error" data-test="billing-error">{{ org.billingCancellation.lastError }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+  @for (kind of actions; track kind) {
+    <section class="card op-panel op-action" [class.op-danger]="copy[kind].danger" [attr.data-test]="'action-' + kind">
+      <h6 class="op-panel-title">{{ copy[kind].title }}</h6>
+      <p class="op-note text-muted mt-0 mb-3">
+        @switch (kind) {
+          @case ('retryBilling') {
+            Asks the billing provider to cancel the subscription again now.
+          }
+          @case ('suspend') {
+            Its members and API keys lose access to it and its projects at once, until an operator restores it. Nothing is deleted.
+          }
+          @case ('restore') {
+            Its members and API keys get their access back at once.
+          }
+          @case ('release') {
+            Its address <span class="op-mono">/orgs/{{ org.slug }}</span> becomes free for a new organization. The deleted record keeps a generated
+            one.
+          }
+        }
+      </p>
+      <div class="form-group mb-3">
+        <label class="op-label" [for]="'opReason-' + kind">Reason</label>
+        <textarea
+          [id]="'opReason-' + kind"
+          class="form-control"
+          rows="3"
+          [maxlength]="reasonMax"
+          [formControl]="reasons[kind]"
+          [class.is-invalid]="reasons[kind].touched && reasons[kind].invalid"
+          data-test="reason"
+          (input)="confirming === kind && cancel()"
+        ></textarea>
+        <div class="invalid-feedback">3 to 500 characters</div>
+        <small class="form-text text-muted">
+          Kept in the audit log with your email · <span class="op-mono">{{ reasonLength(kind) }} of {{ reasonMax }}</span>
+        </small>
+      </div>
+      @if (confirming !== kind) {
+        <div class="op-confirm">
+          <button
+            type="button"
+            class="btn btn-sm"
+            [ngClass]="copy[kind].danger ? 'btn-outline-danger' : 'btn-primary'"
+            [disabled]="!!busy"
+            data-test="ask"
+            (click)="ask(kind)"
+          >
+            {{ copy[kind].ask }}
+          </button>
+        </div>
+      }
+      @if (confirming === kind) {
+        <div class="op-confirm" role="alert" data-test="confirm">
+          <span>{{ question(kind, org) }}</span>
+          <button
+            type="button"
+            class="btn btn-sm"
+            [ngClass]="copy[kind].danger ? 'btn-danger' : 'btn-primary'"
+            [disabled]="!!busy"
+            data-test="confirm-button"
+            (click)="confirm(kind)"
+          >
+            {{ busy === kind ? 'Sending' : copy[kind].confirm }}
+          </button>
+          <button type="button" class="btn btn-sm btn-link" [disabled]="busy === kind" (click)="cancel()">Cancel</button>
+        </div>
+      }
+    </section>
+  }
+  @if (org.isDefault) {
+    <p class="op-note text-muted" data-test="default-note">
+      The default organization holds every account of this installation, so it is never suspended.
+    </p>
+  }
+  @if (org.status === 'deleted') {
+    <p class="op-note text-muted" data-test="deleted-note">
+      Its owner deleted it. The record stays for the billing history, and it is not restored.
+      @if (released) {
+        Its address was released.
+      }
+    </p>
+  }
+  <div class="op-subtitle d-flex align-items-baseline">
+    <span class="flex-1">Recent operator actions</span>
+    <a class="op-link" routerLink="/operator/audit" [queryParams]="{ organizationId: org.id }">All of them</a>
+  </div>
+  @if (org.audit.length === 0) {
+    <div class="op-empty small text-muted" data-test="audit-empty">No operator action on it yet</div>
+  }
+  @if (org.audit.length > 0) {
+    <div class="card op-list">
+      <table class="op-table">
+        <thead>
+          <tr>
+            <th scope="col">When</th>
+            <th scope="col">Action</th>
+            <th scope="col">Reason</th>
+            <th scope="col" class="d-none d-sm-table-cell">Operator</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of org.audit; track trackById($index, entry)) {
+            <tr data-test="audit">
+              <td class="op-mono op-muted op-nowrap">{{ entry.date.created | date: 'd MMM y, HH:mm' }}</td>
+              <td class="op-mono op-nowrap">{{ auditActionLabel(entry.action) }}</td>
+              <td class="op-reason">{{ entry.reason }}</td>
+              <td class="d-none d-sm-table-cell op-muted">{{ entry.operator.email }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

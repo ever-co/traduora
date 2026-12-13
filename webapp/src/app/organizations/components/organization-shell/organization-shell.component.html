@@ -16,6 +16,9 @@
         @if (!organization.isDefault) {
           <a class="nav-link" routerLink="members" routerLinkActive="active">Members</a>
         }
+        @if (canManage(organization.role) && !organization.isDefault) {
+          <a class="nav-link" routerLink="billing" routerLinkActive="active">Billing</a>
+        }
         @if (canManage(organization.role)) {
           <a class="nav-link" routerLink="settings" routerLinkActive="active">Settings</a>
         }

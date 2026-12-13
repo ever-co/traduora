@@ -1,9 +1,21 @@
 # Traduora SaaS (app.traduora.co): living handover
 
-> **State: P0 and P1 merged; 🔨 P2 isolation code complete on `feat/saas-p2-isolation` (2026-11-27).** P0 branch `feat/saas-multi-tenant`, worktree
-> `E:\Coding\Worktrees\ever-traduora-saas` (EVERPOWER). Brief: homelab
-> `projects/traduora/knowledge/handoffs/HANDOVER-2026-11-26-traduora-saas-app-traduora-co.md`. Design:
-> [`DESIGN.md`](DESIGN.md).
+> **State (2026-11-28, ⏸ paused by the owner):**
+> - **Merged into `develop`:** P0, P1, P2, P3 and P5. They are live on demo.traduora.co and app-dev.traduora.co.
+> - **Open:** P4 (this branch, #678) and P6 (#680).
+> - **Not yet on stage or prod.**
+>
+> **Next step:** P4 #678.
+> 1. Get the in-cluster `ci-builds/ci.yml` run green on the head of `feat/saas-p4-billing`. It was still pending at the pause.
+> 2. Answer any new bot threads.
+> 3. Claim develop on the board, back up the demo SQLite, then squash-merge.
+> 4. Verify demo and app-dev after the roll.
+> 5. Do the claimed Stripe test-mode steps on app-dev (see "P4 Billing" below).
+>
+> P6 #680 comes after P4. Then the cascade develop → stage → main, then P8 and P9.
+>
+> **Brief:** homelab `projects/traduora/knowledge/handoffs/HANDOVER-2026-11-26-traduora-saas-app-traduora-co.md`. Its "Resume here" section has the full steps.
+> **Design:** [`DESIGN.md`](DESIGN.md).
 
 Read this file first when you pick the work up. It says what is done, what is in flight and what comes next. The
 design says how it is built.
@@ -14,11 +26,11 @@ design says how it is built.
 |---|---|---|---|
 | P0 Design | ✅ merged | [#665](https://github.com/ever-co/traduora/pull/665) | `docs/saas/DESIGN.md`; owner questions OD-T1..T14 with defaults in §12; bot findings fixed (an upgrade never widens access) |
 | P1 Organizations | ✅ merged | [#666](https://github.com/ever-co/traduora/pull/666) | Merged as `2a9aa6f`; see "P1 Organizations" below |
-| P2 Isolation | 🔍 in review | [#672](https://github.com/ever-co/traduora/pull/672) | Branch `feat/saas-p2-isolation`; review round 1 fixed; mutation check 66.7 %; see "P2 Isolation" below |
-| P3 Plans and seats | 🔍 in review | [#674](https://github.com/ever-co/traduora/pull/674) (base `feat/saas-p2-isolation`) | Branch `feat/saas-p3-plans`; review round 1 fixed; see "P3 Plans, seats and strings" below |
-| P4 Billing (Stripe test mode) | ⏳ | — | |
-| P5 Accounts and hardening | 🔨 code complete | — | Branch `feat/saas-p5-hardening`; PR by the coordinating session; see "P5 Accounts and hardening" below |
-| P6 Operator console and data rights | ⏳ | — | |
+| P2 Isolation | ✅ merged, live on demo and app-dev | [#672](https://github.com/ever-co/traduora/pull/672) | Mutation check 66.7 %; see "P2 Isolation" below |
+| P3 Plans and seats | ✅ merged, live on demo and app-dev | [#674](https://github.com/ever-co/traduora/pull/674) | See "P3 Plans, seats and strings" below |
+| P4 Billing (Stripe test mode) | 🔍 open, next to merge | [#678](https://github.com/ever-co/traduora/pull/678) | All 40 bot threads and the 8 review findings fixed. Local e2e 505/0, Karma 297. In-cluster CI was pending at the pause. After the merge, the real Checkout through a deployed webhook on app-dev is a claimed step. See "P4 Billing" below |
+| P5 Accounts and hardening | ✅ merged `2c346ca37`, live on demo and app-dev | [#679](https://github.com/ever-co/traduora/pull/679) | See "P5 Accounts and hardening" below |
+| P6 Operator console and data rights | 🔍 open, next to merge | [#680](https://github.com/ever-co/traduora/pull/680) | P4 (`5ff350d`, with develop 0.27.0) merged in (`a656f1b`, `93052ab`), then develop with P4's squash `e430e58` (`3714bd3`, same tree). Item 2 done (`ca2bf66`): the billing module registers `BILLING_CANCELLATION`, so a deleted organization's subscription ends after the commit; `closeIfEmpty` refuses under a live subscription. Round 2: 16 bot threads (`4aaf569`, `c118353`); round 3: 57 threads of CodeRabbit's full review, P4's billing included, and the Ever Works AI notes (`fb7fb0c`, `8d39bdd`, `e44b750`). See "P6 Operator console and data rights" below |
 | P7 Environments (dev, stage, prod) | ✅ live 2026-11-26 23:5xZ | k8s-gitops `54463a2b`, `6378a731`, `7783981f` | `app-dev.traduora.co`, `app-stage.traduora.co` (noindex); prod on nip.io until P8; Postgres `ever_traduora_<env>`; sign-ups off until P1+P2 ship. Runbook: homelab `projects/traduora/knowledge/runbooks/hosted-traduora.md`. Owed: first prod restore drill. Moved to P8: prod Valkey + 2 replicas |
 | P8 Go live | ⏳ | — | Stripe live keys and webhook are a claimed change |
 | P9 Open the sale | ⏳ | — | |
@@ -206,6 +218,8 @@ Fixes after the checklist (rendered in SaaS mode at 1024 px and 390 px):
 | 2026-11-27 | `452225e` | 64 of 96 (the suite passes all 96 as it is, fixtures confirmed) | 66.7 % | ≥ 60 % ✅ |
 | 2026-11-27 | `79fb2ff` (P3) | 64 of 97 (B's `/usage` added; the new check that each usage counts only its own projects passes against the double, as each side asks for its own) | 66.0 % | ≥ 60 % ✅ |
 | 2026-11-28 | P5 branch `feat/saas-p5-hardening` (before and after the review of #679) | 64 of 97 (the suite runs with e-mails confirmed and terms accepted, the SaaS defaults of P5) | 66.0 % | ≥ 60 % ✅ |
+| 2026-11-28 | `db05654` (P4) | 70 of 103 (B's billing routes for A's people, the person in both and A's key; B's billing fields in the snapshot) | 68.0 % | ≥ 60 % ✅ |
+| 2026-11-28 | `b59c133` (P6) | 65 of 98 (B's export, deletion and operator routes added to the routes A is refused; an operator's suspension of B, which fails against the double as the members get in) | 66.3 % | ≥ 60 % ✅ |
 
 What still passes against the double, by design: the checks that do not rest on the organization scope (B's child ids
 through A's own project are scoped by the project id; an API key is tied to its project; invitation tokens are tied to
@@ -556,10 +570,682 @@ tslint, `tsc` and prettier clean. The web app did not change (Karma and `build:p
   after (one more screen).
 - P7/P8 configuration: `TR_TRUST_PROXY` for the real hop count behind Cloudflare tunnel → ingress-nginx (measure it),
   Turnstile keys per environment in OpenBao.
+## P4 Billing (branch `feat/saas-p4-billing`, rebased on `develop` `2c346ca`, P5 merged)
+
+DESIGN §3.6, §3.7, §4.1, §4.5, §5, §7, §10, §12 (OD-T1, T6, T11, T14). Stripe **test mode only**; nothing live was
+touched.
+
+### Done
+
+- **Data** (`api/src/migrations/1795572000000-add-billing.ts`, three engines, re-runnable, with `down`): the P4 columns
+  of `organization` (`stripe_customer_id` with a unique index, `stripe_subscription_id`, `billing_status`,
+  `billing_interval`, `extra_seats`, `trial_ends_at`, `current_period_end`, `past_due_since`, `checkout_session_id`,
+  `checkout_expires_at`, and `checkout_attempt`) and `billing_event` (`id` = Stripe event id, primary key, `type`,
+  `organization_id`, `outcome`, `date_processed`; no foreign key, so the log outlives what it names). P3's
+  `effectivePlan` reads the new fields as they are (`billingStatus`, `pastDueSince`, `extraSeats`).
+- **Roles**: new `organization:ViewBilling` (owner, admin); `ManageBilling` moved from the admins to the **owner only**
+  (DESIGN §3.2: Checkout and the portal are the owner's).
+- **`api/src/billing/`** (`BillingModule`, always loaded; 404 `billing_disabled` without `TR_STRIPE_SECRET_KEY` or
+  outside SaaS mode). The organization reads and writes go through `services/organization/organization-billing.ts`, so
+  the source scan needed no new allowance; billing takes only the organization lock (`readCommittedTransaction`).
+  - `stripe-client.ts`: the official `stripe` 23.2.0 (API version `2026-11-18.endive`). A live key (`sk_live_`/`rk_live_`)
+    is **refused at start** unless `TR_STRIPE_LIVE_MODE=true`; anything that is no secret key is refused too. Webhook
+    events of the other mode are ignored.
+  - **Checkout** (`POST /organizations/:id/billing/checkout`, owner): prices by lookup key (cached 10 minutes),
+    `mode: subscription`, the organization's own customer (made first, idempotency key `traduora-customer-<org>`, so the
+    webhook can tie every event to it), `customer_update.address: auto`, `client_reference_id` and
+    `metadata.organizationId`, `subscription_data.trial_period_days` = `TR_BILLING_TRIAL_DAYS` once per organization
+    (never after a trial or a subscription), `payment_method_collection: always`, `automatic_tax`,
+    `billing_address_collection: required`, the seat line item (quantity N, adjustable 0–1000) or, with no seats asked
+    for, the seat price as an **optional item** (Stripe refuses a line of quantity 0, proven in test mode).
+  - **One Checkout at a time** (reworked in the review, below): read and decided under the organization lock, Stripe
+    called outside it, stored under the lock again only if nothing changed meanwhile (else 409 `checkout_busy` and
+    the new session expired). The stored session is always read from Stripe: `complete` refuses, an open one for the
+    same order is handed out again, one for another order is **expired**; the customer's live Traduora subscriptions
+    are listed on Stripe first. Idempotency key `traduora-checkout-<org>-<attempt>-<hash of every parameter>`
+    (`checkout_attempt` stored); the parameters hold nothing time-dependent (Stripe's 24 h expiry). Refused with 409
+    `subscription_exists` while a live subscription exists.
+  - **Changes** (`PATCH /organizations/:id/billing/subscription`, owner, new, answers `{ pending }`): plan, interval
+    and extra seats of the live subscription (plan price swapped, both items moved to the other interval together, seat
+    item set, added or removed). A **raise** (a higher plan, more seats on the same plan, monthly to yearly) is sent with
+    `proration_behavior: always_invoice` and `payment_behavior: pending_if_incomplete`: invoiced at once, applied only
+    once paid (a declined card leaves the plan as it was, `pending: true`, and the webhook applies it when paid); a
+    decrease keeps `create_prorations` (credited at renewal). A trial keeps running. Needed because **the customer
+    portal cannot update a subscription of several products** (Stripe documents it: such a subscription can only be
+    canceled there).
+  - **Cancellation for P6** (`BillingService.cancelSubscription(organizationId)`): cancels the live subscription at once
+    (no proration, no final invoice) and writes Starter; answers whether there was one. P6's organization deletion
+    calls it before closing the organization.
+  - **Portal** (`POST …/billing/portal`, owner): on the organization's customer, back to `/orgs/<slug>/billing`; the
+    account's default portal configuration (`bpc_1U7FIX…`, shared with the other products, **not changed**) unless
+    `TR_STRIPE_PORTAL_CONFIGURATION`. 409 `billing_account_missing` before the first Checkout.
+  - **Webhook** `POST /api/v1/billing/webhook` (`@Access('webhook')`, in the reviewed list of `access.spec.ts`):
+    `constructEvent` on the raw body with `TR_STRIPE_WEBHOOK_SECRET` (400 on a missing or wrong signature). Handles
+    `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`,
+    `invoice.payment_failed`. The organization is the one whose **customer** it is (`checkout.session.completed`: the
+    `client_reference_id`, and the customer must be its own or the one of the session it opened); the subscription is
+    **read again from Stripe under the organization lock**, so out-of-order events leave the latest state. Plan and
+    seats from the lookup keys only; a subscription without a Traduora plan price changes nothing. The
+    `billing_event` row is inserted in the same transaction (an event recorded already is a no-op, before any Stripe
+    call; a primary-key clash counts as a duplicate only when the event's row exists afterwards, anything else is a 500
+    so Stripe retries). **Customers of no organization** (Gauzy and the other products of the shared account) get 200
+    and are not recorded. A **second live subscription** is canceled at once (`prorate: false`, `invoice_now: false`)
+    and its latest paid invoice **refunded** (idempotent), logged and recorded as `second_subscription_canceled` with
+    `billing_event.detail` saying what was refunded; its own later events change nothing. An invoice's subscription is
+    read from `parent.subscription_details.subscription`, else the top-level `subscription` of older API versions.
+  - State written: `planCode` from the key while the status grants it (`trialing`, `active`, `past_due`, `unpaid`),
+    Starter otherwise (`canceled`, `incomplete*`, `paused`), extra seats likewise; `trial_ends_at` set once and never
+    cleared; `current_period_end` from the items (this API version keeps it per item); `past_due_since` = the time of
+    the event that first showed `past_due`, kept while it stays past due, cleared after. The open Checkout is cleared
+    once a subscription grants the plan.
+  - `GET /organizations/:id/billing` (owner, admin): effective and subscribed plan, status, interval, seats used /
+    included / bought / limit, trial end, past due since and the end of the grace, the next invoice (Stripe's preview,
+    or its date alone), the plans on sale with Stripe's prices, `canManage` (owner), `subscribed`, `portalAvailable`.
+    **No Stripe id is ever sent.**
+- **Raw body without `main.ts`**: `mountBillingWebhookBody` (`api/src/billing/billing-webhook-body.ts`) mounts
+  `express.raw` on the webhook path only. It is called from `addPipesAndFilters` (one line in `app.module.ts`), which
+  runs before Nest registers its JSON parser at `init` in `main.ts` and in every e2e app; the JSON parser then finds the
+  body read (body-parser 2 skips a finished request). `main.ts` is untouched.
+- **Web app** (`webapp/src/app/organizations/billing/`, standalone): `/orgs/:slug/billing` with a Billing tab for the
+  owner and the admins (not on the default organization). Plan card (plan, status line, the seats meter, "25 included ·
+  2 bought", next invoice); for the owner the order card (plan rows with Stripe's prices, Monthly / Annually, extra seats
+  for Small Business, the trial line, the total "plus tax where it applies") with **Continue to Checkout** or **Save
+  changes**, and **Manage billing** (portal). Admins read it only. Back from Checkout it says so, and after a success
+  reads again every 2 s (6 times) until the webhook's subscription shows. The members page's 402 notice ends with "See
+  the plans" (owner, admin), and the plan card links "Plans and billing". Elsewhere the 402 message stays text.
+
+### Seat prices (OD-T11): found, not created
+
+The brief expected `ever_seat_traduora_cloud_small_business_{monthly,annual}` to be missing. Read-only listing of the
+shared account (test mode, "Ever Tech") found the seat prices under the fleet's own scheme instead:
+
+| Lookup key | Price | Amount | Product |
+|---|---|---|---|
+| `seat_ever_traduora_cloud_small_business_monthly` | `price_1UNGBODdBrwbGEirbDlqUFWW` | $5.00 / month | `prod_VO2FvxDAxOU93X` "Ever Traduora Cloud — Business — Additional Employee" |
+| `seat_ever_traduora_cloud_small_business_annual` | `price_1UNGBODdBrwbGEir84OrKmA8` | $60.00 / year | same |
+
+The annual amount is $60 (12 × $5): the pricing spec's add-on rule ("yearly 12× = $60 / $120"), not the plans' 30 %
+rule (`floor(5 × 7/10) × 12` = $36), and the same as the existing Ever Works seat prices. Creating a second pair under
+another key would have split the catalogue that the ever.co sync scripts own, so **P4 created no price** and uses these
+keys (DESIGN §3.7 and OD-T11 updated). Plans: `ever_traduora_cloud_{small_business,enterprise}_{monthly,annual}` exist as
+the brief said ($49 / $408, $499 / $4,188). Stripe Tax is active on the account (`tax.settings` status `active`).
+
+### Stripe test-mode smoke run (2026-11-28)
+
+`TR_STRIPE_SECRET_KEY=sk_test_… npx ts-node scripts/billing-stripe-smoke.ts` (in `api/`; refuses any key that is not
+test mode, prints ids and statuses only, expires what it opens). The sessions are built by the API's own
+`checkoutSessionParams`:
+
+- the six prices found by lookup key, `livemode: false`;
+- customer `cus_Vi7I7XcTh89410` (metadata `smoke_test: true`, left in place);
+- Checkout `cs_test_b05g7HOta7…` Small Business monthly + 3 seats: `open`, `automatic_tax: true`, line items
+  `ever_traduora_cloud_small_business_monthly x1`, `seat_ever_traduora_cloud_small_business_monthly x3`;
+- Checkout `cs_test_a0KpCvjHvw…` Small Business annual, seat offered: `open`;
+- Checkout `cs_test_a09C2XrRKn…` Enterprise monthly: `open`;
+- portal session `bps_1Ugh3vDdBrwbGEirRwHlSx32`: made on the default configuration;
+- the three sessions `expired`;
+- (review round) subscription `sub_1Ugh3xDdBrwbGEirttxCsBEv` paid with `pm_card_visa`: `active`, Small Business + 2
+  seats; fewer seats through the API's `subscriptionUpdate` (`create_prorations`): applied, 1 seat; the upgrade to
+  Enterprise with `pm_card_chargeCustomerFail` (`always_invoice` + `pending_if_incomplete`): status `active`, the
+  plan **still Small Business + 1**, `pending_update` set (Stripe accepts the seat item's removal in a pending update);
+  then canceled and its paid invoice refunded through the API's `refundLatestPayment`: `refunded
+  in_1Ugh3xDdBrwbGEirmDJbSmuP (5900 usd): re_3Ugh3xDdBrwbGEir044Ny6hx`.
+
+The first run (`cs_test_b0zoB0108i…`, `bps_1UgfxLDdBrwbGEirqY7Yo01D`, customer `cus_Vi69yvYoNdZefm`) gave the same
+results for the sessions and the portal.
+
+Also seen in a browser against a local API in SaaS mode with the test key: the hosted page (Stripe serves it on
+`pay.ever.co`) showed "Ever Traduora Cloud — Business, Qty 1" + "Additional Employee, Qty 2", "90 days free", VAT from
+Stripe Tax and "Total due today $0.00"; the annual order showed the seat price under "Add to your order". Nothing was
+paid.
+
+### Real Checkout through the webhook on app-dev (claimed step for the coordinator)
+
+Needs a public URL, so it is left to a claimed change on `app-dev.traduora.co` (`ever-traduora-dev`):
+
+1. **Claim** it on the homelab board (Stripe test-mode webhook endpoint, OpenBao `kv/ever-traduora/dev`, a rollout of
+   `ever-traduora-dev`).
+2. **Webhook endpoint** in Stripe **test mode** (Dashboard → Developers → Webhooks → Add destination, or
+   `POST /v1/webhook_endpoints`):
+   - URL `https://app-dev.traduora.co/api/v1/billing/webhook`;
+   - events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+     `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, and `refund.failed` (added with P6's
+     review: a refund of the backstop that Stripe could not make after all is logged and recorded for the operators);
+   - API version: **pin `2026-11-18.endive`**, the version of the `stripe` package (23.2.0) the API uses. The handler
+     reads only ids from the payload and fetches the subscription itself, and an invoice's subscription is read from
+     either shape (`parent.subscription_details.subscription`, or `subscription` before 2025-03-31), but a pinned
+     version keeps the payloads the same as the API's own calls when the account default moves;
+   - the endpoint gets **every** such event of the shared account (the other products too); Traduora answers them 200
+     and ignores them.
+3. **OpenBao** `kv/ever-traduora/dev` (and the ExternalSecret mapping, if a key is new to it):
+   - `TR_STRIPE_SECRET_KEY` = the account's **test** secret key (`.config/ever-demand/stripe.env`,
+     `STRIPE_SECRET_TEST_KEY`), or better a restricted test key (write: Checkout Sessions, Customers, Customer portal, Subscriptions,
+     **Refunds** (the backstop refunds a second subscription); read: Prices, Invoices, Invoice Payments);
+   - `TR_STRIPE_WEBHOOK_SECRET` = the endpoint's signing secret (`whsec_…`);
+   - optional: `TR_BILLING_TRIAL_DAYS` (90), `TR_BILLING_PAST_DUE_GRACE_DAYS` (14), `TR_STRIPE_PORTAL_CONFIGURATION`.
+   - Never set `TR_STRIPE_LIVE_MODE` before P8. `TR_SAAS_ENABLED=true` is set already on dev.
+4. Roll the deployment through k8s-gitops (the image must include this branch), then check: sign up on app-dev →
+   Billing → Small Business, 2 extra seats → Continue to Checkout → test card `4242 4242 4242 4242`, any future date,
+   any CVC, an address → back on the billing page "Trial until …", seats "25 included · 2 bought"; the Stripe event
+   log shows 200 for each delivery. Then: change the seats on the page; Manage billing → cancel; resend one delivered
+   event from the Dashboard (nothing changes, `billing_event` has it once). The failed payment needs a trial of its
+   own: sign up a **second** organization (the first one used its trial, and a trial is given once), subscribe with
+   `4000 0000 0000 0341`, then "End trial now" on that subscription in the Dashboard: the invoice fails, and its
+   billing page shows the grace.
+5. Release the claim with what was changed.
+
+### Review of #678, round 1 (2026-11-28)
+
+| # | Finding | Fix | Commit |
+|---|---|---|---|
+| 1 | Deleting the last member's account closed a paid organization while Stripe kept charging | `deleteAccountsWithOrganizations` refuses with 422 `subscription_active` ("'Acme' has a paid subscription. Cancel it under Billing, Manage billing, before deleting your account") while a live subscription exists; the web app shows the API's message (and `owner_required`'s); Ever Connect's deletion hold sees it. P6 calls `BillingService.cancelSubscription`. e2e: refused, then deleted once canceled | `c2f61de` |
+| 2 | An upgrade was granted at once and billed at renewal | Raises: `always_invoice` + `pending_if_incomplete`, applied once paid; decreases: `create_prorations`. `PATCH` answers `{ pending }`; the page says the change waits for its invoice. e2e: unpaid upgrade keeps the plan, paid it applies; proven on Stripe test mode too | `d383d79` |
+| 3 | Gaps around a second subscription (stored expiry trusted; the fallback kept the money) | The stored session is always read from Stripe; the customer's live subscriptions are listed before a session; the backstop refunds the second subscription's paid invoice, recorded in `billing_event.detail`. DESIGN §3.7 corrected | `0485ace` |
+| 4 | Stripe calls under the organization lock, long timeouts, no throttle | See "Availability on the shared Stripe account" below | `c9d1f85` |
+| 5 | Any unique-key error counted as a duplicate event | A duplicate only when the event's row exists afterwards; anything else 500 | `63607fe` |
+| 6 | Invoices read only `parent.subscription_details` | Falls back to `invoice.subscription`; endpoint API version pinned in the app-dev steps | `63607fe` |
+| 7 | The Stripe client was made in single-tenant mode (a bad key stopped the boot) | No client outside SaaS mode | `3f5f91f` |
+| 8 | Idempotency keys left parameters out | Keys end with a 16-hex hash of every parameter sent (Checkout: the slug in the URLs, the trial days; customer: name, e-mail) | `34cd702` |
+
+The smoke script now also changes a real test subscription through the API's own functions (`1037023`).
+
+### Availability on the shared Stripe account (review item 4)
+
+Gauzy production bills on the same Stripe account, so Traduora must neither hold its own locks over slow Stripe calls
+nor send Stripe bursts:
+
+- **Checkout** (`checkout`): three steps. Under the lock, read and decide (a live subscription refuses). Outside it, every
+  Stripe call (the stored session, the customer's subscriptions, the customer, the session), each with an idempotency
+  key, so two parallel clicks for one order get the same session. Under the lock again, the session is stored only if
+  the organization did not change meanwhile; otherwise it is expired and the request answers 409 `checkout_busy`. The
+  design's "one Checkout at a time" now rests on the attempt counter checked at the second lock, the idempotency key,
+  and the webhook's backstop, not on a lock held across Stripe.
+- **Subscription change** and **P6 cancellation**: read under the lock, Stripe outside it, Stripe's answer written under
+  the lock again (only if the subscription is still the organization's). Two changes at the same moment both reach
+  Stripe; the last one wins there, and the webhook writes Stripe's final state.
+- **Webhook**: keeps its one subscription read **under** the lock on purpose: it is what makes out-of-order events leave
+  the latest state. That read, and the backstop's cancel and refund, use `timeout: 5 s, maxNetworkRetries: 0`
+  (`LOCKED_CALL`), so the lock is held at most a few seconds; a slow Stripe fails the delivery (500) and Stripe sends it
+  again with its backoff. Every other call: 10 s, one retry (the client's default, was 20 s and two retries).
+- **Throttle** (reworked in review round 2): `BillingThrottleGuard`, a route guard, so it runs after the global
+  `AccessGuard` and counts only callers the access rule let through; key `billing:<route>:<organizationId in lower
+  case>` in the throttler's own storage (P5's, Redis-backed when set). Checkout, the portal and the change
+  `TR_BILLING_THROTTLE_LIMIT` (20) a minute, the billing page `TR_BILLING_READ_THROTTLE_LIMIT` (120) a minute, per
+  organization because the cost is on the shared account whoever sends it; the global per-address limit of P5 still
+  applies before it. Over the limit: 429 with `Retry-After`.
+- **Invoice preview** of `GET /billing`: kept 60 s per organization and subscription state (at most 1,000 entries),
+  dropped when the webhook or a change writes that organization's subscription. Prices were already kept 10 minutes.
+
+### Review of #678, round 2: the bot threads (2026-11-28)
+
+34 open Greptile and CodeRabbit threads, each verified against `7bed204`; all replied to and resolved. Fixed:
+
+- **Grace from the current delinquency**: `past_due_since` is the oldest open invoice of the subscription as Stripe
+  finalized it (read under the lock, 5 s, no retry), so an old event read late never shortens a newer failure's grace;
+  without an open invoice, the first time it was seen past due.
+- **Plan changes**: every recognized plan item counts (one stays, for the plan ordered; the others go); a raise is
+  judged by the bill when Stripe's prices are known (Small Business with 100 seats, $549, is more than Enterprise's
+  $499), monthly to yearly always, the plan rule otherwise; each change has its own idempotency key; the organization
+  is written from a fresh Stripe read under the lock (never an older answer over a newer webhook), also when the change
+  has nothing left to send (a retry after a failed local write).
+- **Checkout**: serialized per organization on SQLite (one connection, so no row lock there); a session that cannot be
+  stored is expired; one stored for an organization closed meanwhile is refused; every page of the customer's
+  subscriptions is checked; Small Business is offered only with its seat price.
+- **Closed organization and refunds**: a subscription (a Checkout paid late) of a deleted organization is canceled and
+  refunded; the backstop marks its cancellation (`cancellation_details.comment`), so a delivery after a failed refund
+  finishes it; a refund is capped at what the payment put toward the invoice, and is not made twice (an earlier refund
+  of that invoice payment is found).
+- **Throttle after access**, key in lower case (above). **Preview cache**: a preview that finishes after an
+  invalidation is not kept.
+- **Web**: requests of a page that was left do nothing (no redirect), a successful read clears a failed one's error,
+  losing the right to read billing hides it, an organization change drops the pending notice, Enterprise is not held
+  by the hidden seats field, and without Stripe's prices no order can be sent (a notice with a retry).
+- **Tests and docs**: the Checkout completed is the one opened, the preview cache test needs one preview, the fake
+  clears a superseded pending change, a unit test asserts no Stripe call inside a transaction, the smoke script cleans
+  up in `finally`; restricted key gets Refunds; the failed-payment check uses a second organization.
+
+Commits `7a8c0e9` (throttle), `9c77658` (API), `0ca83ad` (web), `efa65b8` (smoke script) and this one. Test bar
+after them: API unit 600 of 600 in 62 suites (the 13 formatter suites as before); e2e 37 suites, 505 passed, 10 skipped,
+0 failed (`billing.e2e-spec.ts` 41); mutation check 70 of 103 (68.0 %); Karma 297 of 297; `build:prod`, tslint,
+prettier and `ng lint` on the changed files clean. Fresh Stripe test-mode smoke run: customer `cus_ViAfJ1LnKwNvsC`,
+sessions `cs_test_b0PV3HBlIf…`, `cs_test_a03ZoM667Q…`, `cs_test_a0V88oKt5P…` (`open`, then `expired`), portal
+`bps_1UgkKSDdBrwbGEirQPBpsLW8`, subscription `sub_1UgkKUDdBrwbGEirGh1ErygQ` (`active`, 2 seats → 1 by
+`create_prorations`, the declined upgrade `pending` with the plan unchanged), canceled and refunded with the amount
+cap and the earlier-refund check: `re_3UgkKVDdBrwbGEir2n3RhfEd` (5,900 usd of `in_1UgkKUDdBrwbGEiriJXbjD2y`).
+
+### CI on `7bed204`: a parallel-request flake (2026-11-28)
+
+The in-cluster CI failed one SQLite test, `billing.e2e-spec.ts` › "two clicks and two tabs make one Checkout", with
+`read ECONNRESET` (supertest opening a listener per request; P3 had the same). Fixed as P3's
+`organization-plans.e2e-spec.ts` (`593a02d`): the suite listens once (`app.listen(0, '127.0.0.1')`), every request
+goes there through one keep-alive `http.Agent` (8 sockets), and the parallel Checkouts go through `atOnce`, which fails
+with a clear message when a request gets no answer. Run 3 times in a row locally: 41 of 41 each time. The cancelled
+Postgres job and the jobs still starting were the matrix's fail-fast. `test/e2e-env.ts` now sets `TR_TRUST_PROXY=1`, so
+SaaS-mode suites stop logging the boot error at every app start; the one test about no proxy
+(`accounts-hardening` › "ignores X-Forwarded-For without TR_TRUST_PROXY") clears it itself.
+
+### Rebase on P5 (`2c346ca`, 2026-11-28)
+
+- `app.module.ts`: P5's `AccountsModule` and `applyHttpHardening` kept with `BillingModule` and
+  `mountBillingWebhookBody`. Order in `addPipesAndFilters`: helmet, CORS and trust proxy (P5, no body parser), then the
+  webhook's raw parser, then Nest's JSON parser at `init`: the raw parser still reads the webhook's body first (the
+  signed-event e2e tests prove it).
+- Throttling: counted in P5's shared storage (Redis when set, so across replicas). Since review round 2 the billing
+  limit is a route guard after the access check, and P5's global per-address limit applies to the billing routes too.
+- Migration `1795572000000-add-billing` already comes after P5's `1795565000000`; P5's upgrade test undoes the later
+  migrations itself (kept, the same as P4's change).
+- Test accounts: `signupTestUser` (P5) accepts the current terms and confirms the e-mail; the billing suite uses it.
+- Lockfiles: `stripe@^23.2.0` added to the root `yarn.lock` and to `api/yarn.lock`, the way P5 added its two
+  packages; `yarn install` leaves the root lockfile unchanged.
+- After the rebase: API unit 591 of 591 in 61 suites (the 13 formatter suites as before); e2e 37 suites, 500 passed,
+  10 skipped, 0 failed; mutation check 70 of 103 (68.0 %); Karma 291 of 291; `build:prod`, tslint, prettier and
+  `ng lint` on the changed files clean.
+
+### Deviations from DESIGN.md (DESIGN updated)
+
+- Seat lookup key `seat_ever_traduora_cloud_small_business_*` (the existing one), not `ever_seat_…`; nothing created.
+- `PATCH …/billing/subscription` added: the portal cannot change a subscription of two products.
+- Columns `organization.checkout_attempt` (the attempt counter of §3.7's idempotency key), `billing_event.outcome` and
+  `billing_event.detail` (what the backstop refunded).
+- Checkout no longer holds the organization lock across Stripe (review item 4); 409 `checkout_busy` is new.
+- A raise of the subscription is paid before it applies (`pending_if_incomplete`); `PATCH` answers `{ pending }`.
+- An account deletion that would close an organization with a live subscription answers 422 `subscription_active`.
+- `ManageBilling` is the owner's only; admins get the new `ViewBilling`.
+- Events of customers of no organization are not recorded in `billing_event` (they belong to other products).
+- `organization-upgrade.e2e-spec.ts` undoes every migration after the organizations one before undoing it, so that
+  later phases (this one, P5, P6) can add migrations.
+
+### P4 unslop notes (billing page)
+
+Mode: **polish**. Audit before building: the screens the page joins (the organization shell, P3's plan card on the
+members page) show none of the signs (no gradients, glows, emoji or tracked uppercase; 4 px steps; one accent). Gaps
+for P4: no Billing tab, and the 402 notice named "Upgrade" with nowhere to go.
+
+Direction, P1's kept: orderly, plain-spoken, a little friendly; string catalogues; figures in mono. Moment: the plan
+card, with the one meter in the brand blue and the seat split "25 included · 2 bought" in mono under it. Signature:
+the organization's address in mono, as before.
+
+Checklist after rendering at 800 px and 390 px (local API, SaaS mode, test key): 4 px grid (cards 20 and 24, 16 on
+phones; rows 60; label column 96, 80 on phones, so "Billed" and "Extra seats" line up with the meter); one accent (meter
+fill, selected radio, primary button); the bootstrap custom radio swapped for native radios with `accent-color` so the
+plan and interval choices match; prices and totals in one format (`$49.00`, tabular mono); sentence case, no
+exclamation marks, single sentences without a trailing period, the two-sentence notes keep theirs; the past-due line in
+the danger text tone only (meaning); motion only as 120 ms background and 200 ms meter transitions; no icons added.
+
+### Test results (this machine, SQLite)
+
+After review round 1 (2026-11-28): API unit 544 of 544 in 51 suites; API e2e 36 suites, 469 passed, 10 skipped,
+0 failed (`billing.e2e-spec.ts` 36); isolation 103, mutation check 70 of 103 (68.0 %); Karma 258 of 258; `build:prod`,
+`yarn --cwd api lint`, prettier and `ng lint` on the changed files clean; the smoke run above. Before the review:
+
+- API unit (`--runInBand`): 534 of 534 tests pass in 51 suites (new: `billing-plans.spec.ts`, `stripe-client.spec.ts`,
+  `billing.service.spec.ts` with Stripe mocked, the action table). The 13 `src/formatters/*` suites cannot start on this
+  PC (EPERM), as before.
+- API e2e on SQLite, the whole suite: 36 suites, 461 passed, 10 skipped (the SQLite-only skips, as before), 0 failed. New: `test/billing.e2e-spec.ts` (28: the page for owner, admin and
+  member, Checkout and its refusals, one Checkout for parallel clicks, another order expiring the open session, a
+  missing price, the portal, and through signed events: subscribe, add seats, change seats, upgrade, downgrade, a
+  replay, a failed payment through the grace to Starter and back, an old failure, a foreign customer and a forged
+  Checkout, a non-Traduora subscription, the other mode, a second subscription canceled, cancel, a new subscription
+  after the old one).
+- Isolation suite: 103 tests (B's billing routes for A's owner, admin, member and API key, for the person in both, and
+  B's billing fields in the final snapshot). Mutation check: 70 of 103 fail with the scope removed, 68.0 % (table in P2).
+- `yarn --cwd api lint`, prettier on the changed files: clean. `ng lint`: no finding in the files P4 changed.
+- Web app Karma: 256 of 256 (13 new for the billing page, the members spec now checks the link). `build:prod` succeeds
+  (the organizations chunk is 65.5 kB raw).
+- Postgres 15 and MySQL 5.7: CI only (the migration's `ALTER TABLE … ADD` per engine, the unique index, `FOR NO KEY
+  UPDATE` under the webhook).
+
+### Left
+
+- The real Checkout on app-dev (above), a claimed step.
+- A Traduora-only portal configuration (`TR_STRIPE_PORTAL_CONFIGURATION`), if the default one's features (shared with
+  the other products) are not what Traduora wants: an owner decision, not made here.
+- The 402 message elsewhere (terms, imports, locales) stays text; only the members page links to billing.
+
+## P6 Operator console and data rights (branch `feat/saas-p6-operator`)
+
+DESIGN §3.9, §4.5, §5, §6, §10. From `origin/develop` `feb237b` (P3 merged as #674); on 2026-12-13 P4
+(`feat/saas-p4-billing` at `b6dd3ed`, which carries develop `a401190`, release 0.27.0) was merged in (`a656f1b`), then
+P4's head `5ff350d` (`93052ab`). Merge order P5, P4, P6.
+
+### Done
+
+- **Operators** are the `EverAdminGuard` people (a verified e-mail in `TR_EVER_ADMIN_EMAILS`, else `TR_ADMIN_EMAIL`).
+  The rule is now one function, `isOperatorAccount` (`access/operator-check.ts`), used by `EverInstanceService` and by
+  the new `OperatorCheckService` (`api/src/operator/`). The console needs the operator check without the Ever Platform
+  modules, so the operator module provides `OPERATOR_CHECK` too; where another module provides it (the Ever Platform
+  instance module, whose settings the e2e suites set apart) its answer is used, found by its token
+  (`moduleRef.get(OPERATOR_CHECK, { strict: false, each: true })`). Core code still imports no Ever Platform module
+  (`ever-stats-static.spec.ts`).
+- **Routes** (`api/src/operator/operator.controller.ts`), all `@Access('operator', { enabled: assertSaasEnabled })`:
+  a single-tenant install has none (404 `saas_disabled` before sign-in); everyone but an operator, API keys included,
+  gets 404; signed out 401. On top, `OperatorConsoleGuard` takes only operators the environment names
+  (`TR_EVER_ADMIN_EMAILS`, else `TR_ADMIN_EMAIL`): with neither set there is no operator, not even the built-in
+  fallback address `local.admin@ever.co` that `config.everPlatform.adminEmails` falls back to (review of #680).
+
+  | Route | |
+  |---|---|
+  | `GET /operator/status` | `{ operator: true }`; the web app's probe for the menu entry and the `/operator` guard |
+  | `GET /operator/organizations?q=&status=&page=&limit=` | newest first, 25 a page (at most 100); `q` matches name or slug (case-insensitive), the owner's e-mail, or the exact id; each row has owner, members and projects counts, cached seats and strings |
+  | `GET /operator/organizations/:id` | the row plus the effective plan, seats and strings counted now (P3's `organizationUsage`) and the latest 20 audit rows |
+  | `POST /operator/organizations/:id/suspend`, `…/restore` | a reason of 3 to 500 characters (trimmed); `active` → `suspended` → `active` only, else 409 `organization_status`; the default organization is never suspended (400 `default_organization`) |
+  | `POST /operator/organizations/:id/release-slug` | a deleted organization's slug becomes `deleted-<32 hex of its id>` (a prefix no organization can take, `isAllowedSlug`; a derived slug gets `org-` in front), so the address can be taken again; 409 `organization_status` / `slug_released`; audited `release_slug` |
+  | `POST /operator/organizations/:id/billing-cancellation` | tries a pending or failed subscription cancellation again; 409 `billing_cancellation_none`; audited `retry_billing_cancellation` |
+  | `GET /operator/audit?organizationId=&page=&limit=` | newest first; `organizationId` must be a uuid (400) |
+
+  The list also shows each organization's `billingCancellation` (`pending`, `failed`, `done` or none) and filters
+  `billing=unsettled`; the detail has the whole cancellation row (attempts, last error). The search escapes LIKE
+  wildcards (`ESCAPE '!'`) instead of dropping them.
+
+  The parameter is `:id`, not `:organizationId`: these are not a member's organization routes (`access.spec.ts`).
+- **`operator_audit`** (`migrations/1795867200000-add-operator-audit.ts`, TableSpec, three engines, indexes on
+  `organization_id` and `date_created`; entity `OperatorAudit`): operator id and e-mail as it was, action, organization,
+  reason, `date_created` (set by the service with milliseconds, so rows of one second keep their order). Written with
+  the status change in one `readCommittedTransaction` under `lockOrganization`. No foreign keys: rows outlive the
+  operator's account (e2e).
+- **Suspension takes effect at once**: P2's checks read the status on every request. e2e (`test/operator.e2e-spec.ts`,
+  and the isolation suite through the operator routes): the owner's, a member's and the API key's next request answers
+  403 `organization_suspended`, the project list drops the organization's projects, and after the restore everything
+  works again.
+- **Organization export** `GET /organizations/:organizationId/export` (`organization:ExportOrganization`: owner,
+  admin; SaaS mode only; 404 `saas_disabled` for the default organization, whose members list would be every account).
+  A ZIP archive streamed entry by entry (`utils/zip-writer.ts`): `organization.json` (organization, effective plan,
+  usage, who exported, when, format `ever-traduora-organization-export/1`), `members.json`, and per project
+  `projects/<name>-<id>/project.json` (locales, project members), `terms.json` (context, labels), `labels.json`,
+  `translations/<locale>.json`. `terms.json` is read in pages of 1,000 and streamed as an entry with a data descriptor;
+  `labels.json` also lists the translations each label is on (term, locale). One export of an organization runs at a
+  time (409 `export_running`, per process); the organization's status is read again before each project, and a
+  suspension or deletion meanwhile breaks the download off. The translations come from the project export's own query, now
+  `utils/locale-translations.ts` (the project export uses it too), and its `jsonFlatExporter`, so a locale file is
+  byte for byte the project export's `jsonflat` (e2e). The projects are those the exporting person sees: all of them
+  for an owner or admin where admins see all projects. A failure after the first bytes breaks the download off instead
+  of sending a truncated archive.
+- **Organization deletion** `DELETE /organizations/:organizationId` with `{ slug }` (`organization:DeleteOrganization`,
+  owner; SaaS mode only), `services/organization/organization-deletion.service.ts`:
+  1. the slug must be typed (spaces and case aside; 400 `slug_mismatch`); never the default organization (400
+     `default_organization`);
+  2. one transaction in the global order: the owner's account (`lockAccountRow`) → every project of the organization
+     (`lockProjects`) → `lockOrganization`; the status, the slug and the ownership are checked again under the locks;
+  3. `deleteOrganizationData` (`organization-membership.ts`): the projects (CASCADE: terms, locales, translations and
+     their history, labels, project members, invitations, API keys), the organization's invitations and memberships;
+     the row stays as a `deleted` tombstone with its counters at 0, and the subscription's cancellation is queued in
+     the same transaction (`organization_billing_cancellation`, an outbox row). The owner's project count goes down by
+     the projects deleted, as a project deletion does;
+  4. **after the commit only**, the cancellation is tried (`settleBillingCancellations`, three attempts at 0, 250 and
+     1,000 ms); `done`, or `failed` with the last error for the operators, who retry it from the console. The owner gets
+     204 either way: the deletion happened. (Review of #680: billing ran before the transaction, so a refusal under the
+     locks could follow a cancelled subscription.)
+
+  Project creation now takes the account lock and then the organization's (not the default organization's) and checks
+  under it that the organization is open: a project is never created into an organization being deleted (review of
+  #680). Creation and deletion are rate limited per client address (`TR_ORGANIZATION_CHANGES_LIMIT` per
+  `TR_ORGANIZATION_CHANGES_TTL`, 10 per hour): a tombstone keeps its slug, so a loop would hoard addresses.
+
+  e2e: the other organization's every table is exactly as before, its people and key keep working; the deleted one's
+  former people and key get 404/401; every account stays.
+- **`BillingCancellation`** (`services/organization/billing-cancellation.ts`) is the seam for P4: an interface
+  `cancelForDeletion(organization): Promise<void>`, looked up by the token `BILLING_CANCELLATION`
+  (`moduleRef.get(…, { strict: false })`, the way the access guard finds the operator check), with a no-op default.
+  `BillingModule` registers `{ provide: BILLING_CANCELLATION, useExisting: BillingService }` (`ca2bf66`);
+  `BillingService.cancelForDeletion` runs P4's `cancelSubscription` (at once, no proration, no final invoice, read
+  again under the organization lock) and, with billing off, fails for an organization that still holds a live
+  subscription so that it shows as unsettled. It is called only after the deletion committed, with the `deleted` tombstone (which still holds P4's
+  billing columns); it must be idempotent (it runs again on a retry), do nothing for an organization without a
+  subscription, and throw to say it failed (its message is kept, shortened, for the operators: no key or token in it).
+- **Account deletion for the last admin** (`UserService.deleteAccount(user, choices)`, `services/organization/account-deletion.ts`):
+  - `GET /users/me/deletion`: projects where the person is the last admin while others use them (with those members as
+    candidates), and every non-default organization they own (`onlyMember`, the other members, `projectsCount`).
+  - `DELETE /users/me` takes an optional body: `projectAdmins` (a project member becomes admin), `organizationOwners` (a
+    member becomes owner, the leaver admin then gone), `deleteOrganizations` (an organization they are alone in, its
+    slug typed). Without a body it is exactly as before. Errors: 400 `transfer_invalid` (not the person's to hand over,
+    not a member there), 400 `slug_mismatch`, 403 `organization_suspended` (a suspended organization is not deleted
+    with the account: it stays for the operators), 422 as before.
+  - develop's #668 locking is kept: the account first, then **one** `lockProjectsOf` call over the account's projects
+    and those of the organizations deleted with it (one sorted order), then the hand-overs of project admins, then the
+    admin count (projects deleted with their organization skip it), then P1's `deleteAccountsWithOrganizations`, which
+    now takes `{ newOwners, deleteOrganizations }` and applies them under each organization's lock (checked again
+    there). Every refusal rolls the one transaction back, and the subscriptions of the organizations deleted with the
+    account are cancelled only after the commit (e2e: a hand-over to a stranger, a new owner for an organization not the
+    person's, the last admin of a project elsewhere, each with a deletion chosen, cancel nothing).
+  - Ids in the body must be uuids, and a `null` list is refused (400): both reached the database before.
+  - **A suspended organization keeps the operator's decision** (my call on review item 7): its owner or last member
+    cannot delete their account while it is suspended (403 `organization_suspended`, "<name> is suspended: contact
+    support before deleting your account"), since that would hand it to someone else or close it as `deleted`. Its
+    other members leave as usual; its status stays `suspended`. `GET /users/me/deletion` lists it with
+    `status: 'suspended'`, and the web app explains and offers no submit. This applies to Ever Connect's person
+    deletion too, which goes through the same `deleteAccountsWithOrganizations`.
+- **Isolation suite**: B's export and deletion and the operator routes from A's owner, admin and member (404), the
+  person in both organizations (a member of B) gets neither B's export nor its deletion, and an operator's suspension of
+  B locks B's people and key out while A keeps working, audited.
+- **Web app** (standalone, under `webapp/src/app/operator/**`, `auth/components/account-deletion/`, organization
+  settings): `/operator` list and search, detail with suspend and restore (reason, confirmation), audit log; an
+  "Operator" entry in the app bar menu for operators in SaaS mode (`GET /operator/status`, a 404 means no, never an
+  error toast); the organization settings danger zone (Download export for owner and admin; Delete organization for
+  the owner, never the default organization, slug typed, export offered first); the account-deletion flow built on
+  `GET /users/me/deletion` (a new admin per project, a new owner per organization, the deletion of an organization the
+  person is alone in with its slug typed, then the e-mail confirmation). Error messages for the new codes. Review round
+  1: the billing cancellation notice and its retry, the address release, the billing filter, the list's search kept on
+  the way back, a suspended organization blocking the account deletion, and stale answers dropped after a route change.
+
+- **Review of #680, item 2 (done, `ca2bf66`): every move of an organization to `deleted` either is refused while
+  Stripe still charges it or goes through the billing outbox.** There are two such writes:
+  - `deleteOrganizationData` (the owner's `DELETE /organizations/:id`, and an organization deleted with its owner's
+    account): queues the cancellation in its transaction; after the commit `settleBillingCancellations` calls P4's
+    cancellation (above). Before `ca2bf66` nothing was registered, so the row went `done` without a Stripe call.
+  - `closeIfEmpty` (an account deletion without that choice, Ever Connect's person deletion, a member's removal):
+    refuses with 422 `subscription_active` (`assertNoLiveSubscription`, P4's message, now also naming the deletion
+    with the account) under a live subscription; `deleteAccountsWithOrganizations` checks the same before anything is
+    deleted. It skips an organization already deleted in the same transaction (its cancellation is queued).
+  - `GET /users/me/deletion` says which organization holds a live subscription (`subscribed`); the deletion form says
+    "Its paid subscription is cancelled with it".
+  - Tests that fail without it: billing e2e (the registration is what the deletion finds; the owner's deletion and an
+    account deletion each cancel on Stripe once committed, a refused one cancels nothing; Stripe failing three times
+    leaves the row `failed` and a retry ends it), `cancelForDeletion` units, `organization-closing.spec.ts`.
+- **Merge with P4 and develop 0.27.0 (2026-12-13, `a656f1b`)**: the export by label of develop goes through P6's
+  `localeTranslations` (`labelId`); project creation counts the project with develop's guarded increment (the account
+  lock) before P6's organization lock; `GET /users/me/deletion` is `whilePending` like `DELETE /users/me` (a pending
+  account can delete itself); the `/operator` route also takes the account-ready guard; P6's components use `@if`/`@for`
+  and `ChangeDetectionStrategy.Eager` (Angular 22); P6's e2e sign-ups send the current terms (P5), and an unverified
+  operator now gets P5's 403 `email_not_verified` first (404 still without that requirement).
+- **Review round 2 (CodeRabbit, 16 threads on `faff47d`)**, all answered and resolved:
+
+  | Finding | Fix | Commit |
+  |---|---|---|
+  | The settlement could throw after the commit (outbox read or write failing) | Caught and logged; the row stays open for the operators | `4aaf569` |
+  | Two settlements of one row could turn `done` back into `failed` | Outcome written only while `pending`/`failed`; attempts counted in the database | `4aaf569` |
+  | `terms.json` paged by offset skipped terms after a deletion | Pages through the term ids read at the start | `4aaf569` |
+  | A collision slug of the name "Deleted" (`deleted-…`) failed creation | `collisionSlug`: `org-deleted-<suffix>` | `4aaf569` |
+  | ZipWriter had no `error` listener between writes | One listener for the archive's life; the first error refuses what follows | `4aaf569` |
+  | The export e2e waited 300 ms for the gate | Waits for an `entered` promise; the gate is released in `finally` | `4aaf569` |
+  | `jsonFlatExporter` was quadratic | Develop's version builds the object in one pass already (`Object.fromEntries`) | `a656f1b` |
+  | Operator detail: an earlier visit's action answer or busy state carried over | A visit counter scopes both | `c118353` |
+  | Operator list ignored a later change of its address | Follows `queryParamMap`; its own changes load once | `c118353` |
+  | Organization settings: another organization's export or deletion error showed | Shown only for the organization it was for | `c118353` |
+  | A deleted organization stayed listed when the refresh failed | `RemoveOrganization` drops it first | `c118353` |
+  | The web app suggested `deleted-…` slugs the API refuses | Same rule as the API | `c118353` |
+  | No "Check again" after a refusal of an empty plan | Shown after any refusal | `c118353` |
+  | Cache `GET /operator/status` | Not done: one small request per app bar and per `/operator` navigation; a cache would need clearing on every sign-in and account switch | answered |
+
+  CodeRabbit's "outside diff" finding of the same review (closing an organization left Stripe charging) is item 2.
+- **Review round 3 (CodeRabbit's full review of `321f18f`: 57 threads, 24 of them on P4's billing; the Ever Works AI
+  notes)**, all fixed, answered on their thread and resolved. P4 is merged (`e430e58`, squashed); its code is fixed here
+  and reaches develop with P6. The changes in behaviour:
+  - Billing (`fb7fb0c`): the routes answer 404 `saas_disabled` before sign-in on a single-tenant install; Checkout and a
+    subscription change decide under the organization lock with the role and status of now (an ownership handed over,
+    or a suspension, meanwhile refuses before Stripe); Checkout refuses a live subscription before it reads prices; a
+    replayed Checkout session that was expired is replaced; a failed store never expires a session another request
+    handed out; a change is checked against what Stripe holds afterwards and corrected once (no seat item left billed
+    next to Enterprise); the webhook ends a deleted organization's own subscription without refunding it (only a
+    subscription paid after the deletion is refunded); refunds read every page of payments, a `pending` refund is
+    logged as such, and `refund.failed` is recorded (`refund_failed`) for the operators (the webhook endpoint must send
+    it: added to the app-dev steps above); `paused` and `incomplete` subscriptions keep the plan they buy as
+    `planCode` with Starter's limits (`effectivePlan`), and the page's bought seats are the purchased ones; the throttle
+    key takes a uuid in its canonical form; `TR_BILLING_TRIAL_DAYS` above 730 is refused at start; the smoke script
+    fails on a failed clean-up and checks the declined upgrade.
+  - P6 API (`8d39bdd`): an organization deletion that finds a project it did not lock starts its transaction again (409
+    `projects_changed` after three tries); the deletion plan lists nobody of a suspended organization, and projects carry
+    `organizationStatus`; no project of a suspended organization changes hands (checked again under the organization
+    lock); the choice lists refuse non-objects; Ever Connect's deletion holds a suspended organization instead of
+    failing the request; pending cancellations a process left behind are settled by `BillingCancellationRecovery`
+    (5 minutes old, every 15 minutes, 50 at a time); the operator reason is trimmed before its length is checked;
+    `ZipWriter.finish()` answers every caller the same outcome and `end()` refuses a stream that closed before it.
+  - Web app (`e44b750`): the operator detail drops a read older than an action's answer and shows a failed refresh; the
+    list follows its address without stale typing, recovers a page that no longer exists, hides another query's rows,
+    caps pages at 100,000; a failed operator check (not a 404) opens the page and is asked again when the menu opens;
+    reasons count characters as the API does; the billing page forgets a Checkout return on another organization, keeps
+    unsent choices, keeps the pending notice when the portal fails, formats zero-decimal currencies, and says when
+    Starter's limits apply after the grace; organization settings move on after a deletion even when the page went
+    away, and reset the export progress; the deletion texts no longer promise a finished cancellation.
+- **Review round 4 (CodeRabbit's incremental review of `8f9ef12`: 16 threads)**, 15 fixed, 1 answered:
+  - An account deletion locks every organization it touches (sorted) after the project locks and before any project
+    role changes hands, so a member leaving one of them meanwhile cannot deadlock with it; choices that contradict each
+    other (an organization both handed over and deleted, two owners or two admins for one) answer 400
+    `transfer_invalid`.
+  - The background recovery of cancellations tries only rows still `pending`, and before its first attempt still
+    unchanged since it found them stale: a row another settlement made `failed` (the operators') or is working on is
+    left alone.
+  - The e2e fakes of billing see the commit explicitly (`transactionOpen`: no transaction open on SQLite's one
+    connection) and the account row gone; the export test accepts the UTC day before or after the request; the
+    single-flight test fails at once if the first export answers before its gate; the console unit tests pin the
+    operator list.
+  - Web app: an action's fresh detail clears a failed-read banner; the list's search is cut by characters (never half
+    an emoji); settings that could not be read make the operator check `unknown` (asked again later), not "self-hosted";
+    ISK and UGX amounts are hundredths, as Stripe counts them; a deletion refused for `owner_required` or
+    `projects_changed` says what that means; the conflict messages no longer claim the page is current; the account
+    deletion form says when it holds more than one request takes (100 organizations each way, 500 projects) and checks
+    again.
+  - Not changed: crediting a deleted project to the account that created it (the organization deletion credits its
+    owner, as a project deletion credits whoever deletes it). Traduora does not record who created a project; doing it
+    right needs a column and a migration, with no way to fill it for existing projects. It only moves the per-account
+    project limit (`TR_MAX_PROJECTS_PER_USER`, 100). Left below.
+
+### Deviations from DESIGN.md (DESIGN updated where it names them)
+
+- The tombstone is kept, but **nothing purges it after 30 days** yet: §8 adds no timer, and a purge is a data deletion
+  of its own. See "Needs owner".
+- The deleted organization keeps no members or invitations (DESIGN said only "tombstone"): its people stop seeing it
+  at once and its seats are 0.
+- Export and deletion are SaaS mode only, and the default organization is neither exported (404 `saas_disabled`, as
+  its member routes) nor deleted (400 `default_organization`). An operator never suspends the default organization.
+- Added `GET /operator/status`, `GET /users/me/deletion`, `POST /operator/organizations/:id/release-slug` and
+  `POST /operator/organizations/:id/billing-cancellation`; `GET /operator/organizations/:id` (DESIGN §5 said
+  `GET/POST …/:id`) has no POST: suspend and restore are their own routes.
+- An organization the leaver is alone in and does not choose to delete is closed with its data kept, as P1 did.
+- The ZIP is written by a small writer in `utils/zip-writer.ts` (Node's zlib, no new dependency, so no lockfile change
+  beside P4's). Plain ZIP: an archive that would pass 65,534 entries (0xFFFF reads as "ZIP64" to some tools) or 4 GiB
+  is broken off. CRC-32 by `zlib.crc32` (a JavaScript fallback for Node before 22.2). Checked with Python's `zipfile`
+  and .NET's `ZipFile` on this PC, data descriptors included, and by a reader in `test/zip.ts` that computes CRC-32
+  itself.
+- The export reads project after project without one snapshot transaction (on SQLite a long transaction would hold the
+  only writer): a change during an export may show in part of it.
+- One export per organization at a time is kept in the process: with two replicas, two exports of one organization
+  could run at once (one per pod).
+- Rate limits of organization changes count per client address, as the throttler runs before sign-in; with P5's
+  `TR_TRUST_PROXY` each visitor has their own.
+
+### Mutation check
+
+`yarn --cwd api test:isolation:mutation`, 2026-11-28, P6: **65 of 98 fail with the scope removed (66.3 %)**, target 60 %.
+The suite passes all 98 as it is. Again after review round 1 (`64aac2d`): 65 of 98, 66.3 %.
+
+### Test results (this machine, SQLite)
+
+After the merge with P4 and develop 0.27.0, item 2 and review round 2 (2026-12-13, Node 26.13.1 with
+`--ignore-engines`):
+
+- API `tsc --noEmit`: clean. tslint (`-c tslint.json`) on every API file changed since `faff47d`: clean. Prettier on the
+  changed code files: clean (`docs/*.md` were not prettier-clean on develop either).
+- API unit (`yarn test`): 79 suites, 815 passed, 9 failed in 5 `src/formatters/*` suites (xliff, php, resx, gettext,
+  strings), whose expected output reads the CRLF fixtures this Windows checkout has. `api/src/formatters` and its
+  fixtures are byte-identical to `origin/develop`, so develop fails them the same way here. New: `cancelForDeletion`
+  (4), `organization-closing.spec.ts` (4), the settlement (2 more), `collisionSlug`, the zip stream error.
+- API e2e (`yarn test:e2e`): 43 suites, 41 passed, 1 skipped (`ever-connect-org-links-locks`, not on SQLite), 1 failed:
+  P5's reviewed list of the routes a pending account reaches lacked `GET /users/me/deletion` (made `whilePending` in the
+  merge); fixed, that suite then passed 30 of 30. Tests: 606 passed, 17 skipped. `billing.e2e-spec.ts` has 4 new
+  tests for item 2.
+- Web app: Karma 408 of 408; `ng build --configuration production` succeeds (the operator pages' lazy chunk is 45.0 kB);
+  `ng lint` reports nothing new in the files P6 changes (the findings there are develop's: `prefer-standalone`, `any`).
+- The isolation mutation check was not run again.
+
+After review round 3 (2026-12-13): API `tsc` and tslint on the changed files clean; unit 79 suites, 835 passed, 9
+failed (the same 5 formatter suites as above); e2e 43 suites, 41 passed, 1 skipped, 1 failed (a plan shape the round
+changed, `organizationStatus`; fixed, that suite then 12 of 12); tests 609 passed, 17 skipped. Web app: Karma 425 of
+425, `ng build --configuration production` succeeds (operator chunk 45.7 kB).
+
+Before (2026-11-28):
+
+- API unit (`--runInBand`): 518 of 518 tests pass in 50 suites; after review round 1, 530 of 530. The 13
+  `src/formatters/*` suites cannot start on this PC (EPERM, as before).
+  New: `utils/zip-writer.spec.ts` (7), `operator/operator.spec.ts` (operator check, billing seam, slug confirmation,
+  export names, search pattern, pages).
+- API e2e on SQLite, the whole suite: 38 suites, 460 passed, 10 skipped (the SQLite-only skips), 0 failed; after review
+  round 1, 469 passed, 10 skipped, 0 failed. New: `test/operator.e2e-spec.ts` (14), `test/organization-data.e2e-spec.ts`
+  (11), `test/account-deletion.e2e-spec.ts` (7); the isolation suite 98 (was 97).
+- `test/organization-upgrade.e2e-spec.ts` assumed the organizations migration was the last one; it now undoes the
+  later phases' migrations first and runs them again (P4's and P5's migrations need nothing more there).
+- `yarn --cwd api lint`, `tsc --noEmit` and prettier on the changed files: clean.
+- Web app Karma: 280 of 280 (243 before P6; 37 new: operator service, guard, list, detail, audit, danger zone, account
+  deletion); after review round 1, 298 of 298. `build:prod` succeeds (the operator pages are their own lazy chunk, 49.6
+  kB).
+- Postgres 15 and MySQL 5.7: not run here (CI runs every e2e there). Worth a look in CI: the operator list's
+  `LOWER(…) LIKE` search and `organization.id IN (subquery)` on Postgres uuids, the migration's MySQL index creation.
+
+### P6 unslop notes
+
+Mode: **polish**; P1/P3's direction stays (orderly, plain-spoken; string catalogues; figures and slugs in mono).
+
+- Audit before editing: organization settings had no slop signs. User settings: native `confirm()`/`prompt()` for the
+  account deletion, Title Case headings, spacing by `<br><hr>`, empty scrollbars from `overflow-scroll`. App bar menu:
+  Title Case labels ("Account Settings", "Logout").
+- Moment: the live seats and strings meters on the operator detail page. Signature: `/orgs/<slug>` in mono on every
+  operator row and header.
+- Fixes after the checklist (rendered against a mock API at 1024 px and 390 px): the operator table overflowed at 1024
+  px (Plan shows from 1200 px, the owner column is capped); Bootstrap's `.card` stretched the action button; mono on the
+  header's inner spans (the global `* { font-family }` rule won); a stray space before a comma; `overflow-scroll` →
+  `overflow-auto` on user settings; the account deletion is an in-page flow instead of `confirm()`/`prompt()`.
+- Checklist: 4 px steps, hairlines at 8 %, brand blue only on Save and Restore, the danger tone only on suspend and
+  delete (and the "suspended" status text), figures in mono with tabular digits, sentence case, no emoji, no
+  exclamation marks.
+- Review round 1: a billing cancellation still to settle and a suspended organization in the account deletion are
+  quiet notices (light surface, one hairline, the facts in mono rows), not red alerts. The danger tone marks only
+  meaning ("billing failed", "suspended") and the Suspend and Release address buttons; Retry and Restore take the brand
+  blue as their panel's primary action. Audit actions read as mono lowercase words ("release address", "retry
+  billing"). Contrast raised to 4.5:1 or better on the light notice (SonarCloud).
+- Left as they are (outside P6): the Title Case labels of user settings and the app bar; P1's organization header
+  renders `/orgs/acme` in Ubuntu, not mono, for the same `*` rule.
+
+### Files other lanes also touch
+
+`api/src/app.module.ts` (one import, one line), `api/src/config.ts` (one block, `organizationChanges`),
+`docs/configuration.md` (the `TR_EVER_ADMIN_EMAILS` row now names the console; two rows `TR_ORGANIZATION_CHANGES_*`),
+`api/src/controllers/organization.controller.ts` (one `@Throttle` on create), `api/src/controllers/project.controller.ts`
+(the organization lock at creation), `api/src/services/organization/organization-membership.ts`
+(`deleteAccountsWithOrganizations` and `deleteOrganizationData`, where P4 also edits `closeIfEmpty`), `api/src/services/user.service.ts` (`deleteAccount`, a third constructor parameter
+`ModuleRef`; P5's e-mail change is in `updateUserData`), `api/src/controllers/user.controller.ts` (`GET me/deletion`,
+`DELETE me` body), `api/test/organization-isolation.e2e-spec.ts` (P4 will add billing routes to the same list),
+`webapp/src/app/app.module.ts`, `shared/components/app-bar/*`, `organizations/components/organization-settings/*`,
+`organizations/services/organizations.service.ts`, `organizations/models/organization-errors.ts`,
+`shared/util/api-error.ts`, `auth/services/auth.service.ts`, `auth/stores/auth.state.ts`,
+`auth/components/user-settings/*`, `auth/auth.module.ts`.
+
+### Left
+
+- In-cluster CI (Postgres 15, MySQL 5.7) on the new head; the run of `faff47d` was green.
+- Who created a project is not recorded: a project deleted with its organization is credited to the organization's
+  owner, not to its creator (review round 4). A `project.created_by_id` column would fix it for new projects.
+- The tombstone purge (Needs owner).
+- After the merge: a real organization deletion with a test-mode subscription on app-dev (with P4's claimed Stripe
+  steps), to see the cancellation on Stripe's side.
 
 ## Needs owner
 
 The build goes on with the defaults of `DESIGN.md` §12 (OD-T1 … OD-T14). Nothing blocks yet.
+
+- **OD-T11, live seat prices (P4):** `seat_ever_traduora_cloud_small_business_{monthly,annual}` exist in **test** mode
+  ($5 / $60). Live mode was not looked at (no live call allowed); before P8 confirm they exist live with the same keys
+  and amounts, or create them there (a claimed change in the ever.co catalogue sync).
+- **Customer portal configuration (P4):** Traduora uses the account's default configuration, shared with the other
+  products. A configuration of its own (cancellation reasons, which invoices show) is optional.
 
 Decisions taken with a default, to confirm:
 
@@ -570,6 +1256,13 @@ Decisions taken with a default, to confirm:
   inside an AGPL image, as in Ever Rec; a licence for the published texts would settle that.
 - **Turnstile keys** per environment (a Cloudflare widget for the app hosts) go into OpenBao with P7/P8; until then the
   bot check is off there.
+- **Deleted organizations are kept as tombstones with no purge (P6):** DESIGN §3.9 says 30 days for billing records.
+  Nothing deletes the row after that yet; it holds the name, the slug (so nobody takes the address meanwhile), the plan
+  and P4's billing columns, no members and no data. A purge is a data deletion of its own (a job and its claim), so it
+  waits for the owner's word on the period and on what billing needs to keep.
+- **What an operator may do (P6):** list, search, see, suspend and restore, always with a reason that the audit log
+  keeps. Operators cannot export or delete an organization, and cannot suspend the default organization; ask if
+  support needs more.
 
 - **What a 402 `plan_limit_reached` shows (P3 review):** always `resource` and `limit` ("Your plan allows 15 members").
   `used` and the effective `plan` only to a caller who may read `/usage` in that organization (owner, admin). An editor,

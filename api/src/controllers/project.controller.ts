@@ -140,6 +140,9 @@ export default class ProjectController {
       if (!counted.affected) {
         throw new TooManyRequestsException('Too many projects for a single user, please contact support to request a limit increase');
       }
+      // Then the organization, which its deletion holds while it deletes the projects: a project is never created into
+      // an organization being deleted
+      await this.projects.lockOrganizationForNewProject(tx, organizationId, user.id);
 
       let project = this.projects.build(fields, organizationId);
       project = await tx.save(project);

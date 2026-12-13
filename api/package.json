@@ -1,6 +1,6 @@
 {
   "name": "@ever-traduora/api",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "license": "AGPL-3.0-only",
   "homepage": "https://traduora.co",
   "repository": {
@@ -83,6 +83,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "strings-file": "^0.0.5",
+    "stripe": "^23.3.0",
     "swagger-ui-express": "^5.0.1",
     "typeorm": "^0.3.31",
     "xliff": "^6.5.3",
