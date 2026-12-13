@@ -222,13 +222,17 @@ OD-T1 default: Traduora bills its own organizations.
 - **Organization export** (owner/admin): a zip with every project's terms and translations (JSON, one file per locale), labels, members and plan. It is built on the fly from the existing export code.
 - **Organization deletion** (owner only, confirmed by typing the slug):
   1. Cancel the subscription (P6: queued in the deletion's transaction and tried after it commits, with retries; a
-     failed one waits for an operator).
+     failed one waits for an operator). The billing module registers the cancellation (`BILLING_CANCELLATION`, P4's
+     `BillingService.cancelSubscription`: at once, no proration, no final invoice).
   2. Delete the projects (CASCADE).
   3. Mark the organization `deleted` and keep a tombstone row 30 days for billing records (P6 keeps it; the purge after
      30 days is not built yet, see HANDOVER).
 - **Account deletion for the last admin** (`DELETE /users/me`, blocked today):
   - a shared project offers to transfer the project admin role to another member;
   - an organization the person owns offers to transfer ownership, or to delete the organization when they are its only member.
+  - An organization is never closed (`deleted` without the deletion above, when its last member goes) while it holds a
+    live subscription: that answers 422 `subscription_active`, so the subscription is cancelled first or the
+    organization is deleted, which cancels it.
 
 ## 4. Data model
 

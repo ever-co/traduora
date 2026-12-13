@@ -30,7 +30,7 @@ design says how it is built.
 | P3 Plans and seats | ✅ merged, live on demo and app-dev | [#674](https://github.com/ever-co/traduora/pull/674) | See "P3 Plans, seats and strings" below |
 | P4 Billing (Stripe test mode) | 🔍 open, next to merge | [#678](https://github.com/ever-co/traduora/pull/678) | All 40 bot threads and the 8 review findings fixed. Local e2e 505/0, Karma 297. In-cluster CI was pending at the pause. After the merge, the real Checkout through a deployed webhook on app-dev is a claimed step. See "P4 Billing" below |
 | P5 Accounts and hardening | ✅ merged `2c346ca37`, live on demo and app-dev | [#679](https://github.com/ever-co/traduora/pull/679) | See "P5 Accounts and hardening" below |
-| P6 Operator console and data rights | 🔍 open, after P4 | [#680](https://github.com/ever-co/traduora/pull/680) | Review round 1 fixed. Needs a rebase on P4, then item 2: every move to `deleted` is refused by P4's guard or goes through the billing outbox |
+| P6 Operator console and data rights | 🔍 open, after P4 | [#680](https://github.com/ever-co/traduora/pull/680) | P4 (`5ff350d`, with develop 0.27.0) merged in (`a656f1b`, `93052ab`). Item 2 done (`ca2bf66`): the billing module registers `BILLING_CANCELLATION`, so a deleted organization's subscription ends after the commit; `closeIfEmpty` refuses under a live subscription. The 16 open bot threads fixed or answered (`4aaf569`, `c118353`). See "P6 Operator console and data rights" below |
 | P7 Environments (dev, stage, prod) | ✅ live 2026-11-26 23:5xZ | k8s-gitops `54463a2b`, `6378a731`, `7783981f` | `app-dev.traduora.co`, `app-stage.traduora.co` (noindex); prod on nip.io until P8; Postgres `ever_traduora_<env>`; sign-ups off until P1+P2 ship. Runbook: homelab `projects/traduora/knowledge/runbooks/hosted-traduora.md`. Owed: first prod restore drill. Moved to P8: prod Valkey + 2 replicas |
 | P8 Go live | ⏳ | — | Stripe live keys and webhook are a claimed change |
 | P9 Open the sale | ⏳ | — | |
@@ -903,8 +903,9 @@ After review round 1 (2026-11-28): API unit 544 of 544 in 51 suites; API e2e 36 
 
 ## P6 Operator console and data rights (branch `feat/saas-p6-operator`)
 
-DESIGN §3.9, §4.5, §5, §6, §10. From `origin/develop` `feb237b` (P3 merged as #674). Lane worktree
-`E:\Coding\Worktrees\ever-traduora-p6`. Runs beside P4 (billing) and P5 (hardening); merge order P5, P4, P6.
+DESIGN §3.9, §4.5, §5, §6, §10. From `origin/develop` `feb237b` (P3 merged as #674); on 2026-12-13 P4
+(`feat/saas-p4-billing` at `b6dd3ed`, which carries develop `a401190`, release 0.27.0) was merged in (`a656f1b`), then
+P4's head `5ff350d` (`93052ab`). Merge order P5, P4, P6.
 
 ### Done
 
@@ -984,8 +985,10 @@ DESIGN §3.9, §4.5, §5, §6, §10. From `origin/develop` `feb237b` (P3 merged 
 - **`BillingCancellation`** (`services/organization/billing-cancellation.ts`) is the seam for P4: an interface
   `cancelForDeletion(organization): Promise<void>`, looked up by the token `BILLING_CANCELLATION`
   (`moduleRef.get(…, { strict: false })`, the way the access guard finds the operator check), with a no-op default.
-  **P4 registers `{ provide: BILLING_CANCELLATION, useExisting: <its billing service> }` in its module**; nothing else
-  changes here. It is called only after the deletion committed, with the `deleted` tombstone (which still holds P4's
+  `BillingModule` registers `{ provide: BILLING_CANCELLATION, useExisting: BillingService }` (`ca2bf66`);
+  `BillingService.cancelForDeletion` runs P4's `cancelSubscription` (at once, no proration, no final invoice, read
+  again under the organization lock) and, with billing off, fails for an organization that still holds a live
+  subscription so that it shows as unsettled. It is called only after the deletion committed, with the `deleted` tombstone (which still holds P4's
   billing columns); it must be idempotent (it runs again on a retry), do nothing for an organization without a
   subscription, and throw to say it failed (its message is kept, shortened, for the operators: no key or token in it).
 - **Account deletion for the last admin** (`UserService.deleteAccount(user, choices)`, `services/organization/account-deletion.ts`):
@@ -1023,12 +1026,46 @@ DESIGN §3.9, §4.5, §5, §6, §10. From `origin/develop` `feb237b` (P3 merged 
   1: the billing cancellation notice and its retry, the address release, the billing filter, the list's search kept on
   the way back, a suspended organization blocking the account deletion, and stale answers dropped after a route change.
 
-- **TODO before P6 merges (review of #680, item 2), once P4 (#678) is in:** rebase and make sure every move of an
-  organization to `deleted` either is refused by P4's guard (422 `subscription_active`) or goes through the billing
-  seam after its commit (`queueBillingCancellation` in the transaction, `settleBillingCancellations` after it). The
-  paths: `closeIfEmpty` (an account deletion without a body, a member removing themselves or being removed, Ever
-  Connect's person deletion) and `deleteOrganizationData` (already queued). `closeIfEmpty`'s billing logic is P4's
-  to change first, so it is untouched here.
+- **Review of #680, item 2 (done, `ca2bf66`): every move of an organization to `deleted` either is refused while
+  Stripe still charges it or goes through the billing outbox.** There are two such writes:
+  - `deleteOrganizationData` (the owner's `DELETE /organizations/:id`, and an organization deleted with its owner's
+    account): queues the cancellation in its transaction; after the commit `settleBillingCancellations` calls P4's
+    cancellation (above). Before `ca2bf66` nothing was registered, so the row went `done` without a Stripe call.
+  - `closeIfEmpty` (an account deletion without that choice, Ever Connect's person deletion, a member's removal):
+    refuses with 422 `subscription_active` (`assertNoLiveSubscription`, P4's message, now also naming the deletion
+    with the account) under a live subscription; `deleteAccountsWithOrganizations` checks the same before anything is
+    deleted. It skips an organization already deleted in the same transaction (its cancellation is queued).
+  - `GET /users/me/deletion` says which organization holds a live subscription (`subscribed`); the deletion form says
+    "Its paid subscription is cancelled with it".
+  - Tests that fail without it: billing e2e (the registration is what the deletion finds; the owner's deletion and an
+    account deletion each cancel on Stripe once committed, a refused one cancels nothing; Stripe failing three times
+    leaves the row `failed` and a retry ends it), `cancelForDeletion` units, `organization-closing.spec.ts`.
+- **Merge with P4 and develop 0.27.0 (2026-12-13, `a656f1b`)**: the export by label of develop goes through P6's
+  `localeTranslations` (`labelId`); project creation counts the project with develop's guarded increment (the account
+  lock) before P6's organization lock; `GET /users/me/deletion` is `whilePending` like `DELETE /users/me` (a pending
+  account can delete itself); the `/operator` route also takes the account-ready guard; P6's components use `@if`/`@for`
+  and `ChangeDetectionStrategy.Eager` (Angular 22); P6's e2e sign-ups send the current terms (P5), and an unverified
+  operator now gets P5's 403 `email_not_verified` first (404 still without that requirement).
+- **Review round 2 (CodeRabbit, 16 threads on `faff47d`)**, all answered and resolved:
+
+  | Finding | Fix | Commit |
+  |---|---|---|
+  | The settlement could throw after the commit (outbox read or write failing) | Caught and logged; the row stays open for the operators | `4aaf569` |
+  | Two settlements of one row could turn `done` back into `failed` | Outcome written only while `pending`/`failed`; attempts counted in the database | `4aaf569` |
+  | `terms.json` paged by offset skipped terms after a deletion | Pages through the term ids read at the start | `4aaf569` |
+  | A collision slug of the name "Deleted" (`deleted-…`) failed creation | `collisionSlug`: `org-deleted-<suffix>` | `4aaf569` |
+  | ZipWriter had no `error` listener between writes | One listener for the archive's life; the first error refuses what follows | `4aaf569` |
+  | The export e2e waited 300 ms for the gate | Waits for an `entered` promise; the gate is released in `finally` | `4aaf569` |
+  | `jsonFlatExporter` was quadratic | Develop's version builds the object in one pass already (`Object.fromEntries`) | `a656f1b` |
+  | Operator detail: an earlier visit's action answer or busy state carried over | A visit counter scopes both | `c118353` |
+  | Operator list ignored a later change of its address | Follows `queryParamMap`; its own changes load once | `c118353` |
+  | Organization settings: another organization's export or deletion error showed | Shown only for the organization it was for | `c118353` |
+  | A deleted organization stayed listed when the refresh failed | `RemoveOrganization` drops it first | `c118353` |
+  | The web app suggested `deleted-…` slugs the API refuses | Same rule as the API | `c118353` |
+  | No "Check again" after a refusal of an empty plan | Shown after any refusal | `c118353` |
+  | Cache `GET /operator/status` | Not done: one small request per app bar and per `/operator` navigation; a cache would need clearing on every sign-in and account switch | answered |
+
+  CodeRabbit's "outside diff" finding of the same review (closing an organization left Stripe charging) is item 2.
 
 ### Deviations from DESIGN.md (DESIGN updated where it names them)
 
@@ -1060,6 +1097,25 @@ DESIGN §3.9, §4.5, §5, §6, §10. From `origin/develop` `feb237b` (P3 merged 
 The suite passes all 98 as it is. Again after review round 1 (`64aac2d`): 65 of 98, 66.3 %.
 
 ### Test results (this machine, SQLite)
+
+After the merge with P4 and develop 0.27.0, item 2 and review round 2 (2026-12-13, Node 26.13.1 with
+`--ignore-engines`):
+
+- API `tsc --noEmit`: clean. tslint (`-c tslint.json`) on every API file changed since `faff47d`: clean. Prettier on the
+  changed code files: clean (`docs/*.md` were not prettier-clean on develop either).
+- API unit (`yarn test`): 79 suites, 815 passed, 9 failed in 5 `src/formatters/*` suites (xliff, php, resx, gettext,
+  strings), whose expected output reads the CRLF fixtures this Windows checkout has. `api/src/formatters` and its
+  fixtures are byte-identical to `origin/develop`, so develop fails them the same way here. New: `cancelForDeletion`
+  (4), `organization-closing.spec.ts` (4), the settlement (2 more), `collisionSlug`, the zip stream error.
+- API e2e (`yarn test:e2e`): 43 suites, 41 passed, 1 skipped (`ever-connect-org-links-locks`, not on SQLite), 1 failed:
+  P5's reviewed list of the routes a pending account reaches lacked `GET /users/me/deletion` (made `whilePending` in the
+  merge); fixed, that suite then passed 30 of 30. Tests: 606 passed, 17 skipped. `billing.e2e-spec.ts` has 4 new
+  tests for item 2.
+- Web app: Karma 408 of 408; `ng build --configuration production` succeeds (the operator pages' lazy chunk is 45.0 kB);
+  `ng lint` reports nothing new in the files P6 changes (the findings there are develop's: `prefer-standalone`, `any`).
+- The isolation mutation check was not run again.
+
+Before (2026-11-28):
 
 - API unit (`--runInBand`): 518 of 518 tests pass in 50 suites; after review round 1, 530 of 530. The 13
   `src/formatters/*` suites cannot start on this PC (EPERM, as before).
@@ -1117,10 +1173,10 @@ Mode: **polish**; P1/P3's direction stays (orderly, plain-spoken; string catalog
 
 ### Left
 
-- CI on Postgres 15 and MySQL 5.7.
-- P4: register its `BillingCancellation` (above).
-- After P4 merges: the TODO above (every move to `deleted` refused by P4's guard or through the billing seam).
+- In-cluster CI (Postgres 15, MySQL 5.7) on the new head; the run of `faff47d` was green.
 - The tombstone purge (Needs owner).
+- After the merge: a real organization deletion with a test-mode subscription on app-dev (with P4's claimed Stripe
+  steps), to see the cancellation on Stripe's side.
 
 ## Needs owner
 

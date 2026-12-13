@@ -6,6 +6,19 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
+## next
+
+- Organizations (SaaS mode): an operator console for the installation's operators (`TR_EVER_ADMIN_EMAILS`, else
+  `TR_ADMIN_EMAIL`) lists, searches and opens organizations, suspends and restores them with a reason, releases a
+  deleted organization's address and retries a subscription cancellation that failed; every action goes into an audit
+  log. Owners and admins download an organization's export (one zip with its projects' terms, labels and translations,
+  its members and its plan). The owner deletes the organization by typing its address: its projects go, the
+  organization stays as a closed record, and its paid subscription ends once the deletion is committed. Deleting one's
+  account asks for a new admin of each project and a new owner of each organization that others still use, and
+  deletes the organizations the person is alone in; it refuses (422) to close an organization that still has a paid
+  subscription. A single-tenant install has none of these routes, and `DELETE /api/v1/users/me` without a body works
+  as before
+
 ## 0.27.0
 
 Released 2026-12-12.
