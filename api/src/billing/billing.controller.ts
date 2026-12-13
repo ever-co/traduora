@@ -1,14 +1,19 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOAuth2, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { config } from '../config';
 import { DataSource } from 'typeorm';
 import { Access } from '../access/access.decorator';
+import { isOrganizationActionAllowed, OrganizationAction } from '../domain/organization-actions';
 import { OrganizationException } from '../errors';
 import { billingMembership } from '../services/organization/organization-billing';
+import { assertOrganizationOpen } from '../services/organization/organization-scope';
 import { assertSaasEnabled } from '../services/organization/organization.service';
 import { BillingService } from './billing.service';
 import { BillingThrottle } from './billing-throttle.guard';
 import { BillingRedirectResponse, BillingViewResponse, ChangeSubscriptionRequest, CheckoutRequest, SubscriptionChangeResponse } from './billing.dto';
+
+/** Outside SaaS mode the billing routes answer 404 `saas_disabled` before anyone signs in, as the other SaaS routes */
+const SAAS_ONLY = { enabled: () => assertSaasEnabled() };
 
 /**
  * The billing of an organization (DESIGN §3.7, §5), SaaS mode only: the owner and the admins read it, only the owner
@@ -25,18 +30,18 @@ export default class BillingController {
   ) {}
 
   @BillingThrottle(config.billing.throttle.reads)
-  @Access('organization:ViewBilling')
+  @Access('organization:ViewBilling', SAAS_ONLY)
   @Get()
   @ApiOperation({ summary: "The organization's plan, seats, trial and next invoice (owner, admin)" })
   @ApiResponse({ status: HttpStatus.OK, description: 'Success', type: BillingViewResponse })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Not found' })
   async find(@Req() req, @Param('organizationId') organizationId: string) {
-    const membership = await this.membership(req, organizationId);
+    const membership = await this.membership(req, organizationId, OrganizationAction.ViewBilling);
     return { data: await this.billing.view(membership.organization, membership.role) };
   }
 
   @BillingThrottle(config.billing.throttle.changes)
-  @Access('organization:ManageBilling')
+  @Access('organization:ManageBilling', SAAS_ONLY)
   @Post('checkout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Open a Stripe Checkout for a paid plan (owner)', description: 'The open session is handed out again until it expires.' })
@@ -44,12 +49,12 @@ export default class BillingController {
   @ApiResponse({ status: HttpStatus.CONFLICT, description: 'The organization has a subscription (subscription_exists)' })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Not found, or billing is not set up (billing_disabled)' })
   async checkout(@Req() req, @Param('organizationId') organizationId: string, @Body() payload: CheckoutRequest) {
-    const membership = await this.membership(req, organizationId);
+    const membership = await this.membership(req, organizationId, OrganizationAction.ManageBilling);
     return { data: await this.billing.checkout(membership.organizationId, req.user, payload) };
   }
 
   @BillingThrottle(config.billing.throttle.changes)
-  @Access('organization:ManageBilling')
+  @Access('organization:ManageBilling', SAAS_ONLY)
   @Patch('subscription')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -60,12 +65,12 @@ export default class BillingController {
   @ApiResponse({ status: HttpStatus.CONFLICT, description: 'The organization has no subscription (no_subscription)' })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Not found, or billing is not set up (billing_disabled)' })
   async changeSubscription(@Req() req, @Param('organizationId') organizationId: string, @Body() payload: ChangeSubscriptionRequest) {
-    const membership = await this.membership(req, organizationId);
-    return { data: await this.billing.changeSubscription(membership.organizationId, payload) };
+    const membership = await this.membership(req, organizationId, OrganizationAction.ManageBilling);
+    return { data: await this.billing.changeSubscription(membership.organizationId, req.user, payload) };
   }
 
   @BillingThrottle(config.billing.throttle.changes)
-  @Access('organization:ManageBilling')
+  @Access('organization:ManageBilling', SAAS_ONLY)
   @Post('portal')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Open the Stripe customer portal: payment methods, invoices, cancellation (owner)' })
@@ -73,15 +78,17 @@ export default class BillingController {
   @ApiResponse({ status: HttpStatus.CONFLICT, description: 'No billing account yet (billing_account_missing)' })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Not found, or billing is not set up (billing_disabled)' })
   async portal(@Req() req, @Param('organizationId') organizationId: string) {
-    const membership = await this.membership(req, organizationId);
+    const membership = await this.membership(req, organizationId, OrganizationAction.ManageBilling);
     return { data: await this.billing.portal(membership.organization) };
   }
 
   /**
    * The caller's membership, which the access guard checked already for the route's action; read again for the role and
-   * the organization as they are now.
+   * the organization as they are now, and checked again on them: an organization suspended meanwhile refuses (403
+   * `organization_suspended`), and so does an owner who handed the ownership over meanwhile (the role of now). Checkout
+   * and the subscription change check the role once more under the organization's lock, before Stripe.
    */
-  private async membership(req: { user?: { id?: string } }, organizationId: string) {
+  private async membership(req: { user?: { id?: string } }, organizationId: string, action: OrganizationAction) {
     assertSaasEnabled();
     const membership = await billingMembership(this.dataSource.manager, organizationId, req.user?.id);
     if (!membership?.organization) {
@@ -89,6 +96,10 @@ export default class BillingController {
     }
     if (membership.organization.isDefault) {
       throw new OrganizationException(HttpStatus.NOT_FOUND, 'saas_disabled', 'Organizations are not enabled on this installation');
+    }
+    assertOrganizationOpen(membership.organization, 'organization not found');
+    if (!isOrganizationActionAllowed(membership.role, action)) {
+      throw new ForbiddenException('you are not authorized to perform this action');
     }
     return membership;
   }

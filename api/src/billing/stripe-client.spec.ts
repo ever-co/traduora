@@ -39,4 +39,16 @@ describe('the Stripe key', () => {
     expect(() => stripeClientFor({ saasEnabled: true, billing: { stripeSecretKey: 'sk_live_abc', stripeLiveMode: false } })).toThrow();
     expect(stripeClientFor({ saasEnabled: true, billing: { stripeSecretKey: 'sk_test_abc', stripeLiveMode: false } })).not.toBeNull();
   });
+
+  it('refuses at start a trial longer than Stripe Checkout gives, and keeps 0 as no trial', () => {
+    const billing = (trialDays: number) => ({ saasEnabled: true, billing: { stripeSecretKey: 'sk_test_abc', stripeLiveMode: false, trialDays } });
+    for (const trialDays of [0, 90, 730]) {
+      expect(stripeClientFor(billing(trialDays))).not.toBeNull();
+    }
+    for (const trialDays of [731, -1, 1.5, Number.NaN]) {
+      expect(() => stripeClientFor(billing(trialDays))).toThrow('TR_BILLING_TRIAL_DAYS');
+    }
+    // Billing off: nothing is checked
+    expect(stripeClientFor({ saasEnabled: true, billing: { stripeSecretKey: '', stripeLiveMode: false, trialDays: 9999 } })).toBeNull();
+  });
 });

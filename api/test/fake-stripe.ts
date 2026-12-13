@@ -29,6 +29,8 @@ const priceOf = (lookupKey: string) => ({
   active: true,
   unit_amount: AMOUNTS[lookupKey] ?? null,
   currency: 'usd',
+  // As Stripe's recurring prices: the billing compares bills per year from it
+  recurring: { interval: lookupKey.endsWith('_annual') ? 'year' : 'month' },
 });
 
 export interface FakeSubscriptionSpec {
@@ -86,6 +88,10 @@ export class FakeStripe {
   readonly refundsMade: any[] = [];
   /** How many of the next `subscriptions.cancel` calls fail (Stripe unreachable): the subscription stays as it is */
   failCancels = 0;
+  /** Runs when a `subscriptions.cancel` reaches Stripe, before it is applied (to see what the database holds then) */
+  onCancel: ((subscriptionId: string) => Promise<void>) | undefined;
+  /** What `checkout.sessions.create` first answered per idempotency key: Stripe answers a repeated key with it again */
+  private readonly sessionsByKey = new Map<string, any>();
 
   private record(method: string, ...args: any[]) {
     this.calls.push({ method, args });
@@ -129,6 +135,12 @@ export class FakeStripe {
     sessions: {
       create: async (params: any, options?: any) => {
         this.record('checkout.sessions.create', params, options);
+        const key = options?.idempotencyKey;
+        const first = key ? this.sessionsByKey.get(key) : undefined;
+        if (first) {
+          // The response of the first request, as it was then (the session may have been expired since)
+          return { ...JSON.parse(JSON.stringify(first)), lastResponse: { headers: { 'idempotent-replayed': 'true' } } };
+        }
         const id = nextId('cs_test');
         const session = {
           id,
@@ -143,7 +155,10 @@ export class FakeStripe {
           subscription: null,
         };
         this.sessionsById.set(id, session);
-        return session;
+        if (key) {
+          this.sessionsByKey.set(key, JSON.parse(JSON.stringify(session)));
+        }
+        return { ...session, lastResponse: { headers: {} } };
       },
       retrieve: async (id: string) => {
         this.record('checkout.sessions.retrieve', id);
@@ -239,6 +254,7 @@ export class FakeStripe {
     },
     cancel: async (id: string, params?: any, options?: any) => {
       this.record('subscriptions.cancel', id, params, options);
+      await this.onCancel?.(id);
       if (this.failCancels > 0) {
         this.failCancels -= 1;
         throw Object.assign(new Error('An error occurred with our connection to Stripe.'), { type: 'StripeConnectionError' });

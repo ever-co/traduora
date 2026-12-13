@@ -35,6 +35,11 @@ describe('BillingThrottleGuard', () => {
 
   it('counts per route and organization, whatever the case of its id', () => {
     expect(billingThrottleKey('checkout', 'ABCDEF12-0000-4000-8000-00000000AAAA')).toBe('billing:checkout:abcdef12-0000-4000-8000-00000000aaaa');
+    // The other forms PostgreSQL reads as the same uuid count as one organization too
+    for (const form of ['abcdef1200004000800000000000aaaa', '{ABCDEF12-0000-4000-8000-00000000AAAA}', 'abcd-ef12-0000-4000-8000-0000-0000-aaaa']) {
+      expect([form, billingThrottleKey('checkout', form)]).toEqual([form, 'billing:checkout:abcdef12-0000-4000-8000-00000000aaaa']);
+    }
+    expect(billingThrottleKey('checkout', 'Not-A-Uuid')).toBe('billing:checkout:not-a-uuid');
   });
 
   it('lets the limit through, then answers 429 with Retry-After, the same organization in any case', async () => {

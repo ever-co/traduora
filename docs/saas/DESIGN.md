@@ -187,6 +187,8 @@ OD-T1 default: Traduora bills its own organizations.
     - `customer.subscription.created|updated|deleted`
     - `invoice.paid`
     - `invoice.payment_failed`
+    - `refund.failed`: a refund of the backstop that Stripe could not make after all (it was `pending`) is logged as an
+      error and recorded (`refund_failed`) for the operators, who refund by hand; it is never refunded again automatically.
   - The plan and the seat count are read from the subscription's price lookup keys, never from metadata the client could shape. A subscription whose customer is not the organization's is ignored.
   - The organization is found by its Stripe customer (made by the first Checkout, before the session), and the subscription is read again from Stripe under the organization's lock, so events that arrive out of order leave the latest state. Events of the shared account's other products (customers of no organization) are answered 200 and not recorded.
 - **Keys:** `TR_STRIPE_SECRET_KEY`, `TR_STRIPE_WEBHOOK_SECRET` and `TR_STRIPE_PUBLISHABLE_KEY` (not needed with hosted Checkout). They come from OpenBao `kv/ever-traduora/<env>`, **test mode** until P8. Live keys and the live webhook endpoint are a claimed change.

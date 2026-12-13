@@ -52,13 +52,14 @@ describe('effectivePlan', () => {
   });
 
   it('keeps the plan while the subscription is active or trialing', () => {
-    for (const billingStatus of ['active', 'trialing', 'incomplete']) {
+    for (const billingStatus of ['active', 'trialing']) {
       expect(at({ planCode: OrganizationPlanCode.SmallBusiness, billingStatus }).plan.code).toBe('small_business');
     }
   });
 
-  it('falls back to Starter at once when the subscription is canceled, unpaid or incomplete_expired', () => {
-    for (const billingStatus of ['canceled', 'unpaid', 'incomplete_expired']) {
+  it('falls back to Starter at once when the subscription is canceled, unpaid, not paid yet, paused or expired', () => {
+    // `incomplete` and `paused` keep the plan code they buy (P4), without its limits
+    for (const billingStatus of ['canceled', 'unpaid', 'incomplete', 'paused', 'incomplete_expired']) {
       const plan = at({ planCode: OrganizationPlanCode.SmallBusiness, billingStatus, extraSeats: 10 });
       expect(plan).toEqual({ plan: ORGANIZATION_PLANS.starter, seats: 15, strings: 10_000 });
       expect(at({ planCode: OrganizationPlanCode.Enterprise, billingStatus }).plan.code).toBe('starter');

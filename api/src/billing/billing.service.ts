@@ -11,10 +11,12 @@ import { Organization } from '../entity/organization.entity';
 import { User } from '../entity/user.entity';
 import { OrganizationException } from '../errors';
 import {
+  assertBillingManager,
   BillingFields,
   lockOrganizationForBilling,
   organizationExists,
   organizationOfCustomer,
+  storedCheckoutSession,
   writeBillingFields,
 } from '../services/organization/organization-billing';
 import { BillingCancellation } from '../services/organization/billing-cancellation';
@@ -104,7 +106,8 @@ export type EventOutcome =
   | 'other_subscription'
   | 'second_subscription_canceled'
   | 'closed_organization'
-  | 'no_subscription';
+  | 'no_subscription'
+  | 'refund_failed';
 
 const idOf = (value: string | { id: string } | null | undefined): string | null => (typeof value === 'string' ? value : (value?.id ?? null));
 
@@ -164,7 +167,8 @@ export class BillingService implements BillingCancellation {
       seats: {
         used: await countSeats(this.dataSource.manager, organization.id),
         included: plan.seats,
-        bought: plan.extraSeats ? Math.max(0, organization.extraSeats || 0) : 0,
+        // What the subscription buys, also while Starter's limits apply (the order form starts from it)
+        bought: subscribed.extraSeats ? Math.max(0, organization.extraSeats || 0) : 0,
         limit: seats,
       },
       trialEndsAt: organization.billingStatus === 'trialing' ? iso(organization.trialEndsAt) : null,
@@ -193,19 +197,14 @@ export class BillingService implements BillingCancellation {
   async checkout(organizationId: string, owner: User, order: BillingOrderInput): Promise<{ url: string }> {
     const stripe = this.client();
     const wanted = this.validOrder(order);
-    const prices = await this.pricesFor(wanted);
-    return perOrganization(organizationId, () => this.openCheckout(stripe, organizationId, owner, wanted, prices));
+    return perOrganization(organizationId, () => this.openCheckout(stripe, organizationId, owner, wanted));
   }
 
-  private async openCheckout(
-    stripe: StripeClient,
-    organizationId: string,
-    owner: User,
-    wanted: BillingOrder,
-    prices: OrderPrices,
-  ): Promise<{ url: string }> {
+  private async openCheckout(stripe: StripeClient, organizationId: string, owner: User, wanted: BillingOrder): Promise<{ url: string }> {
     const read = await readCommittedTransaction(this.dataSource.manager, async tx => {
       const organization = await this.locked(tx, organizationId);
+      // The role and the status of now, under the lock an ownership transfer and a suspension take too
+      await assertBillingManager(tx, organization, owner.id);
       if (hasLiveSubscription(organization)) {
         throw new OrganizationException(HttpStatus.CONFLICT, 'subscription_exists', 'The organization has a subscription: change it instead');
       }
@@ -219,10 +218,18 @@ export class BillingService implements BillingCancellation {
     if (read.stripeCustomerId) {
       await this.assertNoLiveSubscription(stripe, read.stripeCustomerId);
     }
+    // Only a new session needs the prices: a refusal above answers first, whatever Stripe's catalogue says
+    const prices = await this.pricesFor(wanted);
     const customer = read.stripeCustomerId || (await this.createCustomer(stripe, read, owner));
     const attempt = (read.checkoutAttempt || 0) + 1;
     const params = checkoutSessionParams(read, customer, prices, wanted, this.trialDays(read), config.billing.automaticTax);
-    const session = await stripe.checkout.sessions.create(params, { idempotencyKey: idempotencyKey('checkout', read.id, attempt, params) });
+    const key = idempotencyKey('checkout', read.id, attempt, params);
+    let session = await stripe.checkout.sessions.create(params, { idempotencyKey: key });
+    if (isReplayed(session) && (await stripe.checkout.sessions.retrieve(session.id)).status !== 'open') {
+      // Stripe answered an earlier request's session again (same key), which that request's cleanup expired since: a
+      // session of this attempt's own, so its page opens
+      session = await stripe.checkout.sessions.create(params, { idempotencyKey: `${key}-${randomUUID().slice(0, 8)}` });
+    }
     if (!session.url) {
       throw new OrganizationException(HttpStatus.SERVICE_UNAVAILABLE, 'billing_unavailable', 'Stripe did not open a Checkout page');
     }
@@ -254,10 +261,14 @@ export class BillingService implements BillingCancellation {
         return unchanged;
       });
     } catch (error) {
-      // A session that could not be stored must not stay open: it would be a second way to subscribe
-      await this.expireSession(stripe, session.id).catch(expireError =>
-        this.logger.warn(`Could not expire Checkout session ${session.id}: ${expireError?.code ?? expireError?.message}`),
-      );
+      // A session that could not be stored must not stay open: it would be a second way to subscribe. Unless a parallel
+      // request for the same order stored this very session (same idempotency key) and handed its page out already
+      const storedMeanwhile = await storedCheckoutSession(this.dataSource.manager, organizationId).catch(() => undefined);
+      if (storedMeanwhile !== session.id) {
+        await this.expireSession(stripe, session.id).catch(expireError =>
+          this.logger.warn(`Could not expire Checkout session ${session.id}: ${expireError?.code ?? expireError?.message}`),
+        );
+      }
       throw error;
     }
     if (!stored) {
@@ -275,15 +286,26 @@ export class BillingService implements BillingCancellation {
    * the change), and the state Stripe answers written under the lock again, as the webhook would: a pending change
    * leaves the items, and so the plan, as they were.
    */
-  async changeSubscription(organizationId: string, order: BillingOrderInput): Promise<{ pending: boolean }> {
+  async changeSubscription(organizationId: string, owner: Pick<User, 'id'>, order: BillingOrderInput): Promise<{ pending: boolean }> {
     const stripe = this.client();
     const wanted = this.validOrder(order);
     const prices = await this.pricesFor(wanted);
-    return perOrganization(organizationId, () => this.changeTo(stripe, organizationId, wanted, prices));
+    return perOrganization(organizationId, () => this.changeTo(stripe, organizationId, owner, wanted, prices));
   }
 
-  private async changeTo(stripe: StripeClient, organizationId: string, wanted: BillingOrder, prices: OrderPrices): Promise<{ pending: boolean }> {
-    const read = await readCommittedTransaction(this.dataSource.manager, async tx => this.locked(tx, organizationId));
+  private async changeTo(
+    stripe: StripeClient,
+    organizationId: string,
+    owner: Pick<User, 'id'>,
+    wanted: BillingOrder,
+    prices: OrderPrices,
+  ): Promise<{ pending: boolean }> {
+    const read = await readCommittedTransaction(this.dataSource.manager, async tx => {
+      const organization = await this.locked(tx, organizationId);
+      // The role and the status of now, under the lock an ownership transfer and a suspension take too
+      await assertBillingManager(tx, organization, owner.id);
+      return organization;
+    });
     if (!hasLiveSubscription(read)) {
       throw new OrganizationException(HttpStatus.CONFLICT, 'no_subscription', 'The organization has no subscription: start one with Checkout');
     }
@@ -298,7 +320,14 @@ export class BillingService implements BillingCancellation {
       return { pending: !!subscription.pending_update };
     }
     // A key of its own per request: two changes to the same quantities (2 → 3 → 2 → 3) are two updates for Stripe
-    const updated = await stripe.subscriptions.update(subscription.id, params, { idempotencyKey: `traduora-change-${read.id}-${randomUUID()}` });
+    let updated = await stripe.subscriptions.update(subscription.id, params, { idempotencyKey: `traduora-change-${read.id}-${randomUUID()}` });
+    // The change was made from the subscription as read before it: another change applied in between (a second tab, the
+    // portal) could leave an item this order does not buy, such as a seat item next to Enterprise, still billed. Once,
+    // what Stripe holds now is brought to the order (a change still waiting for its invoice leaves the items as they are)
+    const rest = updated.pending_update ? null : subscriptionUpdate(updated, prices, wanted);
+    if (rest) {
+      updated = await stripe.subscriptions.update(updated.id, rest, { idempotencyKey: `traduora-change-${read.id}-${randomUUID()}` });
+    }
     await this.reconcile(read.id, updated.id);
     return { pending: !!updated.pending_update };
   }
@@ -425,9 +454,29 @@ export class BillingService implements BillingCancellation {
         const subscriptionId = invoiceSubscriptionId(invoice);
         return subscriptionId ? this.onSubscription(stripe, event, subscriptionId, idOf(invoice.customer), at) : 'no_subscription';
       }
+      case 'refund.failed':
+        return this.onRefundFailed(event, event.data.object);
       default:
         return 'ignored_type';
     }
+  }
+
+  /**
+   * A refund of the backstop (`cancelAndRefund`) that Stripe could not make after all (it was `pending`): logged as an
+   * error and recorded for the operators, who refund it by hand. Never refunded again here: the payment may still be
+   * in flight. A refund of no organization's (another product of the shared account) is not recorded.
+   */
+  private async onRefundFailed(event: Stripe.Event, refund: Stripe.Refund): Promise<EventOutcome> {
+    const organizationId = refund.metadata?.organizationId;
+    if (!refund.metadata?.invoicePayment || !(await organizationExists(this.dataSource.manager, organizationId))) {
+      return 'foreign_customer';
+    }
+    return this.applyEvent(event, organizationId, async () => {
+      this.logger.error(
+        `Refund ${refund.id} of organization ${organizationId} failed (${refund.failure_reason ?? 'no reason given'}): refund it by hand`,
+      );
+      return { outcome: 'refund_failed', detail: `${refund.id} failed: ${refund.failure_reason ?? 'no reason given'}` };
+    });
   }
 
   private async onCheckoutCompleted(stripe: StripeClient, event: Stripe.Event, session: Stripe.Checkout.Session, at: Date): Promise<EventOutcome> {
@@ -541,11 +590,24 @@ export class BillingService implements BillingCancellation {
     if (!bought) {
       return 'not_traduora';
     }
-    if (organization.status === OrganizationStatus.Deleted && (isLiveStatus(subscription.status) || isOurDuplicate(subscription))) {
-      // A Checkout paid after the organization was closed: nobody can reach it, so nothing is kept
-      const detail = await this.cancelAndRefund(subscription);
-      this.logger.warn(`Subscription of closed organization ${organization.id}: ${detail}`);
-      return { outcome: 'closed_organization', detail };
+    if (organization.status === OrganizationStatus.Deleted) {
+      const own = subscription.id === organization.stripeSubscriptionId && !isOurDuplicate(subscription);
+      if (own && isLiveStatus(subscription.status)) {
+        // The deleted organization's own subscription, whose cancellation its deletion queued: ended here too (the same
+        // call and key as `cancelSubscription`), its paid invoices kept, as the deletion's own cancellation keeps them
+        await this.stripe.subscriptions.cancel(
+          subscription.id,
+          { prorate: false, invoice_now: false },
+          { ...LOCKED_CALL, idempotencyKey: `traduora-cancel-${subscription.id}` },
+        );
+        return { outcome: 'closed_organization', detail: `canceled ${subscription.id} of the deleted organization, nothing refunded` };
+      }
+      if (!own && (isLiveStatus(subscription.status) || isOurDuplicate(subscription))) {
+        // A Checkout paid after the organization was closed: nobody can reach it, so nothing is kept
+        const detail = await this.cancelAndRefund(subscription, organization.id);
+        this.logger.warn(`Subscription of closed organization ${organization.id}: ${detail}`);
+        return { outcome: 'closed_organization', detail };
+      }
     }
     const current = organization.stripeSubscriptionId;
     if (current && current !== subscription.id && isLiveStatus(organization.billingStatus)) {
@@ -554,7 +616,7 @@ export class BillingService implements BillingCancellation {
         return 'other_subscription';
       }
       // A second one, or one this backstop canceled on an earlier delivery whose refund did not finish
-      const detail = await this.cancelAndRefund(subscription);
+      const detail = await this.cancelAndRefund(subscription, organization.id);
       this.logger.warn(`Second subscription of organization ${organization.id} (it has ${current}): ${detail}`);
       return { outcome: 'second_subscription_canceled', detail };
     }
@@ -633,7 +695,7 @@ export class BillingService implements BillingCancellation {
    * and refunds what its latest paid invoice took. Safe to run again (an event delivered again after a failure): a
    * canceled subscription is not canceled twice, and each refund has its idempotency key. Answers what was done.
    */
-  private async cancelAndRefund(subscription: Stripe.Subscription): Promise<string> {
+  private async cancelAndRefund(subscription: Stripe.Subscription, organizationId: string): Promise<string> {
     if (subscription.status !== 'canceled') {
       // The comment marks the cancellation as this backstop's: a later delivery finishes its refund
       await this.stripe.subscriptions.cancel(
@@ -642,7 +704,7 @@ export class BillingService implements BillingCancellation {
         { ...LOCKED_CALL, idempotencyKey: `traduora-cancel-second-${subscription.id}` },
       );
     }
-    return `canceled ${subscription.id}, ${await refundLatestPayment(this.stripe, subscription.id, LOCKED_CALL)}`;
+    return `canceled ${subscription.id}, ${await refundLatestPayment(this.stripe, subscription.id, LOCKED_CALL, organizationId)}`;
   }
 
   private async createCustomer(stripe: StripeClient, organization: Organization, owner: User): Promise<string> {
@@ -836,14 +898,18 @@ export function idempotencyKey(kind: string, organizationId: string, attempt: nu
  * Refunds what the subscription's latest paid invoice took, each payment once (idempotency keys), and answers what was
  * done for the billing log. Nothing to refund for an invoice of 0 (a trial).
  */
-export async function refundLatestPayment(stripe: StripeClient, subscriptionId: string, options: Stripe.RequestOptions = {}): Promise<string> {
+export async function refundLatestPayment(
+  stripe: StripeClient,
+  subscriptionId: string,
+  options: Stripe.RequestOptions = {},
+  organizationId?: string,
+): Promise<string> {
   const [invoice] = (await stripe.invoices.list({ subscription: subscriptionId, status: 'paid', limit: 1 }, options)).data;
   if (!invoice || !invoice.amount_paid) {
     return 'nothing paid';
   }
   const refunds: string[] = [];
-  const payments = await stripe.invoicePayments.list({ invoice: invoice.id, status: 'paid', limit: 10 }, options);
-  for (const payment of payments.data) {
+  for (const payment of await paidInvoicePayments(stripe, invoice.id, options)) {
     const paymentIntent = idOf(payment.payment?.payment_intent as string | { id: string } | undefined);
     const charge = idOf(payment.payment?.charge as string | { id: string } | undefined);
     if (!paymentIntent && !charge) {
@@ -855,7 +921,7 @@ export async function refundLatestPayment(stripe: StripeClient, subscriptionId: 
       made => made.metadata?.invoicePayment === payment.id && made.status !== 'failed' && made.status !== 'canceled',
     );
     if (earlier) {
-      refunds.push(earlier.id);
+      refunds.push(refundNote(earlier));
       continue;
     }
     // Only what this payment put toward the invoice: one payment can pay several invoices
@@ -864,13 +930,45 @@ export async function refundLatestPayment(stripe: StripeClient, subscriptionId: 
         ...target,
         ...(typeof payment.amount_paid === 'number' && payment.amount_paid > 0 ? { amount: payment.amount_paid } : {}),
         reason: 'duplicate',
-        metadata: { subscription: subscriptionId, invoicePayment: payment.id },
+        // The organization tells a later `refund.failed` whose it is
+        metadata: { subscription: subscriptionId, invoicePayment: payment.id, ...(organizationId ? { organizationId } : {}) },
       },
       { ...options, idempotencyKey: `traduora-refund-${invoice.id}-${payment.id}` },
     );
-    refunds.push(refund.id);
+    refunds.push(refundNote(refund));
   }
   return `refunded ${invoice.id} (${invoice.amount_paid} ${invoice.currency}): ${refunds.join(' ') || 'no payment found'}`;
+}
+
+/**
+ * A refund as the billing log keeps it: its id, and its status unless it succeeded. A `pending` refund may still fail
+ * (Stripe then sends `refund.failed`, which the webhook logs for the operators), so it is never written as done.
+ */
+function refundNote(refund: Pick<Stripe.Refund, 'id' | 'status'>): string {
+  return refund.status && refund.status !== 'succeeded' ? `${refund.id} (${refund.status})` : refund.id;
+}
+
+/** Every paid payment of the invoice, page after page */
+async function paidInvoicePayments(stripe: StripeClient, invoiceId: string, options: Stripe.RequestOptions): Promise<Stripe.InvoicePayment[]> {
+  const payments: Stripe.InvoicePayment[] = [];
+  let startingAfter: string | undefined;
+  for (;;) {
+    const page = await stripe.invoicePayments.list(
+      { invoice: invoiceId, status: 'paid', limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) },
+      options,
+    );
+    payments.push(...page.data);
+    if (!page.has_more || page.data.length === 0) {
+      return payments;
+    }
+    startingAfter = page.data[page.data.length - 1].id;
+  }
+}
+
+/** Whether Stripe answered a request again from its idempotency key (the `Idempotent-Replayed` header) */
+function isReplayed(response: { lastResponse?: { headers?: Record<string, string | string[] | undefined> } }): boolean {
+  const header = response?.lastResponse?.headers?.['idempotent-replayed'];
+  return (Array.isArray(header) ? header[0] : header) === 'true';
 }
 
 /**
@@ -944,14 +1042,17 @@ export function subscriptionState(
 ): BillingFields {
   const status = subscription.status;
   const grants = GRANTING_STATUSES.has(status);
+  // The plan the subscription buys stays the organization's while it lives (a paused or incomplete one too: its limits
+  // are Starter's then, see `effectivePlan`), so the billing page shows that order; an ended one is Starter
+  const live = isLiveStatus(status);
   const periodEnds = (subscription.items?.data ?? []).map(item => item.current_period_end).filter(value => typeof value === 'number');
   const pastDue = status === 'past_due';
   return {
-    planCode: grants ? bought.planCode : OrganizationPlanCode.Starter,
+    planCode: live ? bought.planCode : OrganizationPlanCode.Starter,
     stripeSubscriptionId: subscription.id,
     billingStatus: status,
     billingInterval: bought.interval,
-    extraSeats: grants ? bought.extraSeats : 0,
+    extraSeats: live ? bought.extraSeats : 0,
     trialEndsAt: fromEpochSeconds(subscription.trial_end) ?? organization.trialEndsAt ?? null,
     currentPeriodEnd: periodEnds.length ? fromEpochSeconds(Math.max(...periodEnds)) : null,
     // The start of the current delinquency (its oldest open invoice); without one, the first time it was seen past due

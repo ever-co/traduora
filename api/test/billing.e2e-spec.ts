@@ -24,7 +24,7 @@ describe('Billing (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   const stripe = new FakeStripe();
-  const before = { saas: config.saasEnabled, billing: { ...config.billing } };
+  const before = { saas: config.saasEnabled, billing: { ...config.billing }, graceDays: config.billingPastDueGraceDays };
 
   let owner: TestingUser;
   let admin: TestingUser;
@@ -97,7 +97,7 @@ describe('Billing (e2e)', () => {
   /** A subscription of the organization's customer, put into the fake and announced by the webhook */
   async function subscribe(
     id: string,
-    spec: { subscription: string; status?: string; plan?: string; extraSeats?: number; trialEnd?: number | null },
+    spec: { subscription: string; status?: string; plan?: string; interval?: 'monthly' | 'annual'; extraSeats?: number; trialEnd?: number | null },
   ) {
     const customer = (await organization(id)).stripeCustomerId;
     const subscription = stripe.putSubscription({ id: spec.subscription, customer, plan: 'small_business', ...spec });
@@ -107,6 +107,8 @@ describe('Billing (e2e)', () => {
   beforeAll(async () => {
     config.saasEnabled = true;
     Object.assign(config.billing, { stripeSecretKey: FAKE_STRIPE_KEY, stripeWebhookSecret: FAKE_WEBHOOK_SECRET, trialDays: 90, automaticTax: true });
+    // The grace these tests count with, whatever TR_BILLING_PAST_DUE_GRACE_DAYS says on this machine
+    config.billingPastDueGraceDays = 14;
     app = await createAndMigrateAppWith([{ provide: STRIPE_CLIENT, useValue: stripe }]);
     dataSource = app.get(DataSource);
     await app.listen(0, '127.0.0.1');
@@ -127,6 +129,7 @@ describe('Billing (e2e)', () => {
   afterAll(async () => {
     config.saasEnabled = before.saas;
     Object.assign(config.billing, before.billing);
+    config.billingPastDueGraceDays = before.graceDays;
     agent.destroy();
     await app.close();
   });
@@ -230,17 +233,24 @@ describe('Billing (e2e)', () => {
     });
 
     it('expires the open session before a session for another order', async () => {
-      const openId = (await organization()).checkoutSessionId;
-      await checkout(owner, { plan: 'small_business', interval: 'annual' }).expect(200);
+      // An organization of its own, so the test runs alone too: a monthly Checkout open, then the annual one asked for
+      const { owner: switching, organizationId: switchingId } = await newOwner('switching-order');
+      await checkout(switching, { plan: 'small_business', interval: 'monthly', extraSeats: 2 }, switchingId).expect(200);
+      const openId = (await organization(switchingId)).checkoutSessionId;
+      expect(openId).toBeTruthy();
+      stripe.reset();
+      await checkout(switching, { plan: 'small_business', interval: 'annual' }, switchingId).expect(200);
       expect(stripe.callsTo('checkout.sessions.expire').map(call => call.args[0])).toEqual([openId]);
-      const [, second] = stripe.callsTo('checkout.sessions.create');
+      const [second] = stripe.callsTo('checkout.sessions.create');
       // No seats asked for: the seat price is offered on the page
       expect(second.args[0].line_items).toEqual([{ price: `price_${PLAN_KEY('small_business', 'annual')}`, quantity: 1 }]);
       expect(second.args[0].optional_items).toEqual([
         { price: `price_${SEAT_KEY('annual')}`, quantity: 1, adjustable_quantity: { enabled: true, minimum: 1, maximum: 1000 } },
       ]);
-      expect(second.args[1].idempotencyKey).toBe(idempotencyKey('checkout', organizationId, 2, second.args[0]));
-      expect(stripe.callsTo('customers.create')).toHaveLength(1);
+      expect(second.args[1].idempotencyKey).toBe(idempotencyKey('checkout', switchingId, 2, second.args[0]));
+      // The customer made with the first Checkout serves the second
+      expect(stripe.callsTo('customers.create')).toEqual([]);
+      expect((await organization(switchingId)).checkoutSessionId).not.toBe(openId);
     });
 
     it('answers 503 when a price is missing on Stripe, and changes nothing', async () => {
@@ -392,6 +402,18 @@ describe('Billing (e2e)', () => {
       ]);
       expect(await billingState()).toMatchObject({ planCode: 'small_business', extraSeats: 1 });
       expect((await usage()).seats.included).toBe(26);
+    });
+
+    it('invoices annual to monthly at once: it costs more per year', async () => {
+      const { owner: yearly, organizationId: yearlyId } = await newOwner('yearly-owner');
+      await checkout(yearly, { plan: 'small_business', interval: 'annual' }, yearlyId).expect(200);
+      await subscribe(yearlyId, { subscription: 'sub_yearly', status: 'active', interval: 'annual' });
+      stripe.reset();
+      await change(yearly, { plan: 'small_business', interval: 'monthly' }, yearlyId).expect(200);
+      const [update] = stripe.callsTo('subscriptions.update');
+      // $408 a year against 12 × $49: a raise, invoiced at once and applied once paid
+      expect(update.args[1]).toMatchObject({ proration_behavior: 'always_invoice', payment_behavior: 'pending_if_incomplete' });
+      expect(await billingState(yearlyId)).toMatchObject({ interval: 'monthly' });
     });
 
     it('keeps the plan while the invoice of an upgrade is unpaid, and applies it once paid', async () => {
@@ -754,7 +776,15 @@ describe('Billing (e2e)', () => {
       expect(stripe.callsTo('subscriptions.cancel')).toEqual([]);
       expect(await cancellationOf(closingId)).toBeNull();
 
-      await remove({ slug }).expect(204);
+      // What the database holds when Stripe is asked: the deletion committed already
+      const seenAtCancel: string[] = [];
+      stripe.onCancel = async () => void seenAtCancel.push((await organization(closingId)).status);
+      try {
+        await remove({ slug }).expect(204);
+      } finally {
+        stripe.onCancel = undefined;
+      }
+      expect(seenAtCancel).toEqual(['deleted']);
       const cancels = stripe.callsTo('subscriptions.cancel');
       expect(cancels.map(call => call.args.slice(0, 2))).toEqual([['sub_closing', { prorate: false, invoice_now: false }]]);
       expect(stripe.subscriptionsById.get('sub_closing').status).toBe('canceled');
@@ -768,10 +798,17 @@ describe('Billing (e2e)', () => {
       // The deletion form says so beforehand
       const plan = (await send('get', '/api/v1/users/me/deletion').set(auth(leaving)).expect(200)).body.data;
       expect(plan.organizations).toEqual([expect.objectContaining({ id: leavingId, onlyMember: true, subscribed: true })]);
-      await send('delete', '/api/v1/users/me')
-        .set(auth(leaving))
-        .send({ deleteOrganizations: [{ organizationId: leavingId, slug }] })
-        .expect(204);
+      const seenAtCancel: string[] = [];
+      stripe.onCancel = async () => void seenAtCancel.push((await organization(leavingId)).status);
+      try {
+        await send('delete', '/api/v1/users/me')
+          .set(auth(leaving))
+          .send({ deleteOrganizations: [{ organizationId: leavingId, slug }] })
+          .expect(204);
+      } finally {
+        stripe.onCancel = undefined;
+      }
+      expect(seenAtCancel).toEqual(['deleted']);
       expect(stripe.callsTo('subscriptions.cancel').map(call => call.args[0])).toEqual(['sub_account']);
       expect((await organization(leavingId)).status).toBe('deleted');
       expect(await billingState(leavingId)).toMatchObject({ planCode: 'starter', status: 'canceled' });

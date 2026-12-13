@@ -48,12 +48,30 @@ export function createStripeClient(settings: StripeSettings): StripeClient | nul
   });
 }
 
+/** The longest trial Stripe Checkout gives (`subscription_data.trial_period_days`) */
+export const MAX_TRIAL_DAYS = 730;
+
+/** Refuses at start a trial Checkout could not give: whole days from 0 (no trial) to {@link MAX_TRIAL_DAYS} */
+export function assertTrialDays(days: number): void {
+  if (!Number.isInteger(days) || days < 0 || days > MAX_TRIAL_DAYS) {
+    throw new Error(`TR_BILLING_TRIAL_DAYS must be a whole number of days from 0 (no trial) to ${MAX_TRIAL_DAYS}, the most Stripe Checkout gives.`);
+  }
+}
+
 /**
  * The billing module's client: none outside SaaS mode (billing is off there whatever the key), else the configured
- * key's (refused at start when it is live without `TR_STRIPE_LIVE_MODE`, or no secret key at all).
+ * key's (refused at start when it is live without `TR_STRIPE_LIVE_MODE`, or no secret key at all, and when the trial
+ * is longer than Checkout gives).
  */
-export function stripeClientFor(settings: { saasEnabled: boolean; billing: StripeSettings }): StripeClient | null {
-  return settings.saasEnabled ? createStripeClient(settings.billing) : null;
+export function stripeClientFor(settings: { saasEnabled: boolean; billing: StripeSettings & { trialDays?: number } }): StripeClient | null {
+  if (!settings.saasEnabled) {
+    return null;
+  }
+  const client = createStripeClient(settings.billing);
+  if (client) {
+    assertTrialDays(settings.billing.trialDays ?? 0);
+  }
+  return client;
 }
 
 /** Whether the client's key is a test-mode one: events of the other mode are not for this installation. */

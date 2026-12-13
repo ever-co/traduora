@@ -1,14 +1,17 @@
 import Stripe = require('stripe');
 import { config } from '../config';
 import { OrganizationPlanCode, OrganizationStatus } from '../domain/organization-actions';
+import { OrganizationUser } from '../entity/organization-user.entity';
 import { Organization } from '../entity/organization.entity';
 import { User } from '../entity/user.entity';
+import { effectivePlan } from '../domain/organization-plans';
 import { BillingInterval } from './billing-plans';
 import {
   BillingService,
   checkoutSessionParams,
   idempotencyKey,
   invoiceSubscriptionId,
+  refundLatestPayment,
   raisesTheBillOf,
   subscriptionChanges,
   subscriptionState,
@@ -64,7 +67,7 @@ function mockStripe() {
     },
     checkout: {
       sessions: {
-        create: jest.fn(async (params: any, _options?: any) => ({
+        create: jest.fn(async (params: any, _options?: any): Promise<any> => ({
           id: 'cs_test_1',
           url: 'https://checkout.stripe.test/1',
           expires_at: Math.floor(Date.now() / 1000) + 86400,
@@ -77,14 +80,17 @@ function mockStripe() {
     subscriptions: { retrieve: jest.fn(), update: jest.fn(), cancel: jest.fn(), list: jest.fn().mockResolvedValue({ data: [] }) },
     invoices: { createPreview: jest.fn(), list: jest.fn().mockResolvedValue({ data: [] }) },
     invoicePayments: { list: jest.fn().mockResolvedValue({ data: [] }) },
-    refunds: { create: jest.fn(async (params: any) => ({ id: `re_${params.payment_intent}` })) },
+    refunds: {
+      create: jest.fn(async (params: any): Promise<any> => ({ id: `re_${params.payment_intent}` })),
+      list: jest.fn().mockResolvedValue({ data: [] }),
+    },
   };
 }
 
-/** A data source whose transaction runs at once on `tx`; the organization row is `row` */
-function mockDataSource(row: () => Organization | null) {
+/** A data source whose transaction runs at once on `tx`; the organization row is `row`, the caller's role `role` */
+function mockDataSource(row: () => Organization | null, role: () => string | null = () => 'owner') {
   const tx = {
-    findOne: jest.fn(async () => row()),
+    findOne: jest.fn(async (entity: unknown) => (entity === OrganizationUser ? (role() ? { role: role() } : null) : row())),
     update: jest.fn(async () => undefined),
     exists: jest.fn(async () => false),
     insert: jest.fn(async () => undefined),
@@ -106,6 +112,7 @@ function mockDataSource(row: () => Organization | null) {
 }
 
 describe('BillingService', () => {
+  const ORDER = { plan: OrganizationPlanCode.Enterprise, interval: BillingInterval.Monthly };
   const saved = { saas: config.saasEnabled, billing: { ...config.billing } };
   const owner = Object.assign(new User(), { id: 'user-1', email: 'owner@acme.test' });
 
@@ -349,6 +356,117 @@ describe('BillingService', () => {
         }),
       ).rejects.toMatchObject({ code: 'billing_disabled' });
     });
+
+    it('decides under the lock with the role and status of now: a former owner or a suspended organization asks Stripe nothing', async () => {
+      for (const [row, role, code] of [
+        [organization(), 'admin', undefined],
+        [organization({ status: OrganizationStatus.Suspended }), 'owner', 'organization_suspended'],
+      ] as const) {
+        const stripe = mockStripe();
+        const { dataSource } = mockDataSource(
+          () => row,
+          () => role,
+        );
+        const refused = new BillingService(stripe as any, dataSource).checkout(ORG_ID, owner, ORDER);
+        await expect(refused).rejects.toMatchObject(code ? { code } : { status: 403 });
+        expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+        expect(stripe.prices.list).not.toHaveBeenCalled();
+      }
+    });
+
+    it('refuses a Checkout while a subscription lives before it reads the prices, even with a price missing', async () => {
+      const stripe = mockStripe();
+      stripe.prices.list.mockResolvedValue({ data: [] });
+      const { dataSource } = mockDataSource(() =>
+        organization({ stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', billingStatus: 'past_due' }),
+      );
+      await expect(new BillingService(stripe as any, dataSource).checkout(ORG_ID, owner, ORDER)).rejects.toMatchObject({
+        code: 'subscription_exists',
+      });
+      expect(stripe.prices.list).not.toHaveBeenCalled();
+    });
+
+    it('opens a new session when Stripe replays one an earlier failed attempt expired', async () => {
+      const stripe = mockStripe();
+      stripe.checkout.sessions.create
+        .mockResolvedValueOnce({
+          id: 'cs_replayed',
+          url: 'https://checkout.stripe.test/replayed',
+          status: 'open',
+          expires_at: Math.floor(Date.now() / 1000) + 86400,
+          lastResponse: { headers: { 'idempotent-replayed': 'true' } },
+        })
+        .mockResolvedValueOnce({ id: 'cs_fresh', url: 'https://checkout.stripe.test/fresh', expires_at: Math.floor(Date.now() / 1000) + 86400 });
+      stripe.checkout.sessions.retrieve.mockResolvedValue({ id: 'cs_replayed', status: 'expired' });
+      const { tx, dataSource } = mockDataSource(() => organization({ stripeCustomerId: 'cus_1' }));
+      expect(await new BillingService(stripe as any, dataSource).checkout(ORG_ID, owner, ORDER)).toEqual({
+        url: 'https://checkout.stripe.test/fresh',
+      });
+      const [first, second] = stripe.checkout.sessions.create.mock.calls.map(call => call[1].idempotencyKey);
+      expect(second).not.toBe(first);
+      expect(second.startsWith(first)).toBe(true);
+      expect(tx.update).toHaveBeenCalledWith(Organization, { id: ORG_ID }, expect.objectContaining({ checkoutSessionId: 'cs_fresh' }));
+    });
+
+    it('keeps a session a parallel request stored when its own store fails', async () => {
+      const stripe = mockStripe();
+      const { tx, dataSource } = mockDataSource(() => organization({ stripeCustomerId: 'cus_1' }));
+      tx.update.mockRejectedValue(new Error('deadlock detected'));
+      // The parallel request for the same order (same key, same session) stored it and handed its page out
+      dataSource.manager.findOne.mockResolvedValue({ id: ORG_ID, checkoutSessionId: 'cs_test_1' });
+      await expect(new BillingService(stripe as any, dataSource).checkout(ORG_ID, owner, ORDER)).rejects.toThrow('deadlock detected');
+      expect(stripe.checkout.sessions.expire).not.toHaveBeenCalled();
+    });
+
+    it('holds no transaction open while Stripe makes the session', async () => {
+      const stripe = mockStripe();
+      let answer: (session: object) => void;
+      stripe.checkout.sessions.create.mockImplementation(() => new Promise(resolve => (answer = resolve)));
+      const { dataSource } = mockDataSource(() => organization({ stripeCustomerId: 'cus_1' }));
+      const pending = new BillingService(stripe as any, dataSource).checkout(ORG_ID, owner, ORDER);
+      for (let turn = 0; turn < 20 && !answer; turn++) {
+        await new Promise(resolve => setImmediate(resolve));
+      }
+      // Stripe has not answered: the decision's transaction is over, and the store's has not begun
+      expect(dataSource.manager.transaction).toHaveBeenCalledTimes(1);
+      answer({ id: 'cs_test_1', url: 'https://checkout.stripe.test/1', expires_at: Math.floor(Date.now() / 1000) + 86400 });
+      expect(await pending).toEqual({ url: 'https://checkout.stripe.test/1' });
+      expect(dataSource.manager.transaction).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('changes of the subscription', () => {
+    it('brings what Stripe holds after the change to the order, once: a seat item another change added goes', async () => {
+      const stripe = mockStripe();
+      const enterprise = { id: 'si_plan', price: price('ever_traduora_cloud_enterprise_monthly'), quantity: 1, current_period_end: 1_900_000_000 };
+      const seat = { id: 'si_seat', price: price('seat_ever_traduora_cloud_small_business_monthly'), quantity: 1, current_period_end: 1_900_000_000 };
+      // Read before a parallel change added a seat: Small Business, no seat item
+      stripe.subscriptions.retrieve.mockResolvedValueOnce(
+        subscription({ items: { data: [{ ...enterprise, price: price('ever_traduora_cloud_small_business_monthly') }] } }),
+      );
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ items: { data: [enterprise] } }));
+      stripe.subscriptions.update
+        .mockResolvedValueOnce(subscription({ items: { data: [enterprise, seat] } }))
+        .mockResolvedValueOnce(subscription({ items: { data: [enterprise] } }));
+      const { dataSource } = mockDataSource(() =>
+        organization({ stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', billingStatus: 'active' }),
+      );
+      const result = await new BillingService(stripe as any, dataSource).changeSubscription(ORG_ID, owner, ORDER);
+      expect(result).toEqual({ pending: false });
+      expect(stripe.subscriptions.update).toHaveBeenCalledTimes(2);
+      expect(stripe.subscriptions.update.mock.calls[1][1].items).toEqual([{ id: 'si_seat', deleted: true }]);
+    });
+
+    it('refuses a former owner under the lock, before Stripe', async () => {
+      const stripe = mockStripe();
+      const { dataSource } = mockDataSource(
+        () => organization({ stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', billingStatus: 'active' }),
+        () => 'admin',
+      );
+      await expect(new BillingService(stripe as any, dataSource).changeSubscription(ORG_ID, owner, ORDER)).rejects.toMatchObject({ status: 403 });
+      expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled();
+      expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('the webhook', () => {
@@ -447,6 +565,62 @@ describe('BillingService', () => {
       await expect(new BillingService(stripe as any, dataSource).handleWebhook(payload, signature)).rejects.toMatchObject({ code: '23505' });
     });
 
+    it("ends a deleted organization's own live subscription without a refund, and refunds one paid after the deletion", async () => {
+      const deleted = organization({
+        status: OrganizationStatus.Deleted,
+        stripeCustomerId: 'cus_1',
+        stripeSubscriptionId: 'sub_1',
+        billingStatus: 'active',
+      });
+      for (const [id, refunded] of [
+        ['sub_1', false],
+        ['sub_late', true],
+      ] as const) {
+        const stripe = mockStripe();
+        stripe.subscriptions.retrieve.mockResolvedValue(subscription({ id, status: 'active' }));
+        stripe.invoices.list.mockResolvedValue({ data: [{ id: 'in_1', amount_paid: 4900, currency: 'usd' }] });
+        stripe.invoicePayments.list.mockResolvedValue({ data: [{ id: 'inpay_1', amount_paid: 4900, payment: { payment_intent: 'pi_1' } }] });
+        const { dataSource } = mockDataSource(() => deleted);
+        dataSource.manager.findOne.mockResolvedValue({ id: ORG_ID });
+        const { payload, signature } = signed(
+          event('invoice.paid', { id: 'in_1', customer: 'cus_1', parent: { subscription_details: { subscription: id } } }),
+        );
+        expect(await new BillingService(stripe as any, dataSource).handleWebhook(payload, signature)).toBe('closed_organization');
+        expect(stripe.subscriptions.cancel).toHaveBeenCalledTimes(1);
+        expect(stripe.subscriptions.cancel.mock.calls[0][0]).toBe(id);
+        expect(stripe.refunds.create).toHaveBeenCalledTimes(refunded ? 1 : 0);
+        if (!refunded) {
+          // The same call and key as the deletion's own cancellation
+          expect(stripe.subscriptions.cancel.mock.calls[0][1]).toEqual({ prorate: false, invoice_now: false });
+          expect(stripe.subscriptions.cancel.mock.calls[0][2]).toMatchObject({ idempotencyKey: 'traduora-cancel-sub_1' });
+        }
+      }
+    });
+
+    it('records a failed refund of the backstop for the operators, and never refunds again', async () => {
+      const stripe = mockStripe();
+      const { tx, dataSource } = mockDataSource(() => organization({ stripeCustomerId: 'cus_1' }));
+      dataSource.manager.exists.mockResolvedValue(true);
+      const failed = signed(
+        event('refund.failed', {
+          id: 're_1',
+          object: 'refund',
+          status: 'failed',
+          failure_reason: 'expired_or_canceled_card',
+          metadata: { organizationId: ORG_ID, invoicePayment: 'inpay_1' },
+        }),
+      );
+      expect(await new BillingService(stripe as any, dataSource).handleWebhook(failed.payload, failed.signature)).toBe('refund_failed');
+      expect(tx.insert).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ outcome: 'refund_failed', detail: 're_1 failed: expired_or_canceled_card' }),
+      );
+      expect(stripe.refunds.create).not.toHaveBeenCalled();
+      // Another product's refund is not recorded
+      const foreign = signed(event('refund.failed', { id: 're_2', object: 'refund', status: 'failed', metadata: {} }));
+      expect(await new BillingService(stripe as any, dataSource).handleWebhook(foreign.payload, foreign.signature)).toBe('foreign_customer');
+    });
+
     it('reads the subscription of an invoice of this API version, and of an older one', () => {
       expect(invoiceSubscriptionId({ parent: { subscription_details: { subscription: 'sub_new' } } } as any)).toBe('sub_new');
       expect(invoiceSubscriptionId({ parent: null, subscription: 'sub_old' } as any)).toBe('sub_old');
@@ -508,6 +682,22 @@ describe('BillingService', () => {
       await expect(off.cancelForDeletion(tombstone())).rejects.toThrow('the live subscription could not be canceled');
       await expect(off.cancelForDeletion(tombstone({ stripeSubscriptionId: null, billingStatus: null }))).resolves.toBeUndefined();
       expect(dataSource.manager.transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refundLatestPayment', () => {
+    it('refunds every paid payment of the invoice, page after page, and keeps a pending refund as pending', async () => {
+      const stripe = mockStripe();
+      stripe.invoices.list.mockResolvedValue({ data: [{ id: 'in_1', amount_paid: 9800, currency: 'usd' }] });
+      stripe.invoicePayments.list
+        .mockResolvedValueOnce({ data: [{ id: 'inpay_1', amount_paid: 4900, payment: { payment_intent: 'pi_1' } }], has_more: true })
+        .mockResolvedValueOnce({ data: [{ id: 'inpay_2', amount_paid: 4900, payment: { charge: 'ch_2' } }], has_more: false });
+      stripe.refunds.create.mockResolvedValueOnce({ id: 're_1', status: 'succeeded' }).mockResolvedValueOnce({ id: 're_2', status: 'pending' });
+      const detail = await refundLatestPayment(stripe as any, 'sub_1', {}, ORG_ID);
+      expect(stripe.invoicePayments.list.mock.calls[1][0]).toMatchObject({ invoice: 'in_1', starting_after: 'inpay_1' });
+      expect(stripe.refunds.create).toHaveBeenCalledTimes(2);
+      expect(stripe.refunds.create.mock.calls[0][0].metadata).toEqual({ subscription: 'sub_1', invoicePayment: 'inpay_1', organizationId: ORG_ID });
+      expect(detail).toBe('refunded in_1 (9800 usd): re_1 re_2 (pending)');
     });
   });
 
@@ -622,9 +812,17 @@ describe('BillingService', () => {
       expect(subscriptionState(pastDue, subscription({ status: 'active' }), bought, at).pastDueSince).toBeNull();
     });
 
-    it('falls back to Starter without extra seats once it ended or never started', () => {
-      for (const status of ['canceled', 'incomplete_expired', 'incomplete', 'paused']) {
+    it('falls back to Starter without extra seats once it ended', () => {
+      for (const status of ['canceled', 'incomplete_expired']) {
         expect(subscriptionState(organization(), subscription({ status }), bought, at)).toMatchObject({ planCode: 'starter', extraSeats: 0 });
+      }
+    });
+
+    it('keeps the plan a paused or not yet paid subscription buys, while Starter limits apply (effectivePlan)', () => {
+      for (const status of ['incomplete', 'paused']) {
+        const state = subscriptionState(organization(), subscription({ status }), bought, at);
+        expect(state).toMatchObject({ planCode: 'small_business', extraSeats: 3, billingStatus: status });
+        expect(effectivePlan({ ...state, planCode: state.planCode } as any, 14, at).plan.code).toBe('starter');
       }
     });
   });

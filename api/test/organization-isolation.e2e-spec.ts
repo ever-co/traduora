@@ -439,9 +439,12 @@ describe('Organization isolation (e2e)', () => {
     });
 
     it("refuses B's billing to A's API key", async () => {
+      // A project API key is no person: the organization rule refuses it before anything else (401), never a crash
+      const answers = [];
       for (const [method, url] of billingRoutes()) {
-        expect((await call(method, url, a.keyToken, order)).status).toBeGreaterThanOrEqual(400);
+        answers.push(`${method} ${url} ${(await call(method, url, a.keyToken, order)).status}`);
       }
+      expect(answers).toEqual(billingRoutes().map(([method, url]) => `${method} ${url} 401`));
       expect(checkoutsOf(b)).toEqual([]);
     });
 

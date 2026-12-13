@@ -1,8 +1,10 @@
+import { ForbiddenException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { isOrganizationActionAllowed, OrganizationAction } from '../../domain/organization-actions';
 import { OrganizationUser } from '../../entity/organization-user.entity';
 import { Organization } from '../../entity/organization.entity';
 import { lockOrganization } from './organization-membership';
-import { membershipOf } from './organization-scope';
+import { assertOrganizationOpen, membershipOf } from './organization-scope';
 
 /**
  * The organization reads and writes of billing (`api/src/billing/`, DESIGN §3.7), here so that nothing outside
@@ -70,4 +72,23 @@ export async function writeBillingFields(tx: EntityManager, organizationId: stri
   if (Object.keys(fields).length > 0) {
     await tx.update(Organization, { id: organizationId }, fields);
   }
+}
+
+/**
+ * Under the organization's lock (the one an ownership transfer and a suspension take): the organization is still open
+ * (403 `organization_suspended`) and the person may still manage its billing, the owner (403). The route checked both
+ * before; this is the decision Checkout and a subscription change take before they call Stripe.
+ */
+export async function assertBillingManager(tx: EntityManager, organization: Organization, userId: string): Promise<void> {
+  assertOrganizationOpen(organization, 'organization not found');
+  const membership = await membershipOf(tx, organization.id, userId);
+  if (!isOrganizationActionAllowed(membership?.role, OrganizationAction.ManageBilling)) {
+    throw new ForbiddenException('you are not authorized to perform this action');
+  }
+}
+
+/** The Checkout session the organization holds now, read without a lock (`null` when none, `undefined` when it is gone) */
+export async function storedCheckoutSession(manager: EntityManager, organizationId: string): Promise<string | null | undefined> {
+  const organization = await manager.findOne(Organization, { where: { id: organizationId }, select: { id: true, checkoutSessionId: true } });
+  return organization ? organization.checkoutSessionId : undefined;
 }

@@ -80,6 +80,8 @@ async function main() {
     { label: 'checkout enterprise monthly', plan: OrganizationPlanCode.Enterprise, interval: BillingInterval.Monthly, extraSeats: 0, trial: 0 },
   ];
   const opened: string[] = [];
+  // A clean-up that failed fails the run at its end (after every other clean-up was tried); an earlier error wins
+  let cleanupFailed = false;
   try {
     for (const order of orders) {
       const seat = order.plan === OrganizationPlanCode.SmallBusiness ? priceOf(seatLookupKey(order.interval)) : null;
@@ -121,13 +123,14 @@ async function main() {
         out('expired', { id: expired.id, status: expired.status });
       } catch (error) {
         out('expire failed', { id, code: error?.code ?? error?.message });
+        cleanupFailed = true;
       }
     }
   }
 
   // 6. A paid subscription, changed as the API changes it (a full client for the test card and the subscription)
   const full = new Stripe(key, { maxNetworkRetries: 1, timeout: 10_000 });
-  const plan = (subscription: Stripe.Subscription) => subscribedPlan(pricedItems(subscription));
+  const plan = (of: Stripe.Subscription) => subscribedPlan(pricedItems(of));
   const visa = await full.paymentMethods.attach('pm_card_visa', { customer: customer.id });
   await full.customers.update(customer.id, { invoice_settings: { default_payment_method: visa.id } });
   const monthly = {
@@ -170,6 +173,7 @@ async function main() {
       interval: BillingInterval.Monthly,
       extraSeats: 0,
     });
+    const itemsBefore = pricedItems(subscription);
     subscription = await full.subscriptions.update(subscription.id, upgrade);
     out('upgrade, card declined', {
       behavior: `${upgrade.proration_behavior} ${upgrade.payment_behavior}`,
@@ -177,6 +181,10 @@ async function main() {
       plan: plan(subscription),
       pending: !!subscription.pending_update,
     });
+    // What the API relies on: a declined raise waits for its invoice and leaves the items, and so the plan, as they were
+    if (!subscription.pending_update || JSON.stringify(pricedItems(subscription)) !== JSON.stringify(itemsBefore)) {
+      throw new Error('the declined upgrade was applied instead of left pending');
+    }
   } finally {
     // The backstop's calls (cancel at once, refund what was paid), also as the clean-up after a failure above
     if (subscription && subscription.status !== 'canceled') {
@@ -185,8 +193,13 @@ async function main() {
         out('canceled + refunded (backstop)', { id: canceled.id, status: canceled.status, refund: await refundLatestPayment(full, canceled.id) });
       } catch (error) {
         out('clean-up failed', { id: subscription.id, code: error?.code ?? error?.message });
+        cleanupFailed = true;
       }
     }
+  }
+  if (cleanupFailed) {
+    // Every step passed, but something stayed open on the test account: the run did not clean up after itself
+    throw new Error('clean-up failed: see the lines above, and expire or cancel those objects on the test account');
   }
 }
 
