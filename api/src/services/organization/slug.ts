@@ -91,6 +91,14 @@ export function slugFromName(name: string, suffix: () => string = randomSuffix):
   return slug;
 }
 
+/**
+ * A slug to try once `base` (from {@link slugFromName}) is taken: `base-<suffix>`. The bare base `deleted` would make
+ * a released address's prefix (`deleted-…`), which no organization may take, so it gets `org-` in front.
+ */
+export function collisionSlug(base: string, suffix: string): string {
+  return withSuffix(`${base}-`.startsWith(RELEASED_SLUG_PREFIX) ? `org-${base}` : base, suffix);
+}
+
 /** `slug` with `-<suffix>`, shortened to stay within the maximum length. */
 export function withSuffix(slug: string, suffix: string): string {
   const head = trimTrailingHyphens(slug.slice(0, SLUG_MAX_LENGTH - suffix.length - 1));

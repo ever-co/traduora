@@ -14,7 +14,7 @@ import { DbType, isDbType } from '../../utils/database-type-helper';
 import { activeMemberships } from './organization-scope';
 import { recountSeats, usesOrganizationPlan } from './organization-usage';
 import { queueBillingCancellation } from './billing-cancellation';
-import { isAllowedSlug, randomSuffix, slugFromName, withSuffix } from './slug';
+import { collisionSlug, isAllowedSlug, randomSuffix, slugFromName } from './slug';
 import { byCodeUnits, readCommittedTransaction } from '../../utils/database-locks';
 
 /**
@@ -214,7 +214,7 @@ async function freeSlug(manager: EntityManager, name: string): Promise<string> {
     return base;
   }
   for (let attempt = 0; attempt < 5; attempt++) {
-    const candidate = withSuffix(base, randomSuffix());
+    const candidate = collisionSlug(base, randomSuffix());
     if (!(await manager.exists(Organization, { where: { slug: candidate } }))) {
       return candidate;
     }

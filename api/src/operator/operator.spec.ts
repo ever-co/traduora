@@ -1,5 +1,6 @@
 import { OPERATOR_CHECK } from '../access/operator-check';
 import { config } from '../config';
+import { Organization } from '../entity/organization.entity';
 import { User } from '../entity/user.entity';
 import { BillingCancellationStatus } from '../entity/organization-billing-cancellation.entity';
 import { billingCancellation, NO_BILLING_CANCELLATION, settleBillingCancellations } from '../services/organization/billing-cancellation';
@@ -91,13 +92,27 @@ describe('billing cancellation', () => {
     expect(billingCancellation({ get: () => billing } as any)).toBe(billing);
   });
 
+  type Row = { organizationId: string; status: string; attempts: number; lastError?: string | null };
+
   /** An entity manager holding the outbox rows and the organizations, for the settlement */
-  const store = (rows: Array<{ organizationId: string; status: string; attempts: number }>) => {
+  const store = (rows: Row[]) => {
     const updates: Array<[string, object]> = [];
+    const isOpen = (status: string) => status === BillingCancellationStatus.Pending || status === BillingCancellationStatus.Failed;
     const manager = {
-      find: jest.fn(async () => rows.filter(row => row.status !== BillingCancellationStatus.Done)),
-      findOne: jest.fn(async (_entity, options) => ({ id: options.where.id, status: 'deleted' })),
-      update: jest.fn(async (_entity, where, changes) => void updates.push([where.organizationId, changes])),
+      find: jest.fn(async () => rows.filter(row => isOpen(row.status))),
+      findOne: jest.fn(async (entity, options) =>
+        entity === Organization ? { id: options.where.id, status: 'deleted' } : rows.find(row => row.organizationId === options.where.organizationId),
+      ),
+      increment: jest.fn(async (_entity, where, column: 'attempts', by: number) => {
+        rows.filter(row => row.organizationId === where.organizationId).forEach(row => (row[column] += by));
+      }),
+      // The settlement writes `status: In([pending, failed])`: only a row still open changes
+      update: jest.fn(async (_entity, where, changes) => {
+        const matched = rows.filter(row => row.organizationId === where.organizationId && (!where.status || where.status.value.includes(row.status)));
+        matched.forEach(row => Object.assign(row, changes));
+        updates.push([where.organizationId, changes]);
+        return { affected: matched.length };
+      }),
     };
     return { manager, updates };
   };
@@ -105,11 +120,13 @@ describe('billing cancellation', () => {
   it('settles after the commit: done at the first success, the organization given as its tombstone', async () => {
     const seen: unknown[] = [];
     const billing = { cancelForDeletion: async organization => void seen.push(organization) };
-    const { manager, updates } = store([{ organizationId: 'o1', status: 'pending', attempts: 0 }]);
+    const rows: Row[] = [{ organizationId: 'o1', status: 'pending', attempts: 0 }];
+    const { manager, updates } = store(rows);
     const settled = await settleBillingCancellations({ get: () => billing } as any, manager as any, ['o1'], [0, 0, 0]);
     expect([...settled]).toEqual([['o1', BillingCancellationStatus.Done]]);
     expect(seen).toEqual([{ id: 'o1', status: 'deleted' }]);
-    expect(updates).toEqual([['o1', { status: BillingCancellationStatus.Done, attempts: 1, lastError: null }]]);
+    expect(updates).toEqual([['o1', { status: BillingCancellationStatus.Done, lastError: null }]]);
+    expect(rows).toEqual([{ organizationId: 'o1', status: BillingCancellationStatus.Done, attempts: 1, lastError: null }]);
   });
 
   it('retries, then leaves a failure to the operators with its last error, and never throws', async () => {
@@ -120,11 +137,44 @@ describe('billing cancellation', () => {
         throw new Error(`stripe is down ${calls}`);
       },
     };
-    const { manager, updates } = store([{ organizationId: 'o1', status: 'failed', attempts: 3 }]);
+    const rows: Row[] = [{ organizationId: 'o1', status: 'failed', attempts: 3 }];
+    const { manager, updates } = store(rows);
     const settled = await settleBillingCancellations({ get: () => billing } as any, manager as any, ['o1', 'o1'], [0, 0, 0]);
     expect(calls).toBe(3);
     expect([...settled]).toEqual([['o1', BillingCancellationStatus.Failed]]);
-    expect(updates).toEqual([['o1', { status: BillingCancellationStatus.Failed, attempts: 6, lastError: 'Error: stripe is down 3' }]]);
+    expect(updates).toEqual([['o1', { status: BillingCancellationStatus.Failed, lastError: 'Error: stripe is down 3' }]]);
+    // Counted in the database, one at a time
+    expect(manager.increment).toHaveBeenCalledTimes(3);
+    expect(rows[0]).toMatchObject({ status: BillingCancellationStatus.Failed, attempts: 6 });
+  });
+
+  it('never turns a cancellation another settlement finished back into a failure', async () => {
+    const rows: Row[] = [{ organizationId: 'o1', status: 'failed', attempts: 3 }];
+    const billing = {
+      cancelForDeletion: async () => {
+        // An operator's retry beside this one succeeded meanwhile
+        rows[0].status = BillingCancellationStatus.Done;
+        throw new Error('stripe is down');
+      },
+    };
+    const { manager } = store(rows);
+    const settled = await settleBillingCancellations({ get: () => billing } as any, manager as any, ['o1'], [0]);
+    expect([...settled]).toEqual([['o1', BillingCancellationStatus.Done]]);
+    expect(rows[0]).toMatchObject({ status: BillingCancellationStatus.Done, attempts: 4 });
+    expect(rows[0].lastError).toBeUndefined();
+  });
+
+  it('never throws on a database error after the commit, and leaves the row open for the operators', async () => {
+    const billing = { cancelForDeletion: async () => undefined };
+    const unread = store([{ organizationId: 'o1', status: 'pending', attempts: 0 }]);
+    unread.manager.find.mockRejectedValue(new Error('connection lost'));
+    expect((await settleBillingCancellations({ get: () => billing } as any, unread.manager as any, ['o1'], [0])).size).toBe(0);
+
+    const rows: Row[] = [{ organizationId: 'o1', status: 'pending', attempts: 0 }];
+    const unwritten = store(rows);
+    unwritten.manager.update.mockRejectedValue(new Error('connection lost'));
+    expect((await settleBillingCancellations({ get: () => billing } as any, unwritten.manager as any, ['o1'], [0])).size).toBe(0);
+    expect(rows[0].status).toBe(BillingCancellationStatus.Pending);
   });
 
   it('does nothing without a queued cancellation', async () => {

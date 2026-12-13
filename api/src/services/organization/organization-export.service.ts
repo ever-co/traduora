@@ -218,19 +218,22 @@ export class OrganizationExport {
     }
   }
 
-  /** `terms.json`, a page of terms at a time: an array of { value, context, labels, date }. */
+  /**
+   * `terms.json`, a page of terms at a time: an array of { value, context, labels, date }. The ids are read first, in
+   * the file's order, and each page loads the next of them: a term deleted meanwhile is left out, and never shifts the
+   * terms after it out of the file (as paging by offset would). A term added meanwhile is not in it.
+   */
   private async *termsJson(projectId: string): AsyncGenerator<string> {
+    const ids = (
+      await this.manager.find(Term, { where: { project: { id: projectId } }, select: ['id', 'value'], order: { value: 'ASC', id: 'ASC' } })
+    ).map(term => term.id);
     yield '[';
     let first = true;
-    for (let skip = 0; ; skip += TERMS_PAGE) {
-      const page = await this.manager.find(Term, {
-        where: { project: { id: projectId } },
-        relations: ['labels'],
-        order: { value: 'ASC', id: 'ASC' },
-        skip,
-        take: TERMS_PAGE,
-      });
-      for (const term of page) {
+    for (let index = 0; index < ids.length; index += TERMS_PAGE) {
+      const pageIds = ids.slice(index, index + TERMS_PAGE);
+      const loaded = await this.manager.find(Term, { where: { id: In(pageIds), project: { id: projectId } }, relations: ['labels'] });
+      const byId = new Map(loaded.map(term => [term.id, term]));
+      for (const term of pageIds.map(id => byId.get(id)).filter(Boolean)) {
         const entry = {
           value: term.value,
           context: term.context ?? null,
@@ -239,9 +242,6 @@ export class OrganizationExport {
         };
         yield `${first ? '' : ','}\n  ${JSON.stringify(entry)}`;
         first = false;
-      }
-      if (page.length < TERMS_PAGE) {
-        break;
       }
     }
     yield first ? ']' : '\n]';

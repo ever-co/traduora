@@ -147,6 +147,17 @@ describe('ZipWriter', () => {
     await expect(zip.addStream('a.json', endless())).rejects.toBeInstanceOf(ZipAbortedError);
   });
 
+  it('keeps a stream error that comes after an accepted chunk, and refuses with it next', async () => {
+    // Accepts every chunk at once (no backpressure), then fails on its own, while nothing waits on it
+    const out = new Writable({ write: (_chunk, _encoding, done) => done() });
+    const zip = new ZipWriter(out);
+    await zip.add('a.json', '{}');
+    const failure = new Error('socket hang up');
+    out.emit('error', failure);
+    await expect(zip.add('b.json', '{}')).rejects.toBe(failure);
+    await expect(zip.finish()).rejects.toBe(failure);
+  });
+
   it('computes the standard CRC-32, in one piece or continued', () => {
     // Test vectors of CRC-32/ISO-HDLC (zlib's)
     const vectors: Array<[string, number]> = [

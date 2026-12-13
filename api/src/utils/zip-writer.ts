@@ -94,12 +94,17 @@ export class ZipWriter {
   private offset = 0;
   private finished = false;
   private readonly stamp: { time: number; date: number };
+  /** The stream's first error: every later write and the end refuse with it. */
+  private failure: Error | undefined;
 
   constructor(
     private readonly out: Writable,
     modified: Date = new Date(),
   ) {
     this.stamp = dosDateTime(modified);
+    // For the archive's whole life, not only while a write waits: a stream may fail after it accepted a chunk, while the
+    // caller is busy elsewhere (a database read), and an 'error' nobody listens to would end the process
+    out.on('error', error => (this.failure ??= error));
   }
 
   /** The number of entries added so far. */
@@ -255,6 +260,9 @@ export class ZipWriter {
   /** Ends the stream; refuses (ZipAbortedError) when it closes before everything was flushed. */
   private end(): Promise<void> {
     const out = this.out;
+    if (this.failure) {
+      return Promise.reject(this.failure);
+    }
     return new Promise<void>((resolve, reject) => {
       const settle = (error?: Error) => {
         out.off('finish', onFinish);
@@ -279,6 +287,9 @@ export class ZipWriter {
   /** Writes a chunk, waiting while the stream asks to (backpressure); refuses once the stream closed. */
   private write(chunk: Buffer): Promise<void> {
     const out = this.out;
+    if (this.failure) {
+      return Promise.reject(this.failure);
+    }
     if (out.destroyed || out.writableEnded) {
       return Promise.reject(new ZipAbortedError());
     }

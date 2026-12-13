@@ -349,21 +349,28 @@ describe('Organization export and deletion (e2e)', () => {
     it('runs one export of an organization at a time', async () => {
       let release: () => void;
       const gate = new Promise<void>(resolve => (release = resolve));
+      let entered: () => void;
+      const waiting = new Promise<void>(resolve => (entered = resolve));
       const original = (OrganizationExport.prototype as any).writeProject;
       jest.spyOn(OrganizationExport.prototype as any, 'writeProject').mockImplementationOnce(async function (this: unknown, ...args: unknown[]) {
+        entered();
         await gate;
         return original.apply(this, args);
       });
       const first = exportOf(a.organization.id, a.owner).then(res => res);
-      // The first one waits at its first project; a second one is refused meanwhile, by anyone
-      await new Promise(resolve => setTimeout(resolve, 300));
-      for (const person of [a.owner, a.admin]) {
-        const second = await request(server()).get(`/api/v1/organizations/${a.organization.id}/export`).set(as(person)).expect(409);
-        expect(second.body.error.code).toBe('export_running');
+      try {
+        // The first one waits at its first project; a second one is refused meanwhile, by anyone
+        await waiting;
+        for (const person of [a.owner, a.admin]) {
+          const second = await request(server()).get(`/api/v1/organizations/${a.organization.id}/export`).set(as(person)).expect(409);
+          expect(second.body.error.code).toBe('export_running');
+        }
+        // Another organization's export runs
+        await exportOf(b.organization.id, b.owner).expect(200);
+      } finally {
+        // Never left waiting, whatever failed above
+        release();
       }
-      // Another organization's export runs
-      await exportOf(b.organization.id, b.owner).expect(200);
-      release();
       expect(readZip((await first).body).size).toBeGreaterThan(2);
       // Once it is done, the next one runs
       await exportOf(a.organization.id, a.owner).expect(200);

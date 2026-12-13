@@ -75,7 +75,9 @@ const wait = (ms: number) => (ms > 0 ? new Promise(resolve => setTimeout(resolve
 /**
  * Tries the queued (or failed) cancellations of these organizations, after the deletion committed: each up to
  * `delays.length` times; `done` on success, else `failed` with the last error. Never throws: the deletion happened, and
- * a failure is the operators' to handle. Answers the status each organization ended with.
+ * a failure is the operators' to handle. A database error here (reading the rows, writing the outcome) is logged and
+ * leaves the row open (`pending` or `failed`) for the operators' retry; that organization is then missing from the
+ * answer. Answers the status each organization ended with.
  */
 export async function settleBillingCancellations(
   moduleRef: ModuleRef | undefined,
@@ -89,14 +91,25 @@ export async function settleBillingCancellations(
     return settled;
   }
   const billing = billingCancellation(moduleRef);
-  const open = await manager.find(OrganizationBillingCancellation, {
-    where: { organizationId: In(ids), status: In([BillingCancellationStatus.Pending, BillingCancellationStatus.Failed]) },
-  });
+  let open: OrganizationBillingCancellation[];
+  try {
+    open = await manager.find(OrganizationBillingCancellation, { where: { organizationId: In(ids), status: In(OPEN_STATUSES) } });
+  } catch (error) {
+    logger.error(`billing_cancellation state=unread organizations=${ids.join(',')} error=${describe(error)}`);
+    return settled;
+  }
   for (const row of open) {
-    settled.set(row.organizationId, await settleOne(billing, manager, row, delays));
+    try {
+      settled.set(row.organizationId, await settleOne(billing, manager, row, delays));
+    } catch (error) {
+      logger.error(`billing_cancellation state=unrecorded organization=${row.organizationId} error=${describe(error)}`);
+    }
   }
   return settled;
 }
+
+/** The statuses of a cancellation still to settle */
+const OPEN_STATUSES = [BillingCancellationStatus.Pending, BillingCancellationStatus.Failed];
 
 async function settleOne(
   billing: BillingCancellation,
@@ -104,37 +117,28 @@ async function settleOne(
   row: OrganizationBillingCancellation,
   delays: ReadonlyArray<number>,
 ): Promise<BillingCancellationStatus> {
-  const organization = await manager.findOne(Organization, { where: { id: row.organizationId } });
-  let attempts = row.attempts;
+  const { organizationId } = row;
+  const organization = await manager.findOne(Organization, { where: { id: organizationId } });
+  // Written only while the row is still open: a slower settlement of the same row (an operator's retry beside the
+  // deletion's own) never turns a done cancellation back into a failed one
+  const stillOpen = { organizationId, status: In(OPEN_STATUSES) };
   let lastError: string | null = organization ? null : 'the organization is gone';
   for (const delay of organization ? delays : []) {
     await wait(delay);
-    attempts += 1;
+    // Counted in the database, so two settlements at once each count their own attempts
+    await manager.increment(OrganizationBillingCancellation, { organizationId }, 'attempts', 1);
     try {
       await billing.cancelForDeletion(organization);
-      await manager.update(
-        OrganizationBillingCancellation,
-        { organizationId: row.organizationId },
-        {
-          status: BillingCancellationStatus.Done,
-          attempts,
-          lastError: null,
-        },
-      );
-      return BillingCancellationStatus.Done;
     } catch (error) {
       lastError = describe(error);
+      continue;
     }
+    await manager.update(OrganizationBillingCancellation, stillOpen, { status: BillingCancellationStatus.Done, lastError: null });
+    return BillingCancellationStatus.Done;
   }
-  logger.warn(`billing_cancellation state=failed organization=${row.organizationId} attempts=${attempts}`);
-  await manager.update(
-    OrganizationBillingCancellation,
-    { organizationId: row.organizationId },
-    {
-      status: BillingCancellationStatus.Failed,
-      attempts,
-      lastError,
-    },
-  );
-  return BillingCancellationStatus.Failed;
+  logger.warn(`billing_cancellation state=failed organization=${organizationId}`);
+  await manager.update(OrganizationBillingCancellation, stillOpen, { status: BillingCancellationStatus.Failed, lastError });
+  // Done meanwhile by another settlement: that outcome stands
+  const now = await manager.findOne(OrganizationBillingCancellation, { where: { organizationId }, select: ['organizationId', 'status'] });
+  return now?.status ?? BillingCancellationStatus.Failed;
 }
