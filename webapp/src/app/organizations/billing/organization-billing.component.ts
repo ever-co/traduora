@@ -51,6 +51,8 @@ export class OrganizationBillingComponent implements OnInit {
   pendingChange = false;
   /** Back from Stripe Checkout: `success` or `canceled` */
   returnedFrom: 'success' | 'canceled' | undefined;
+  /** Back from Checkout, the reads after it ended before Stripe's webhook confirmed the subscription */
+  confirmationDelayed = false;
   private readonly reload$ = new BehaviorSubject<void>(undefined);
 
   readonly plans = PAID_PLANS;
@@ -173,6 +175,12 @@ export class OrganizationBillingComponent implements OnInit {
     this.reload$.next();
   }
 
+  /** Back from Checkout and still no subscription after the reads: read again, the same few times */
+  checkAgain(): void {
+    this.confirmationDelayed = false;
+    this.reload$.next();
+  }
+
   /** Upgrade (no subscription): to Stripe Checkout. Change (a subscription): the new plan, interval or seats */
   submit(): void {
     const organization = this.organization;
@@ -221,14 +229,24 @@ export class OrganizationBillingComponent implements OnInit {
     if (this.returnedFrom !== 'success') {
       return once();
     }
+    // The reads are bounded: when they end without the subscription, the page says so and offers to read again,
+    // instead of promising an update that no read is left to bring
+    let confirmed = false;
     return timer(0, AFTER_CHECKOUT_POLL_MS).pipe(
       take(AFTER_CHECKOUT_POLLS),
       switchMap(() => once()),
       takeWhile(billing => !billing.subscribed, true),
-      tap(billing => {
-        if (billing.subscribed) {
-          this.store.dispatch(new GetOrganizations());
-        }
+      tap({
+        next: billing => {
+          if (billing.subscribed) {
+            confirmed = true;
+            this.confirmationDelayed = false;
+            this.store.dispatch(new GetOrganizations());
+          }
+        },
+        complete: () => {
+          this.confirmationDelayed = !confirmed && !this.loadFailed;
+        },
       }),
     );
   }

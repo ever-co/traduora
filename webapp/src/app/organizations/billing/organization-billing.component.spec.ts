@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NgxsModule, Store } from '@ngxs/store';
 import { defer, of } from 'rxjs';
@@ -85,8 +85,10 @@ describe('OrganizationBillingComponent', () => {
     }
     return fixture;
   };
-  const find = (fixture: any, test: string): HTMLElement | null => fixture.nativeElement.querySelector(`[data-test="${test}"]`);
-  const text = (fixture: any, test: string) => (find(fixture, test)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const find = (fixture: ComponentFixture<OrganizationBillingComponent>, test: string): HTMLElement | null =>
+    fixture.nativeElement.querySelector(`[data-test="${test}"]`);
+  const text = (fixture: ComponentFixture<OrganizationBillingComponent>, test: string) =>
+    (find(fixture, test)?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
   beforeEach(() => {
     query = {};
@@ -236,6 +238,30 @@ describe('OrganizationBillingComponent', () => {
     expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
     tick(10_000);
     http.expectNone(url);
+    expect(find(fixture, 'check-again')).toBeNull();
+    discardPeriodicTasks();
+  }));
+
+  it('back from Checkout, says when the reads end before Stripe confirms, and reads again on request', fakeAsync(() => {
+    query = { checkout: 'success' };
+    const fixture = render('owner');
+    for (let read = 0; read < 6; read++) {
+      tick(read === 0 ? 0 : 2000);
+      http.expectOne(url).flush({ data: free });
+      fixture.detectChanges();
+    }
+    tick(10_000);
+    http.expectNone(url);
+    fixture.detectChanges();
+    expect(text(fixture, 'checkout-delayed')).toBe('Stripe has not confirmed the subscription yet. This can take a minute.');
+    find(fixture, 'check-again')?.click();
+    fixture.detectChanges();
+    tick(0);
+    http.expectOne(url).flush({ data: subscribed });
+    http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
+    fixture.detectChanges();
+    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+    expect(find(fixture, 'check-again')).toBeNull();
     discardPeriodicTasks();
   }));
 
