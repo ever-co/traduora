@@ -201,6 +201,19 @@ describe("an account deletion's organization locks and choices", () => {
         ],
       }),
     ).toThrow(expect.objectContaining({ code: 'transfer_invalid' }));
+    // The same UUID in two cases is one project, and one organization, on PostgreSQL
+    const id = 'a3bb189e-8bf9-3888-9912-ace4e6543002';
+    expect(() =>
+      assertChoicesConsistent({
+        projectAdmins: [
+          { projectId: id, userId: 'u2' },
+          { projectId: id.toUpperCase(), userId: 'u3' },
+        ],
+      }),
+    ).toThrow(expect.objectContaining({ code: 'transfer_invalid' }));
+    expect(() =>
+      assertChoicesConsistent({ organizationOwners: [org(id)], deleteOrganizations: [{ organizationId: id.toUpperCase(), slug: 'x' }] }),
+    ).toThrow(expect.objectContaining({ code: 'transfer_invalid' }));
     expect(() =>
       assertChoicesConsistent({ organizationOwners: [org('o1')], deleteOrganizations: [{ organizationId: 'o2', slug: 'x' }], projectAdmins: [] }),
     ).not.toThrow();

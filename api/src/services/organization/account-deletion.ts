@@ -203,12 +203,15 @@ const isId = (value: unknown): value is string => typeof value === 'string' && v
 
 /**
  * Refuses choices that contradict each other (400 `transfer_invalid`): an organization chosen twice, as a new owner's
- * and for deletion, or with two new owners, and a project with two new admins. Each list alone is checked later.
+ * and for deletion, or with two new owners, and a project with two new admins (an id in upper and in lower case counts
+ * as one). Each list alone is checked later.
  */
 export function assertChoicesConsistent(choices: AccountDeletionChoices): void {
-  const owners = (choices.organizationOwners ?? []).map(choice => choice?.organizationId);
-  const deletions = (choices.deleteOrganizations ?? []).map(choice => choice?.organizationId);
-  const projects = (choices.projectAdmins ?? []).map(choice => choice?.projectId);
+  // UUIDs in either case name the same row on PostgreSQL: compared in one case, so two spellings count as one choice
+  const key = (id: unknown) => (typeof id === 'string' ? id.toLowerCase() : id);
+  const owners = (choices.organizationOwners ?? []).map(choice => key(choice?.organizationId));
+  const deletions = (choices.deleteOrganizations ?? []).map(choice => key(choice?.organizationId));
+  const projects = (choices.projectAdmins ?? []).map(choice => key(choice?.projectId));
   const organizations = [...owners, ...deletions];
   if (new Set(organizations).size !== organizations.length || new Set(projects).size !== projects.length) {
     throw invalidTransfer('Choose one thing for each organization and each project: a new owner, a deletion, or a new admin');
