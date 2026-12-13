@@ -109,7 +109,7 @@ export const resolveDbSocketPath = (socketPath: string | undefined, socket: stri
 
 /** Port from TR_DB_PORT, defaulting per database type when unset or invalid: PostgreSQL 5432, otherwise 3306. */
 export const resolveDbPort = (port: string | undefined, dbType: string | undefined): number => {
-  const parsed = parseInt(port, 10);
+  const parsed = Number.parseInt(port, 10);
   return parsed || (dbType === 'postgres' ? 5432 : 3306);
 };
 

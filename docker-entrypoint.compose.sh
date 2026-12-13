@@ -21,6 +21,7 @@ elif ! is_blank "${TR_DB_SOCKET:-}"; then
 else
     case "${TR_DB_HOST:-}" in
         /*) db_socket="$TR_DB_HOST" ;;
+        *) ;;
     esac
 fi
 

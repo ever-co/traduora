@@ -6,6 +6,8 @@ import * as fs from 'node:fs';
 import { DbType } from '../utils/database-type-helper';
 import { config } from '../config';
 
+const PG_SOCKET_FILE_MARKER = '/.s.PGSQL.';
+
 /**
  * PostgreSQL (pg) has no socketPath option: a host that is a directory makes it use the Unix socket
  * `<directory>/.s.PGSQL.<port>` in it (Cloud SQL serves `/cloudsql/<instance-connection-name>` that way), so for
@@ -14,12 +16,35 @@ import { config } from '../config';
  * in the file name then overrides the given port).
  */
 export const resolvePostgresSocket = (socketPath: string, port: number): { host: string; port: number } => {
-  const file = /^(.*)\/\.s\.PGSQL\.(\d+)$/.exec(socketPath);
-  if (file) {
-    return { host: file[1] || '/', port: parseInt(file[2], 10) };
+  const markerIndex = socketPath.lastIndexOf(PG_SOCKET_FILE_MARKER);
+  const filePort = markerIndex === -1 ? '' : socketPath.slice(markerIndex + PG_SOCKET_FILE_MARKER.length);
+  if (/^\d+$/.test(filePort)) {
+    return { host: socketPath.slice(0, markerIndex) || '/', port: Number.parseInt(filePort, 10) };
   }
   // Removing trailing slashes from a root-only directory (`/`, `///`) would leave '', so fall back to `/`.
   return { host: socketPath.replace(/\/+$/, '') || '/', port };
+};
+
+/**
+ * Host, port and socketPath for MySQL or PostgreSQL: a Unix socket (TR_DB_SOCKET_PATH) replaces the host/port,
+ * e.g. a Cloud SQL socket on Cloud Run. A host starting with / can never be a TCP host either, so it is read as a
+ * socket path too instead of failing to resolve. MySQL (mysql2) speaks to the socket file itself, so host/port are
+ * left out when one is set (the port is unused for MySQL sockets); PostgreSQL takes the socket directory as its
+ * host and still uses the port (see resolvePostgresSocket).
+ */
+const socketOptions = (dbType: DbType, configDb: any): { socketPath?: string; host?: string; port?: number } => {
+  const socketPath: string | undefined =
+    configDb.socketPath || (typeof configDb.host === 'string' && configDb.host.startsWith('/') ? configDb.host : undefined);
+  if (!socketPath) {
+    return { host: configDb.host, port: configDb.port };
+  }
+  if (dbType === DbType.MYSQL) {
+    return { socketPath, host: undefined, port: undefined };
+  }
+  // For a PostgreSQL socket directory the port still selects the socket file, so fall back to its 5432 when unset
+  // here (config.ts already defaults TR_DB_PORT to 5432 for PostgreSQL).
+  const postgresSocket = resolvePostgresSocket(socketPath, configDb.port || 5432);
+  return { host: postgresSocket.host, port: postgresSocket.port };
 };
 
 /**
@@ -74,22 +99,10 @@ export const dataSourceOptions = (dbConfig: any = config.db.default): DataSource
   // Handle MySQL or PostgreSQL configuration
   // Use configuration from config.ts (cast to any to access the properties)
   const configDb = dbConfig as any;
-  // Unix socket (TR_DB_SOCKET_PATH) instead of host/port, e.g. a Cloud SQL socket on Cloud Run. A host starting
-  // with / can never be a TCP host either, so it is read as a socket path too instead of failing to resolve. For a
-  // PostgreSQL socket directory the port still selects the socket file, so fall back to its 5432 when unset here
-  // (config.ts already defaults TR_DB_PORT to 5432 for PostgreSQL).
-  const socketPath: string | undefined =
-    configDb.socketPath || (typeof configDb.host === 'string' && configDb.host.startsWith('/') ? configDb.host : undefined);
-  const postgresSocket = dbType === DbType.POSTGRES && socketPath ? resolvePostgresSocket(socketPath, configDb.port || 5432) : undefined;
   const options = {
     ...commonOptions,
     type: dbType,
-    // MySQL (mysql2) speaks to the socket file itself, so host/port are left out when one is set (the port is
-    // unused for MySQL sockets); PostgreSQL takes the socket directory as its host and still uses the port
-    // (see resolvePostgresSocket)
-    ...(dbType === DbType.MYSQL && socketPath ? { socketPath } : {}),
-    host: dbType === DbType.MYSQL && socketPath ? undefined : (postgresSocket?.host ?? configDb.host),
-    port: dbType === DbType.MYSQL && socketPath ? undefined : (postgresSocket?.port ?? configDb.port),
+    ...socketOptions(dbType, configDb),
     username: configDb.username,
     password: configDb.password,
     database: configDb.database,
