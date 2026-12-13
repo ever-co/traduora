@@ -57,22 +57,39 @@ describe('P5 settings (DESIGN §3.8)', () => {
 describe('config: TR_MAX_PROJECTS_PER_USER', () => {
   const maxProjectsPerUser = process.env.TR_MAX_PROJECTS_PER_USER;
 
+  beforeEach(() => {
+    jest.resetModules();
+  });
+
   afterEach(() => {
     if (maxProjectsPerUser === undefined) {
       delete process.env.TR_MAX_PROJECTS_PER_USER;
     } else {
       process.env.TR_MAX_PROJECTS_PER_USER = maxProjectsPerUser;
     }
-
-    jest.resetModules();
   });
 
-  it('keeps a zero max project limit from the environment', async () => {
-    jest.resetModules();
-    process.env.TR_MAX_PROJECTS_PER_USER = '0';
-
+  const loadMaxProjectsPerUser = async (value: string | undefined): Promise<number> => {
+    if (value === undefined) {
+      delete process.env.TR_MAX_PROJECTS_PER_USER;
+    } else {
+      process.env.TR_MAX_PROJECTS_PER_USER = value;
+    }
     const { config } = await import('./config');
+    return config.maxProjectsPerUser;
+  };
 
-    expect(config.maxProjectsPerUser).toBe(0);
+  it('keeps a zero max project limit from the environment', async () => {
+    expect(await loadMaxProjectsPerUser('0')).toBe(0);
+  });
+
+  it('reads a positive max project limit from the environment', async () => {
+    expect(await loadMaxProjectsPerUser('5')).toBe(5);
+  });
+
+  it('uses the default of 100 when the limit is unset, empty or not a number', async () => {
+    for (const value of [undefined, '', 'unlimited']) {
+      expect(await loadMaxProjectsPerUser(value)).toBe(100);
+    }
   });
 });
