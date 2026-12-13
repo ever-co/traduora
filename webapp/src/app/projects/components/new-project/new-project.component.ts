@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { Component, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { Select, Store } from '@ngxs/store';
@@ -6,8 +6,10 @@ import { Observable } from 'rxjs';
 import { ClearMessages, CreateProject } from '../../stores/projects.state';
 
 @Component({
+  standalone: false,
   selector: 'app-new-project',
   templateUrl: './new-project.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./new-project.component.css'],
 })
 export class NewProjectComponent implements OnDestroy {
@@ -19,10 +21,10 @@ export class NewProjectComponent implements OnDestroy {
     description: [''],
   });
 
-  @Select(state => state.projects.isLoading)
+  @Select(state => state.projects?.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.projects.errorMessage)
+  @Select(state => state.projects?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   modal: NgbModalRef | undefined;

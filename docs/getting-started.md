@@ -20,8 +20,8 @@ Traduora can be run just about anywhere.
 For a 5 second quickstart simply run our example docker-compose setup:
 
 ```sh
-git clone https://github.com/ever-co/ever-traduora
-cd ever-traduora
+git clone https://github.com/ever-co/traduora
+cd traduora
 docker-compose -f docker-compose.demo.yaml up
 ```
 

@@ -1,0 +1,12 @@
+<div class="d-flex flex-column justify-content-center align-items-center h-100">
+  <app-logo class="mb-4"></app-logo>
+  @if (!errorMessage) {
+    <div>Accepting the invitation...</div>
+  }
+  @if (errorMessage) {
+    <div style="width: 380px">
+      <div class="alert alert-danger">{{ errorMessage }}</div>
+      <a class="btn btn-link p-0" routerLink="/">Go to your projects</a>
+    </div>
+  }
+</div>

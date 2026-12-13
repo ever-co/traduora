@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { throwError } from 'rxjs';
 import { catchError, finalize } from 'rxjs/operators';
 import { errorToMessage } from '../../../shared/util/api-error';
@@ -8,8 +8,10 @@ import { Project } from '../../models/project';
 import { ExportService } from '../../services/export.service';
 
 @Component({
+  standalone: false,
   selector: 'app-export-locale',
   templateUrl: './export-locale.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./export-locale.component.css'],
 })
 export class ExportLocaleComponent {

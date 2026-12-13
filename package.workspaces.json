@@ -1,7 +1,7 @@
 {
   "name": "ever-traduora",
   "version": "0.1.0",
-  "repository": "https://github.com/ever-co/ever-traduora.git",
+  "repository": "https://github.com/ever-co/traduora.git",
   "private": true,
   "resolutions": {},
   "workspaces": ["webapp", "api", "docs-website"]

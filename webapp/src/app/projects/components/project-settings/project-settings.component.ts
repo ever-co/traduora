@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Select, Store } from '@ngxs/store';
@@ -8,8 +8,10 @@ import { Project } from '../../models/project';
 import { ClearMessages, DeleteProject, ProjectsState, ReloadCurrentProject, UpdateProject } from '../../stores/projects.state';
 
 @Component({
+  standalone: false,
   selector: 'app-project-settings',
   templateUrl: './project-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./project-settings.component.css'],
 })
 export class ProjectSettingsComponent implements OnInit, OnDestroy {
@@ -24,7 +26,7 @@ export class ProjectSettingsComponent implements OnInit, OnDestroy {
   @Select(ProjectsState.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.projects.errorMessage)
+  @Select(state => state.projects?.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   sub: Subscription;

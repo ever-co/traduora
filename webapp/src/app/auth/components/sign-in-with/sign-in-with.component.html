@@ -1,3 +1,9 @@
-<button class="btn" type="button" (click)="signInWithProvider(provider)">
-  <img style="max-height: 48px" [src]="providerToButton(provider)" alt="Sign in with provider logo" />
-</button>
+@if (providerToLabel(provider); as label) {
+  <button class="btn btn-outline-dark w-100" type="button" (click)="signInWithProvider(provider)">
+    {{ label }}
+  </button>
+} @else {
+  <button class="btn" type="button" (click)="signInWithProvider(provider)">
+    <img style="max-height: 48px" [src]="providerToButton(provider)" alt="Sign in with provider logo" />
+  </button>
+}

@@ -1,10 +1,12 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { ProjectRole } from '../../models/project-role';
 import { ProjectUser } from '../../models/project-user';
 
 @Component({
+  standalone: false,
   selector: 'app-team-member',
   templateUrl: './team-member.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./team-member.component.css'],
 })
 export class TeamMemberComponent {

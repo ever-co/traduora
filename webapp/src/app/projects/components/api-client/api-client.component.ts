@@ -1,10 +1,12 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { ProjectClient } from '../../models/project-client';
 import { ProjectRole } from '../../models/project-role';
 
 @Component({
+  standalone: false,
   selector: 'app-api-client',
   templateUrl: './api-client.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./api-client.component.css'],
 })
 export class ApiClientComponent {

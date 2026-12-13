@@ -1,0 +1,25 @@
+<div class="h-100 overflow-scroll">
+  <div class="d-flex flex-1 flex-column justify-content-start align-items-center py-5 mb-5">
+    <div class="card w-100" style="max-width: 720px">
+      <div class="card-body">
+        <h4 class="card-title font-serif">Ever Platform</h4>
+        @if (loaded && !pages) {
+          <div class="alert alert-secondary">This page is not available.</div>
+        }
+        @if (pages?.connect) {
+          <app-ever-platform-connection></app-ever-platform-connection>
+        }
+        <!-- Draws its own rule and heading, and nothing where Ever operates the installation -->
+        @if (pages?.connect) {
+          <app-ever-platform-maintenance></app-ever-platform-maintenance>
+        }
+        @if (pages?.connect && pages?.stats) {
+          <hr class="my-4" />
+        }
+        @if (pages?.stats) {
+          <app-ever-platform-statistics></app-ever-platform-statistics>
+        }
+      </div>
+    </div>
+  </div>
+</div>

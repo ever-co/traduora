@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Navigate } from '@ngxs/router-plugin';
 import { Select, Store } from '@ngxs/store';
@@ -11,8 +11,15 @@ import { Project } from '../../models/project';
 import { ProjectLocale } from '../../models/project-locale';
 import { Term } from '../../models/term';
 import { Translation } from '../../models/translation';
+import { ClipboardService } from '../../../shared/services/clipboard.service';
 import { PreferencesService } from '../../services/preferences.service';
-import { GetProjectLabels, LabelTranslation, ProjectLabelState, UnlabelTranslation } from '../../stores/project-label.state';
+import {
+  ClearMessages as ClearLabelMessages,
+  GetProjectLabels,
+  LabelTranslation,
+  ProjectLabelState,
+  UnlabelTranslation,
+} from '../../stores/project-label.state';
 import { ProjectsState } from '../../stores/projects.state';
 import { GetTerms, TermsState } from '../../stores/terms.state';
 import {
@@ -34,8 +41,10 @@ interface TranslationView {
 }
 
 @Component({
+  standalone: false,
   selector: 'app-translations-list',
   templateUrl: './translations-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./translations-list.component.css'],
 })
 export class TranslationsListComponent implements OnInit, OnDestroy {
@@ -54,10 +63,12 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
   @Select(TranslationsState.projectLocales)
   projectLocales$: Observable<ProjectLocale[]>;
 
-  @Select(state => state.terms.isLoading)
+  @Select(state => state.terms?.isLoading)
   isLoading$: Observable<boolean>;
 
-  @Select(state => state.terms.errorMessage)
+  // A failed save writes its error to the translations store, a failed load of the terms to the terms store,
+  // and a failed label of a translation to the labels store (the dialog that picked the label is closed by then)
+  @Select(state => state.translations.errorMessage || state.terms.errorMessage || state.projectLabels.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   @Select(ProjectLabelState.labels)
@@ -83,6 +94,13 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
     ),
   );
 
+  /** Identifies the cell whose text was just copied; see cellKey(). */
+  copiedCell: string | undefined;
+
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private destroyed = false;
+
   private subs: Subscription[] = [];
 
   constructor(
@@ -90,9 +108,13 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private preferencesService: PreferencesService,
+    private clipboard: ClipboardService,
   ) {}
 
   ngOnInit() {
+    // A label error already in the store is not about this page: a term label that failed on the Terms page leaves one
+    this.store.dispatch(new ClearLabelMessages());
+
     this.subs.push(
       this.project$
         .pipe(
@@ -102,7 +124,17 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
             this.store.dispatch(new GetProjectLabels(project.id));
           }),
           mergeMap(project => {
-            return this.localeCode$.pipe(map(localeCode => this.store.dispatch(new GetTranslations(project.id, localeCode))));
+            return this.localeCode$.pipe(
+              map((localeCode, index) => {
+                // Angular keeps this page when another locale is picked: drop the error of the previous locale first (of a
+                // save or a label), so an error of loading or saving the new one still shows. The terms store error is the
+                // same for every locale.
+                if (index > 0) {
+                  this.store.dispatch([new ClearMessages(), new ClearLabelMessages()]);
+                }
+                return this.store.dispatch(new GetTranslations(project.id, localeCode));
+              }),
+            );
           }),
         )
         .subscribe(),
@@ -124,8 +156,10 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
+    clearTimeout(this.copiedTimer);
     this.subs.forEach(s => s.unsubscribe());
-    this.store.dispatch(new ClearMessages());
+    this.store.dispatch([new ClearMessages(), new ClearLabelMessages()]);
   }
 
   onFiltersChanged(filterTranslated) {
@@ -167,12 +201,18 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
     }
   }
 
+  // The list shows a label change before the API answers: when it fails, the locale is loaded again,
+  // so a label that was not added (or removed) does not look saved and can be picked again
   labelTranslation(projectId, termId, label, localeCode) {
-    this.store.dispatch(new LabelTranslation(projectId, label, termId, localeCode));
+    this.store
+      .dispatch(new LabelTranslation(projectId, label, termId, localeCode))
+      .subscribe({ error: () => this.store.dispatch(new GetTranslations(projectId, localeCode)) });
   }
 
   unlabelTranslation(projectId, termId, label, localeCode) {
-    this.store.dispatch(new UnlabelTranslation(projectId, label, termId, localeCode));
+    this.store
+      .dispatch(new UnlabelTranslation(projectId, label, termId, localeCode))
+      .subscribe({ error: () => this.store.dispatch(new GetTranslations(projectId, localeCode)) });
   }
 
   concatLabels(view: TranslationView) {
@@ -186,6 +226,22 @@ export class TranslationsListComponent implements OnInit, OnDestroy {
       this.preferencesService.forProject(project.id).referenceLanguage.set(locale.code);
     }
     this.referenceLocale.next(locale);
+  }
+
+  /** Includes the locale so the confirmation never carries over to another language's cell. */
+  cellKey(kind: 'main' | 'ref', localeCode: string, termId: string): string {
+    return `${kind}:${localeCode}:${termId}`;
+  }
+
+  async copyTranslation(cell: string, text: string) {
+    const ok = await this.clipboard.copy(text || '');
+    // The page may have been left while the browser was still copying: start no timer on a destroyed component
+    if (!ok || this.destroyed) {
+      return;
+    }
+    this.copiedCell = cell;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copiedCell = undefined), 2000);
   }
 
   removeReferenceLocale(project: Project) {

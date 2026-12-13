@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { sortBy } from 'lodash';
 import { combineLatest, Observable, Subscription } from 'rxjs';
@@ -7,13 +7,27 @@ import { Project } from '../../models/project';
 import { ProjectInvite } from '../../models/project-invite';
 import { ProjectRole } from '../../models/project-role';
 import { ProjectUser } from '../../models/project-user';
-import { GetProjectInvites, ProjectInviteState, RemoveProjectInvite, UpdateProjectInvite } from '../../stores/project-invite.state';
-import { GetProjectUsers, ProjectUserState as ProjectUsersState, RemoveProjectUser, UpdateProjectUser } from '../../stores/project-user.state';
-import { ClearMessages, ProjectsState } from '../../stores/projects.state';
+import {
+  ClearMessages as ClearInviteMessages,
+  GetProjectInvites,
+  ProjectInviteState,
+  RemoveProjectInvite,
+  UpdateProjectInvite,
+} from '../../stores/project-invite.state';
+import {
+  ClearMessages as ClearUserMessages,
+  GetProjectUsers,
+  ProjectUserState as ProjectUsersState,
+  RemoveProjectUser,
+  UpdateProjectUser,
+} from '../../stores/project-user.state';
+import { ProjectsState } from '../../stores/projects.state';
 
 @Component({
+  standalone: false,
   selector: 'app-team-overview',
   templateUrl: './team-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./team-overview.component.css'],
 })
 export class TeamOverviewComponent implements OnInit, OnDestroy {
@@ -28,7 +42,8 @@ export class TeamOverviewComponent implements OnInit, OnDestroy {
 
   isLoading: Observable<boolean> = combineLatest([this._areProjectsLoading$, this._areInvitesLoading$]).pipe(map(([a, b]) => a || b));
 
-  @Select(state => state.projectUsers.errorMessage)
+  // Members and invitations keep their errors in two stores
+  @Select(state => state.projectUsers.errorMessage || state.projectInvites.errorMessage)
   errorMessage$: Observable<string | undefined>;
 
   @Select(ProjectUsersState.users)
@@ -56,7 +71,7 @@ export class TeamOverviewComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.sub.unsubscribe();
-    this.store.dispatch(new ClearMessages());
+    this.store.dispatch([new ClearUserMessages(), new ClearInviteMessages()]);
   }
 
   updateProjectUser(projectId: string, userId: string, role: ProjectRole) {

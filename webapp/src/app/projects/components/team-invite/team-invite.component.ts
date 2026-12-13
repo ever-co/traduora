@@ -1,10 +1,12 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { ProjectRole } from '../../models/project-role';
 import { ProjectInvite } from '../../models/project-invite';
 
 @Component({
+  standalone: false,
   selector: 'app-team-invite',
   templateUrl: './team-invite.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./team-invite.component.css'],
 })
 export class TeamInviteComponent {

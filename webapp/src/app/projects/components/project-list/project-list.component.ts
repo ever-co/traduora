@@ -1,12 +1,14 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Select, Store } from '@ngxs/store';
 import { Observable } from 'rxjs';
 import { Project } from '../../models/project';
 import { GetProjects, ProjectsState } from '../../stores/projects.state';
 
 @Component({
+  standalone: false,
   selector: 'app-project-list',
   templateUrl: './project-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./project-list.component.css'],
 })
 export class ProjectListComponent implements OnInit {

@@ -1,0 +1,20 @@
+{
+	// This file is not used in compilation. It is here just for a nice editor experience.
+	"extends": "@docusaurus/tsconfig",
+	"compilerOptions": {
+		// TypeScript 7 removed `baseUrl`, which @docusaurus/tsconfig still sets: null
+		// unsets it, and the paths below resolve from this file.
+		"baseUrl": null,
+		"types": ["@docusaurus/module-type-aliases"],
+		// Resolve @types/react / @types/react-dom to the copy in this app's
+		// devDependencies, so every Docusaurus package and every JSX call site
+		// type-checks against the one React (19) the site runs.
+		"paths": {
+			"@site/*": ["./*"],
+			"react": ["./node_modules/@types/react"],
+			"react/*": ["./node_modules/@types/react/*"],
+			"react-dom": ["./node_modules/@types/react-dom"],
+			"react-dom/*": ["./node_modules/@types/react-dom/*"]
+		}
+	}
+}
