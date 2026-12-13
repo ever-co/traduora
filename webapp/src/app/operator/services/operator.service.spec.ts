@@ -64,6 +64,18 @@ describe('OperatorService', () => {
     expect(await answer).toBe(false);
   });
 
+  it('reads settings that could not be read as unknown, and reads them again on the next check', async () => {
+    const failed = firstValueFrom(service.status());
+    http.expectOne(`${endpoint}/auth/providers`).flush({ error: 'down' }, { status: 502, statusText: 'Bad Gateway' });
+    http.expectNone(`${endpoint}/operator/status`);
+    expect(await failed).toBe('unknown');
+    // Asked again (the app bar does when its menu opens): the settings are read again, then the operator status
+    const again = firstValueFrom(service.status());
+    http.expectOne(`${endpoint}/auth/providers`).flush({ data: [], saas: true });
+    http.expectOne(`${endpoint}/operator/status`).flush({ data: { operator: true } });
+    expect(await again).toBe('operator');
+  });
+
   it('asks nothing of the operator routes on a self-hosted install', async () => {
     const answer = firstValueFrom(service.isOperator());
     http.expectOne(`${endpoint}/auth/providers`).flush({ data: [], saas: false });

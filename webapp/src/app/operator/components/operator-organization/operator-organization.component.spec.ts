@@ -289,6 +289,25 @@ describe('OperatorOrganizationComponent', () => {
     expect(q(root, 'billing-notice')).toBeNull();
   });
 
+  it('clears a failed read once an action brings the detail of now', async () => {
+    const failed = { status: 'failed' as const, attempts: 3, lastError: 'Stripe is down', date: detail().date };
+    const root = await open(detail({ status: 'deleted', billingCancellation: failed }));
+    act(root, 'release', 'Address requested by the owner');
+    http
+      .expectOne(`${endpoint}/operator/organizations/o1/release-slug`)
+      .flush({ error: { code: 'organization_status', message: 'Changed' } }, { status: 409, statusText: 'Conflict' });
+    const read = http.expectOne(`${endpoint}/operator/organizations/o1`);
+    act(root, 'retryBilling', 'Stripe is back up');
+    const retry = http.expectOne(`${endpoint}/operator/organizations/o1/billing-cancellation`);
+    // The read fails first (the banner shows), then the retry answers with the detail of now
+    read.flush({ error: { code: 'Internal' } }, { status: 500, statusText: 'Server Error' });
+    harness.detectChanges();
+    retry.flush({ data: detail({ status: 'deleted', billingCancellation: { ...failed, status: 'done', attempts: 4, lastError: null } }) });
+    harness.detectChanges();
+    expect(root.querySelector('.alert.alert-danger.d-flex')).toBeNull();
+    expect(q(root, 'action-release')).not.toBeNull();
+  });
+
   it('says so for an unknown id', async () => {
     await harness.navigateByUrl('/operator/organizations/o1');
     http.expectOne(`${endpoint}/operator/organizations/o1`).flush({ error: { code: 'NotFound' } }, { status: 404, statusText: 'Not Found' });

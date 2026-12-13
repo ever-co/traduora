@@ -157,7 +157,8 @@ export interface OperatorListState {
 export function listStateFromParams(params: { get(name: string): string | null }): OperatorListState {
   const status = params.get('status') ?? '';
   return {
-    q: (params.get('q') ?? '').trim().slice(0, 100),
+    // 100 characters at most, cut between characters (never half of an emoji, which no address could carry)
+    q: [...(params.get('q') ?? '').trim()].slice(0, 100).join(''),
     status: STATUS_FILTERS.some(filter => filter.value === status) ? (status as OperatorStatusFilter) : '',
     billing: params.get('billing') === 'unsettled' ? 'unsettled' : '',
     page: pageFromParam(params.get('page')),

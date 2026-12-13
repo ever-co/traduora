@@ -35,7 +35,9 @@ import {
   AccountDeletionChoices,
   accountDeletionPlan,
   AccountDeletionPlan,
+  assertChoicesConsistent,
   handOverProjects,
+  lockOrganizationsOfDeletion,
   organizationsDeletedWithAccount,
 } from './organization/account-deletion';
 import { settleBillingCancellations } from './organization/billing-cancellation';
@@ -344,6 +346,7 @@ export class UserService {
    * cancelled: a refusal anywhere cancels nothing.
    */
   async deleteAccount(user: User, choices: AccountDeletionChoices = {}) {
+    assertChoicesConsistent(choices);
     const deleteOrganizations = choices.deleteOrganizations ?? [];
     // Again from the start when a project was added to an organization being deleted (see `deleteOrganizationData`)
     await retryOnProjectsChanged(() => this.deleteAccountOnce(user, choices, deleteOrganizations));
@@ -370,6 +373,8 @@ export class UserService {
         deletedOrganizations.map(organization => organization.id),
       );
       await lockProjectsOf(manager, [user.id], deletedProjectIds);
+      // Then the organizations, before any project role changes hands (see lockOrganizationsOfDeletion)
+      await lockOrganizationsOfDeletion(manager, user.id, choices.projectAdmins ?? []);
       const handedOverIn = await handOverProjects(manager, user.id, choices.projectAdmins ?? []);
       const memberships = manager.getRepository(ProjectUser);
       const ownedProjects = await memberships.find({

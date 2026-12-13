@@ -8,7 +8,7 @@ import { saveAs } from 'file-saver';
 import { of } from 'rxjs';
 import { catchError, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { canManage, isAllowedSlug, Organization, OrganizationMember } from '../../models/organization';
-import { organizationErrorMessage } from '../../models/organization-errors';
+import { organizationDeletionErrorMessage, organizationErrorMessage } from '../../models/organization-errors';
 import { OrganizationsService } from '../../services/organizations.service';
 import { GetOrganizations, OrganizationsState, RemoveOrganization, UpdateOrganization } from '../../stores/organizations.state';
 import { OrganizationEverConnectComponent } from '../organization-ever-connect/organization-ever-connect.component';
@@ -261,7 +261,7 @@ export class OrganizationSettingsComponent implements OnInit {
         error: error => {
           // Only on the page of the organization it was for
           if (!this.destroyed && this.organization?.id === organization.id) {
-            this.deleteError = organizationErrorMessage(error);
+            this.deleteError = organizationDeletionErrorMessage(error);
           }
         },
       });

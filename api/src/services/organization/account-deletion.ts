@@ -7,7 +7,8 @@ import { Organization } from '../../entity/organization.entity';
 import { ProjectRole, ProjectUser } from '../../entity/project-user.entity';
 import { Project } from '../../entity/project.entity';
 import { OrganizationException } from '../../errors';
-import { assertDeletionConfirmed, invalidTransfer } from './organization-membership';
+import { byCodeUnits } from '../../utils/database-locks';
+import { assertDeletionConfirmed, invalidTransfer, lockOrganization } from './organization-membership';
 
 /**
  * Deleting one's account while others depend on it (DESIGN §3.9, `DELETE /users/me`): the last admin of a project others
@@ -199,3 +200,38 @@ export async function handOverProjects(
 }
 
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+
+/**
+ * Refuses choices that contradict each other (400 `transfer_invalid`): an organization chosen twice, as a new owner's
+ * and for deletion, or with two new owners, and a project with two new admins. Each list alone is checked later.
+ */
+export function assertChoicesConsistent(choices: AccountDeletionChoices): void {
+  const owners = (choices.organizationOwners ?? []).map(choice => choice?.organizationId);
+  const deletions = (choices.deleteOrganizations ?? []).map(choice => choice?.organizationId);
+  const projects = (choices.projectAdmins ?? []).map(choice => choice?.projectId);
+  const organizations = [...owners, ...deletions];
+  if (new Set(organizations).size !== organizations.length || new Set(projects).size !== projects.length) {
+    throw invalidTransfer('Choose one thing for each organization and each project: a new owner, a deletion, or a new admin');
+  }
+}
+
+/**
+ * Locks, in the order of their ids, every organization the account deletion touches: those the person is a member of,
+ * and those of the projects whose admin role they hand over. Taken after the projects' locks (the global order) and
+ * before any project role changes hands, so that a member leaving one of these organizations meanwhile (which takes its
+ * lock, then removes their project memberships) is either done before the hand-over reads them, or waits for it: never
+ * a deadlock between the two.
+ */
+export async function lockOrganizationsOfDeletion(
+  manager: EntityManager,
+  userId: string,
+  projectAdmins: AccountDeletionChoices['projectAdmins'] = [],
+): Promise<void> {
+  const memberships = await manager.find(OrganizationUser, { where: { userId }, select: ['id', 'organizationId'] });
+  const projectIds = projectAdmins.map(choice => choice?.projectId).filter(isId);
+  const projects = projectIds.length ? await manager.find(Project, { where: { id: In(projectIds) }, select: ['id', 'organizationId'] }) : [];
+  const organizationIds = [...new Set([...memberships.map(m => m.organizationId), ...projects.map(p => p.organizationId)])].sort(byCodeUnits);
+  for (const organizationId of organizationIds) {
+    await lockOrganization(manager, organizationId);
+  }
+}

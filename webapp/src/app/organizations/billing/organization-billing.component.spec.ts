@@ -444,6 +444,9 @@ describe('OrganizationBillingComponent', () => {
       expect(money(null, 'usd')).toBe('');
       // A zero-decimal currency: Stripe's amount is the unit itself
       expect(money(1000, 'jpy')).toBe('¥1,000');
+      // Stripe counts ISK and UGX in hundredths although they have no minor unit
+      expect(money(1000, 'isk')).toBe(new Intl.NumberFormat('en-US', { style: 'currency', currency: 'ISK' }).format(10));
+      expect(money(1000, 'ugx')).toBe(new Intl.NumberFormat('en-US', { style: 'currency', currency: 'UGX' }).format(10));
     });
 
     it("says Starter's limits apply once the grace of a failed payment is over", () => {

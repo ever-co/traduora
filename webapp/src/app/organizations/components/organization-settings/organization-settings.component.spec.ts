@@ -343,6 +343,21 @@ describe('OrganizationSettingsComponent danger zone', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('says what an ownership changed meanwhile, or projects added meanwhile, mean for the deletion', () => {
+    for (const [status, code, text] of [
+      [403, 'owner_required', 'Only the owner deletes the organization, and its ownership changed meanwhile'],
+      [409, 'projects_changed', 'Projects were added to the organization while it was being deleted. Try the deletion again.'],
+    ] as const) {
+      const fixture = render(acme);
+      typeSlug(fixture, 'acme');
+      el(fixture, 'delete-button').click();
+      http.expectOne(request => request.method === 'DELETE').flush({ error: { code, message: code } }, { status, statusText: code });
+      fixture.detectChanges();
+      expect(el(fixture, 'delete-error').textContent).toContain(text);
+      fixture.destroy();
+    }
+  });
+
   it('writes sizes in KB under a megabyte and in MB above', () => {
     expect(sizeFigure(200)).toBe('1 KB');
     expect(sizeFigure(640 * 1024)).toBe('640 KB');

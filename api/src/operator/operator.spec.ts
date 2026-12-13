@@ -59,6 +59,11 @@ describe('OperatorCheckService', () => {
 
 describe('the operator console', () => {
   const noOther = { get: () => [] };
+  // The installation's operator list as it is without TR_EVER_ADMIN_EMAILS and TR_ADMIN_EMAIL (the built-in fallback),
+  // whatever this machine's environment sets
+  const adminEmailsBefore = config.everPlatform.adminEmails;
+  beforeEach(() => ((config.everPlatform as { adminEmails: ReadonlyArray<string> }).adminEmails = ['local.admin@ever.co']));
+  afterEach(() => ((config.everPlatform as { adminEmails: ReadonlyArray<string> }).adminEmails = adminEmailsBefore));
 
   it('has no operator unless TR_EVER_ADMIN_EMAILS or TR_ADMIN_EMAIL names one, never the built-in fallback', () => {
     const service = new OperatorCheckService(noOther as any);
@@ -204,6 +209,31 @@ describe('billing cancellation', () => {
     expect(queried[0].where.date.modified.value).toEqual(new Date(now.getTime() - STALE_PENDING_MS));
     expect(seen).toEqual(['o1']);
     expect(rows[0]).toMatchObject({ status: BillingCancellationStatus.Done, attempts: 1 });
+  });
+
+  it('leaves a row that turned failed, or that another settlement took up, after the recovery found it', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    for (const change of [{ status: BillingCancellationStatus.Failed }, { date: { modified: now } }]) {
+      const rows: any[] = [{ organizationId: 'o1', status: 'pending', attempts: 0, date: { modified: new Date(now.getTime() - 10 * 60 * 1000) } }];
+      const { manager } = store(rows);
+      const find = manager.find;
+      let scans = 0;
+      // Right after the scan, another settlement makes it failed (the operators' now), or starts an attempt on it
+      const raced = {
+        ...manager,
+        find: jest.fn(async () => {
+          const found = await find();
+          if (scans++ === 0) {
+            Object.assign(rows[0], change);
+          }
+          return found;
+        }),
+      };
+      const billing = { cancelForDeletion: jest.fn(async () => undefined) };
+      await settleStalePendingCancellations({ get: () => billing } as any, raced as any, now, [0]);
+      expect(billing.cancelForDeletion).not.toHaveBeenCalled();
+      expect(rows[0].attempts).toBe(0);
+    }
   });
 
   it('runs its recovery one pass at a time, and survives a failing one', async () => {

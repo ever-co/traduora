@@ -1096,6 +1096,28 @@ P4's head `5ff350d` (`93052ab`). Merge order P5, P4, P6.
     unsent choices, keeps the pending notice when the portal fails, formats zero-decimal currencies, and says when
     Starter's limits apply after the grace; organization settings move on after a deletion even when the page went
     away, and reset the export progress; the deletion texts no longer promise a finished cancellation.
+- **Review round 4 (CodeRabbit's incremental review of `8f9ef12`: 16 threads)**, 15 fixed, 1 answered:
+  - An account deletion locks every organization it touches (sorted) after the project locks and before any project
+    role changes hands, so a member leaving one of them meanwhile cannot deadlock with it; choices that contradict each
+    other (an organization both handed over and deleted, two owners or two admins for one) answer 400
+    `transfer_invalid`.
+  - The background recovery of cancellations tries only rows still `pending`, and before its first attempt still
+    unchanged since it found them stale: a row another settlement made `failed` (the operators') or is working on is
+    left alone.
+  - The e2e fakes of billing see the commit explicitly (`transactionOpen`: no transaction open on SQLite's one
+    connection) and the account row gone; the export test accepts the UTC day before or after the request; the
+    single-flight test fails at once if the first export answers before its gate; the console unit tests pin the
+    operator list.
+  - Web app: an action's fresh detail clears a failed-read banner; the list's search is cut by characters (never half
+    an emoji); settings that could not be read make the operator check `unknown` (asked again later), not "self-hosted";
+    ISK and UGX amounts are hundredths, as Stripe counts them; a deletion refused for `owner_required` or
+    `projects_changed` says what that means; the conflict messages no longer claim the page is current; the account
+    deletion form says when it holds more than one request takes (100 organizations each way, 500 projects) and checks
+    again.
+  - Not changed: crediting a deleted project to the account that created it (the organization deletion credits its
+    owner, as a project deletion credits whoever deletes it). Traduora does not record who created a project; doing it
+    right needs a column and a migration, with no way to fill it for existing projects. It only moves the per-account
+    project limit (`TR_MAX_PROJECTS_PER_USER`, 100). Left below.
 
 ### Deviations from DESIGN.md (DESIGN updated where it names them)
 
@@ -1209,6 +1231,8 @@ Mode: **polish**; P1/P3's direction stays (orderly, plain-spoken; string catalog
 ### Left
 
 - In-cluster CI (Postgres 15, MySQL 5.7) on the new head; the run of `faff47d` was green.
+- Who created a project is not recorded: a project deleted with its organization is credited to the organization's
+  owner, not to its creator (review round 4). A `project.created_by_id` column would fix it for new projects.
 - The tombstone purge (Needs owner).
 - After the merge: a real organization deletion with a test-mode subscription on app-dev (with P4's claimed Stripe
   steps), to see the cancellation on Stripe's side.

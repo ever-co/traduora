@@ -79,12 +79,17 @@ const wait = (ms: number) => (ms > 0 ? new Promise(resolve => setTimeout(resolve
  * a failure is the operators' to handle. A database error here (reading the rows, writing the outcome) is logged and
  * leaves the row open (`pending` or `failed`) for the operators' retry; that organization is then missing from the
  * answer. Answers the status each organization ended with.
+ *
+ * `recovery` (the background consumer, see {@link settleStalePendingCancellations}): only rows that are still `pending`
+ * and, before the first attempt, still unchanged since `staleBefore`; each attempt checks the row again first, so a row
+ * another settlement made `failed` meanwhile (the operators' to retry) or is working on gets no attempt from here.
  */
 export async function settleBillingCancellations(
   moduleRef: ModuleRef | undefined,
   manager: EntityManager,
   organizationIds: ReadonlyArray<string>,
   delays: ReadonlyArray<number> = SETTLE_DELAYS_MS,
+  recovery?: { staleBefore: Date },
 ): Promise<Map<string, BillingCancellationStatus>> {
   const settled = new Map<string, BillingCancellationStatus>();
   const ids = [...new Set(organizationIds)];
@@ -94,14 +99,16 @@ export async function settleBillingCancellations(
   const billing = billingCancellation(moduleRef);
   let open: OrganizationBillingCancellation[];
   try {
-    open = await manager.find(OrganizationBillingCancellation, { where: { organizationId: In(ids), status: In(OPEN_STATUSES) } });
+    open = await manager.find(OrganizationBillingCancellation, {
+      where: { organizationId: In(ids), status: In(recovery ? [BillingCancellationStatus.Pending] : OPEN_STATUSES) },
+    });
   } catch (error) {
     logger.error(`billing_cancellation state=unread organizations=${ids.join(',')} error=${describe(error)}`);
     return settled;
   }
   for (const row of open) {
     try {
-      settled.set(row.organizationId, await settleOne(billing, manager, row, delays));
+      settled.set(row.organizationId, await settleOne(billing, manager, row, delays, recovery));
     } catch (error) {
       logger.error(`billing_cancellation state=unrecorded organization=${row.organizationId} error=${describe(error)}`);
     }
@@ -117,8 +124,24 @@ async function settleOne(
   manager: EntityManager,
   row: OrganizationBillingCancellation,
   delays: ReadonlyArray<number>,
+  recovery?: { staleBefore: Date },
 ): Promise<BillingCancellationStatus> {
   const { organizationId } = row;
+  let first = true;
+  /**
+   * For the background consumer: `null` while the row is still its to try (still `pending`, and before the first attempt
+   * unchanged since it was found stale), else the status to stop at. An attempt of another settlement changes the row
+   * (its count), a failed one is the operators', a done one is over.
+   */
+  const takenElsewhere = async (): Promise<BillingCancellationStatus | null> => {
+    const current = await manager.findOne(OrganizationBillingCancellation, { where: { organizationId } });
+    const touched = first && !!current?.date?.modified && new Date(current.date.modified).getTime() >= recovery.staleBefore.getTime();
+    first = false;
+    if (!current || current.status !== BillingCancellationStatus.Pending) {
+      return current?.status ?? BillingCancellationStatus.Pending;
+    }
+    return touched ? BillingCancellationStatus.Pending : null;
+  };
   const organization = await manager.findOne(Organization, { where: { id: organizationId } });
   // Written only while the row is still open: a slower settlement of the same row (an operator's retry beside the
   // deletion's own) never turns a done cancellation back into a failed one
@@ -126,6 +149,13 @@ async function settleOne(
   let lastError: string | null = organization ? null : 'the organization is gone';
   for (const delay of organization ? delays : []) {
     await wait(delay);
+    if (recovery) {
+      const stop = await takenElsewhere();
+      if (stop) {
+        // Failed (for the operators), settled, or being worked on by another settlement: nothing from here
+        return stop;
+      }
+    }
     // Counted in the database, so two settlements at once each count their own attempts
     await manager.increment(OrganizationBillingCancellation, { organizationId }, 'attempts', 1);
     try {
@@ -162,8 +192,9 @@ export async function settleStalePendingCancellations(
   now: Date = new Date(),
   delays: ReadonlyArray<number> = SETTLE_DELAYS_MS,
 ): Promise<number> {
+  const cutoff = new Date(now.getTime() - STALE_PENDING_MS);
   const stale = await manager.find(OrganizationBillingCancellation, {
-    where: { status: BillingCancellationStatus.Pending, date: { modified: LessThan(new Date(now.getTime() - STALE_PENDING_MS)) } },
+    where: { status: BillingCancellationStatus.Pending, date: { modified: LessThan(cutoff) } },
     order: { date: { modified: 'ASC' } },
     take: RECOVERY_BATCH,
   });
@@ -174,6 +205,7 @@ export async function settleStalePendingCancellations(
       manager,
       stale.map(row => row.organizationId),
       delays,
+      { staleBefore: cutoff },
     );
   }
   return stale.length;

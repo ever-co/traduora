@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, filter, map, switchMap, take } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { SaasModeService } from '../../organizations/services/saas-mode.service';
 import { Payload } from '../../shared/models/http';
@@ -49,17 +49,27 @@ export class OperatorService {
     return this.status().pipe(map(status => status === 'operator'));
   }
 
-  /** {@link isOperator}, telling a failed check (`unknown`) from a person who is no operator. */
+  /**
+   * {@link isOperator}, telling a failed check (`unknown`) from a person who is no operator. The installation's settings
+   * that could not be read are `unknown` too (not "self-hosted"): asking again then reads them again, and a self-hosted
+   * install is told apart only once they were read.
+   */
   status(): Observable<OperatorStatus> {
-    return this.saasMode.saas$.pipe(
-      switchMap(saas =>
-        saas
-          ? this.http.get<Payload<{ operator?: boolean }>>(`${this.endpoint}/operator/status`).pipe(
-              map((res): OperatorStatus => (res?.data?.operator === true ? 'operator' : 'not_operator')),
-              catchError(error => of<OperatorStatus>(error instanceof HttpErrorResponse && error.status === 404 ? 'not_operator' : 'unknown')),
-            )
-          : of<OperatorStatus>('not_operator'),
-      ),
+    return this.saasMode.state$.pipe(
+      filter(state => state.status !== 'loading'),
+      take(1),
+      switchMap(state => {
+        if (state.status === 'failed') {
+          return of<OperatorStatus>('unknown');
+        }
+        if (!state.settings.saas) {
+          return of<OperatorStatus>('not_operator');
+        }
+        return this.http.get<Payload<{ operator?: boolean }>>(`${this.endpoint}/operator/status`).pipe(
+          map((res): OperatorStatus => (res?.data?.operator === true ? 'operator' : 'not_operator')),
+          catchError(error => of<OperatorStatus>(error instanceof HttpErrorResponse && error.status === 404 ? 'not_operator' : 'unknown')),
+        );
+      }),
     );
   }
 

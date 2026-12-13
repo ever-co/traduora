@@ -19,7 +19,16 @@
 
   @if (step === 'confirm' && preflight) {
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-      @if (isBlocked) {
+      @if (tooMany) {
+        <div class="acct-blocked" data-test="too-many">
+          <p class="mb-1">
+            There are more organizations or projects here than one deletion can take: at most 100 organizations to hand over, 100 to delete and 500
+            projects to hand over at a time. Delete or hand over some from their own settings first, then check again.
+          </p>
+          <button type="button" class="btn btn-link btn-sm p-0" (click)="start()">Check again</button>
+        </div>
+      }
+      @if (blocked.length > 0 || blockedProjects.length > 0) {
         <div class="acct-blocked" data-test="blocked">
           @for (organization of blocked; track organization) {
             <p class="mb-0">

@@ -29,6 +29,12 @@ function choices(ids: string[], validator: (id: string) => ValidatorFn): Choices
   return new FormGroup(controls);
 }
 
+/**
+ * The most choices of each kind one `DELETE /users/me` takes (the API's limits): beyond them the person settles some
+ * first, from the organizations' own pages, and checks again
+ */
+export const MAX_CHOICES = { projectAdmins: 500, organizationOwners: 100, deleteOrganizations: 100 } as const;
+
 /** A project whose organization an operator suspended */
 const isSuspendedProject = (project: DeletionProject): boolean => project.organizationStatus === 'suspended';
 
@@ -73,9 +79,18 @@ export class AccountDeletionComponent implements OnChanges, OnDestroy {
     private readonly authService: AuthService,
   ) {}
 
-  /** Something only support can unblock (a suspended organization): nothing is sent */
+  /** Something only support can unblock (a suspended organization), or more choices than one request takes: nothing is sent */
   get isBlocked(): boolean {
-    return this.blocked.length > 0 || this.blockedProjects.length > 0;
+    return this.blocked.length > 0 || this.blockedProjects.length > 0 || this.tooMany;
+  }
+
+  /** More projects or organizations than one deletion takes: some are settled on their own pages first, then checked again */
+  get tooMany(): boolean {
+    return (
+      this.handOver.length > MAX_CHOICES.projectAdmins ||
+      this.ownedWithOthers.length > MAX_CHOICES.organizationOwners ||
+      this.ownedAlone.length > MAX_CHOICES.deleteOrganizations
+    );
   }
 
   get submitLabel(): string {

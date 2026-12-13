@@ -27,7 +27,7 @@ import { BillingCancellationStatus, OrganizationBillingCancellation } from '../s
 import { BILLING_CANCELLATION, BillingCancellation } from '../src/services/organization/billing-cancellation';
 import * as membership from '../src/services/organization/organization-membership';
 import { OrganizationExport } from '../src/services/organization/organization-export.service';
-import { createAndMigrateApp, currentTerms, signupTestUser, TestingUser } from './util';
+import { createAndMigrateApp, currentTerms, signupTestUser, TestingUser, transactionOpen } from './util';
 import { readZip, zipJson } from './zip';
 
 const byText = (left: string, right: string) => left.localeCompare(right);
@@ -37,8 +37,8 @@ const billing: BillingCancellation & {
   calls: string[];
   /** How many of the next calls fail */
   failing: number;
-  /** What the call saw: the organization's status as given, and its projects left in the database */
-  seen: Array<{ status: string; projects: number }>;
+  /** What the call saw: the organization's status as given, its projects left in the database, and the commit */
+  seen: Array<{ status: string; projects: number; committed: boolean }>;
   dataSource?: DataSource;
 } = {
   calls: [],
@@ -49,6 +49,8 @@ const billing: BillingCancellation & {
     this.seen.push({
       status: organization.status,
       projects: await this.dataSource.getRepository(Project).count({ where: { organizationId: organization.id } }),
+      // No transaction open (SQLite reads the deletion's own rows before its commit through the same connection)
+      committed: !transactionOpen(this.dataSource),
     });
     if (this.failing > 0) {
       this.failing -= 1;
@@ -254,11 +256,13 @@ describe('Organization export and deletion (e2e)', () => {
   describe('export', () => {
     it('streams a ZIP archive with the organization, its plan, its members and every project, to the owner and the admins', async () => {
       for (const person of [a.owner, a.admin]) {
+        // The server names the file by the day (UTC) it starts the export: the day before the request or after it
+        const day = () => new Date().toISOString().slice(0, 10);
+        const dayBefore = day();
         const res = await exportOf(a.organization.id, person).expect(200);
+        const names = [...new Set([dayBefore, day()])].map(date => `attachment; filename="${a.organization.slug}-export-${date}.zip"`);
         expect(res.headers['content-type']).toBe('application/zip');
-        expect(res.headers['content-disposition']).toBe(
-          `attachment; filename="${a.organization.slug}-export-${new Date().toISOString().slice(0, 10)}.zip"`,
-        );
+        expect(names).toContain(res.headers['content-disposition']);
         const entries = readZip(res.body);
 
         const folders = a.projectIds.map(id =>
@@ -366,9 +370,19 @@ describe('Organization export and deletion (e2e)', () => {
         return original.apply(this, args);
       });
       const first = exportOf(a.organization.id, a.owner).then(res => res);
+      // Not lost if it fails before the gate: the race below reports it
+      first.catch(() => undefined);
       try {
-        // The first one waits at its first project; a second one is refused meanwhile, by anyone
-        await waiting;
+        // The first one waits at its first project; a second one is refused meanwhile, by anyone. Should it answer
+        // before it gets there, the test says so instead of waiting for Jest's timeout
+        const reached = await Promise.race([
+          waiting.then(() => 'at its first project'),
+          first.then(
+            res => `answered ${res.status} before its first project`,
+            error => `failed before its first project: ${error?.message ?? error}`,
+          ),
+        ]);
+        expect(reached).toBe('at its first project');
         for (const person of [a.owner, a.admin]) {
           const second = await request(server()).get(`/api/v1/organizations/${a.organization.id}/export`).set(as(person)).expect(409);
           expect(second.body.error.code).toBe('export_running');
@@ -486,7 +500,7 @@ describe('Organization export and deletion (e2e)', () => {
         .expect(204);
       // Once the deletion committed: the tombstone, without its projects
       expect(billing.calls).toEqual([a.organization.id]);
-      expect(billing.seen).toEqual([{ status: OrganizationStatus.Deleted, projects: 0 }]);
+      expect(billing.seen).toEqual([{ status: OrganizationStatus.Deleted, projects: 0, committed: true }]);
       expect(await dataSource.getRepository(OrganizationBillingCancellation).findOneBy({ organizationId: a.organization.id })).toMatchObject({
         status: BillingCancellationStatus.Done,
         attempts: 1,

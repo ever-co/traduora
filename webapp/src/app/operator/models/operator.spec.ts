@@ -12,6 +12,14 @@ describe('operator model', () => {
     expect(reasonValidator(new FormControl('a'.repeat(501)))).toEqual({ reasonLong: true });
   });
 
+  it('keeps a search of the address to 100 characters, never cutting one in half', () => {
+    const q = 'a'.repeat(99) + '👍' + 'b';
+    const state = listStateFromParams({ get: name => (name === 'q' ? q : null) });
+    expect(state.q).toBe('a'.repeat(99) + '👍');
+    // Encodable as a query parameter, which a lone surrogate is not
+    expect(() => encodeURIComponent(state.q)).not.toThrow();
+  });
+
   it('keeps pages within what the API answers', () => {
     expect(pageFromParam('2')).toBe(2);
     expect(pageFromParam('1000000')).toBe(MAX_PAGE);

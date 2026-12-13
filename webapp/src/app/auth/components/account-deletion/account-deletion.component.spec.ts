@@ -194,6 +194,27 @@ describe('AccountDeletionComponent', () => {
     http.expectNone(`${endpoint}/users/me`);
   });
 
+  it('sends nothing when there are more choices than one deletion takes, and says how to go on', () => {
+    const alone = Array.from({ length: 101 }, (_, n) => ({
+      id: `o${n}`,
+      name: `Org ${n}`,
+      slug: `org-${n}`,
+      status: 'active' as const,
+      projectsCount: 0,
+      onlyMember: true,
+      members: [],
+    }));
+    const fixture = open({ projects: [], organizations: alone });
+    expect(el(fixture, '[data-test="too-many"]').textContent).toContain('100 to delete');
+    setValue(fixture, '[data-test="email"]', 'ada@example.test');
+    expect(submit(fixture).disabled).toBe(true);
+    // Settled on their own pages meanwhile: checked again, 100 fit in one deletion
+    (q(fixture, '[data-test="too-many"] button') as HTMLButtonElement).click();
+    http.expectOne(`${endpoint}/users/me/deletion`).flush({ data: { projects: [], organizations: alone.slice(0, 100) } });
+    fixture.detectChanges();
+    expect(q(fixture, '[data-test="too-many"]')).toBeNull();
+  });
+
   it('cancels back to the first step', () => {
     const fixture = open(preflight);
     (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent?.trim() === 'Cancel')?.click();

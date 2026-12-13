@@ -60,16 +60,23 @@ export function billingDate(value: string | null | undefined): string {
 }
 
 /**
+ * Currencies without minor units that Stripe still counts in hundredths, for backward compatibility
+ * (https://docs.stripe.com/currencies): ISK 1000 is 10 krónur.
+ */
+const STRIPE_HUNDREDTHS = new Set(['ISK', 'UGX']);
+
+/**
  * "$49.00", from Stripe's amount in the currency's smallest unit and its code: cents for most, the unit itself for a
- * zero-decimal currency (¥1,000 is 1000), as many digits as the currency has
+ * zero-decimal currency (¥1,000 is 1000), hundredths for the exceptions Stripe keeps (ISK, UGX)
  */
 export function money(amount: number | null | undefined, currency: string | null | undefined): string {
   if (typeof amount !== 'number' || !currency) {
     return '';
   }
   try {
-    const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+    const code = currency.toUpperCase();
+    const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: code });
+    const digits = STRIPE_HUNDREDTHS.has(code) ? 2 : (format.resolvedOptions().maximumFractionDigits ?? 2);
     return format.format(amount / 10 ** digits);
   } catch {
     return `${(amount / 100).toFixed(2)} ${currency.toUpperCase()}`;

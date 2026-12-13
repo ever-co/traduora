@@ -5,6 +5,7 @@ import { Organization } from '../../entity/organization.entity';
 import { OrganizationRole } from '../../domain/organization-actions';
 import { OrganizationUser } from '../../entity/organization-user.entity';
 import { Project } from '../../entity/project.entity';
+import { assertChoicesConsistent, lockOrganizationsOfDeletion } from './account-deletion';
 import {
   assertNoLiveSubscription,
   closeIfEmpty,
@@ -157,5 +158,52 @@ describe('an organization deletion and its locked projects', () => {
     expect(runs).toBe(3);
     // Anything else is no reason to start again
     await expect(retryOnProjectsChanged(() => Promise.reject(new Error('other')))).rejects.toThrow('other');
+  });
+});
+
+describe("an account deletion's organization locks and choices", () => {
+  it('locks every organization it touches once, in the order of their ids, before any project role changes hands', async () => {
+    const locked: string[] = [];
+    const tx = {
+      find: jest.fn(async (entity: unknown) =>
+        entity === OrganizationUser
+          ? [{ organizationId: 'org-c' }, { organizationId: 'org-a' }]
+          : [
+              { id: 'p1', organizationId: 'org-b' },
+              { id: 'p2', organizationId: 'org-a' },
+            ],
+      ),
+      findOne: jest.fn(async (_entity: unknown, options: { where: { id: string } }) => {
+        locked.push(options.where.id);
+        return null;
+      }),
+    };
+    await lockOrganizationsOfDeletion(tx as any, 'u1', [
+      { projectId: 'p1', userId: 'u2' },
+      { projectId: 'p2', userId: 'u3' },
+    ]);
+    expect(locked).toEqual(['org-a', 'org-b', 'org-c']);
+  });
+
+  it('refuses an organization or a project chosen twice, and takes each list alone', () => {
+    const org = (organizationId: string) => ({ organizationId, userId: 'u2' });
+    expect(() => assertChoicesConsistent({ organizationOwners: [org('o1')], deleteOrganizations: [{ organizationId: 'o1', slug: 'x' }] })).toThrow(
+      expect.objectContaining({ code: 'transfer_invalid' }),
+    );
+    expect(() => assertChoicesConsistent({ organizationOwners: [org('o1'), org('o1')] })).toThrow(
+      expect.objectContaining({ code: 'transfer_invalid' }),
+    );
+    expect(() =>
+      assertChoicesConsistent({
+        projectAdmins: [
+          { projectId: 'p1', userId: 'u2' },
+          { projectId: 'p1', userId: 'u3' },
+        ],
+      }),
+    ).toThrow(expect.objectContaining({ code: 'transfer_invalid' }));
+    expect(() =>
+      assertChoicesConsistent({ organizationOwners: [org('o1')], deleteOrganizations: [{ organizationId: 'o2', slug: 'x' }], projectAdmins: [] }),
+    ).not.toThrow();
+    expect(() => assertChoicesConsistent({})).not.toThrow();
   });
 });

@@ -5,6 +5,7 @@ import * as request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { addPipesAndFilters, AppModule } from '../src/app.module';
 import { config } from '../src/config';
+import { DbType, isDbType } from '../src/utils/database-type-helper';
 import { BillingCancellationStatus, OrganizationBillingCancellation } from '../src/entity/organization-billing-cancellation.entity';
 import { BILLING_CANCELLATION, BillingCancellation } from '../src/services/organization/billing-cancellation';
 import { OrganizationRole, OrganizationStatus } from '../src/domain/organization-actions';
@@ -14,7 +15,7 @@ import { ProjectUser } from '../src/entity/project-user.entity';
 import { Project } from '../src/entity/project.entity';
 import { Term } from '../src/entity/term.entity';
 import { User } from '../src/entity/user.entity';
-import { createAndMigrateApp, signupTestUser, TestingUser } from './util';
+import { createAndMigrateApp, signupTestUser, TestingUser, transactionOpen } from './util';
 
 /**
  * DESIGN §3.9: deleting one's account while others depend on it. `GET /users/me/deletion` says what stands in the way;
@@ -24,15 +25,19 @@ import { createAndMigrateApp, signupTestUser, TestingUser } from './util';
  */
 /** Billing (P4) as the deletion sees it: here a fake in place of its `BILLING_CANCELLATION` (`overrideProvider`). */
 const billing: BillingCancellation & {
-  calls: Array<{ id: string; status: string; accountGone: boolean }>;
+  calls: Array<{ id: string; status: string; accountGone: boolean; committed: boolean }>;
   failing: number;
   dataSource?: DataSource;
+  /** The account being deleted: the call sees whether its row is gone */
+  accountId?: string;
 } = {
   calls: [],
   failing: 0,
   async cancelForDeletion(organization) {
-    const owners = await this.dataSource.getRepository(OrganizationUser).count({ where: { organizationId: organization.id } });
-    this.calls.push({ id: organization.id, status: organization.status, accountGone: owners === 0 });
+    // After the commit: no transaction open (SQLite), and the account's row gone for any other reader
+    const committed = !transactionOpen(this.dataSource);
+    const accountGone = this.accountId ? !(await this.dataSource.getRepository(User).exists({ where: { id: this.accountId } })) : false;
+    this.calls.push({ id: organization.id, status: organization.status, accountGone, committed });
     if (this.failing > 0) {
       this.failing -= 1;
       throw new ServiceUnavailableException('billing is down');
@@ -235,10 +240,15 @@ describe('Account deletion with hand-overs (e2e)', () => {
     expect(await exists(owner)).toBe(true);
 
     expect(billing.calls).toEqual([]);
-    await deleteAccount(owner, { deleteOrganizations: [{ organizationId: organization.id, slug: organization.slug }] }).expect(204);
+    billing.accountId = owner.id;
+    try {
+      await deleteAccount(owner, { deleteOrganizations: [{ organizationId: organization.id, slug: organization.slug }] }).expect(204);
+    } finally {
+      billing.accountId = undefined;
+    }
     expect(await exists(owner)).toBe(false);
-    // Cancelled once, after the commit: the organization a tombstone, the account gone
-    expect(billing.calls).toEqual([{ id: organization.id, status: OrganizationStatus.Deleted, accountGone: true }]);
+    // Cancelled once, after the commit: the organization a tombstone, the account gone, no transaction open
+    expect(billing.calls).toEqual([{ id: organization.id, status: OrganizationStatus.Deleted, accountGone: true, committed: true }]);
     expect(await dataSource.getRepository(Project).count({ where: { id: In(projects.map(p => p.id)) } })).toBe(0);
     expect(await dataSource.getRepository(Term).count({ where: { value: 'solo.term' } })).toBe(0);
     expect(await dataSource.getRepository(Organization).findOneBy({ id: organization.id })).toMatchObject({ status: OrganizationStatus.Deleted });
@@ -381,6 +391,42 @@ describe('Account deletion with hand-overs (e2e)', () => {
     expect(await exists(owner)).toBe(true);
     expect(await exists(solo)).toBe(true);
     expect((await dataSource.getRepository(Organization).findOneBy({ id: soloOrganization.id })).status).toBe(OrganizationStatus.Suspended);
+  });
+
+  it('tells an open transaction from a committed one on SQLite, which the billing fake relies on', async () => {
+    let inside: boolean | undefined;
+    await dataSource.manager.transaction(async () => {
+      inside = transactionOpen(dataSource);
+    });
+    // PostgreSQL and MySQL read through another connection: there, a read of the rows is the proof instead
+    expect(inside).toBe(isDbType(DbType.BETTER_SQLITE3));
+    expect(transactionOpen(dataSource)).toBe(false);
+  });
+
+  it('refuses choices that contradict each other, and changes nothing', async () => {
+    const owner = await person('torn');
+    const organization = await ownOrganization(owner);
+    const stranger = await person('stranger');
+    for (const body of [
+      // Deleted and handed over at once (to someone who is not even a member)
+      {
+        deleteOrganizations: [{ organizationId: organization.id, slug: organization.slug }],
+        organizationOwners: [{ organizationId: organization.id, userId: stranger.id }],
+      },
+      // Two new owners for one organization
+      {
+        organizationOwners: [
+          { organizationId: organization.id, userId: stranger.id },
+          { organizationId: organization.id, userId: owner.id },
+        ],
+      },
+    ]) {
+      const refused = await deleteAccount(owner, body).expect(400);
+      expect(refused.body.error.code).toBe('transfer_invalid');
+    }
+    expect(await exists(owner)).toBe(true);
+    expect((await dataSource.getRepository(Organization).findOneBy({ id: organization.id })).status).toBe(OrganizationStatus.Active);
+    expect(billing.calls).toEqual([]);
   });
 
   it('answers only the person, never an API key', async () => {
