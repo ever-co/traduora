@@ -847,7 +847,10 @@ export class ExportQuery {
 
   @IsBoolean()
   @Transform(({ value }) => value === 'true' || value === true)
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description:
+      'Export only the terms that have no translation in this locale (an empty value, or no translation row at all), instead of every term. With fallbackLocale, those terms carry the fallback value, so the file can be sent to a translator as-is. Cannot be combined with translatedOnly=true. Default false. Same as onlyEmpty=true and untranslatedOnly=true.',
+  })
   @IsOptional()
   untranslated: boolean;
 
@@ -855,7 +858,25 @@ export class ExportQuery {
   @Transform(({ value }) => value === 'true' || value === true)
   @ApiPropertyOptional({
     description:
-      'Leave out the terms that have no translation (after the fallback locale is applied), instead of exporting them with an empty value, so that an app falls back to another language at runtime. Cannot be combined with untranslated=true. Default false.',
+      'Export only the empty terms: the terms that have no translation in this locale (an empty value, or no translation row at all). With fallbackLocale, those terms carry the fallback value, so the file can be sent to a translator as-is, without cleaning out the terms that are already translated. Cannot be combined with translatedOnly=true. Default false. Same as untranslated=true.',
+  })
+  @IsOptional()
+  onlyEmpty?: boolean;
+
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @ApiPropertyOptional({
+    description:
+      'Export only the terms that have no translation in this locale. Alias of onlyEmpty=true (and of untranslated=true), named as the counterpart of translatedOnly. Cannot be combined with translatedOnly=true. Default false.',
+  })
+  @IsOptional()
+  untranslatedOnly?: boolean;
+
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @ApiPropertyOptional({
+    description:
+      'Leave out the terms that have no translation (after the fallback locale is applied), instead of exporting them with an empty value, so that an app falls back to another language at runtime. Cannot be combined with untranslated=true, onlyEmpty=true or untranslatedOnly=true. Default false.',
   })
   @IsOptional()
   translatedOnly?: boolean;

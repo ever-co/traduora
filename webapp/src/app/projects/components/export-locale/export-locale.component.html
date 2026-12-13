@@ -44,8 +44,8 @@
 </div>
 
 <div class="form-check text-sm mr-3 d-flex justify-content-end">
-  <input class="form-check-input" type="checkbox" [value]="false" [(ngModel)]="untranslated" id="untranslated" />
-  <label class="form-check-label pr-3" for="untranslated">Export not translated keys</label>
+  <input class="form-check-input" type="checkbox" [checked]="untranslated" (change)="untranslated = $event.target.checked" id="untranslated" />
+  <label class="form-check-label pr-3" for="untranslated">Export only not translated terms</label>
 </div>
 
 <hr />
