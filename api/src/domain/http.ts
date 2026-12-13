@@ -847,7 +847,7 @@ function toBooleanFlag({ value }: { value: unknown }): unknown {
   return value;
 }
 
-/** Optional boolean query flag parsed by toBooleanFlag, so a mistyped value (e.g. onlyEmpty=maybe) is refused with 400 instead of collapsing to false */
+/** Optional boolean query flag parsed by toBooleanFlag, so a mistyped value is refused with 400 instead of collapsing to false */
 function BooleanQueryFlag(description: string) {
   return applyDecorators(IsBoolean(), Transform(toBooleanFlag), ApiPropertyOptional({ description }), IsOptional());
 }
