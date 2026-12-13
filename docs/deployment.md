@@ -19,7 +19,7 @@ TR_VIRTUAL_HOST  # i.e. traduora.example.com
 TR_DB_TYPE  # All supported by https://typeorm.io/#/connection-options/common-connection-options (mysql/postgres/sqlite...)
 TR_DB_HOST  # depends on your DataBase config
 TR_DB_PORT
-TR_DB_SOCKET_PATH  # optional Unix socket instead of host/port, e.g. Cloud SQL on Cloud Run (see configuration.md)
+TR_DB_SOCKET_PATH  # optional Unix socket, see configuration.md
 TR_DB_DATABASE
 TR_DB_USER
 TR_DB_PASSWORD
