@@ -53,3 +53,41 @@ describe('P5 settings (DESIGN §3.8)', () => {
     expect(parseCorsOrigins('not a url')).toEqual(['not a url']);
   });
 });
+
+describe('config: TR_MAX_PROJECTS_PER_USER', () => {
+  const maxProjectsPerUser = process.env.TR_MAX_PROJECTS_PER_USER;
+
+  beforeEach(() => {
+    jest.resetModules();
+  });
+
+  afterEach(() => {
+    if (maxProjectsPerUser === undefined) {
+      delete process.env.TR_MAX_PROJECTS_PER_USER;
+    } else {
+      process.env.TR_MAX_PROJECTS_PER_USER = maxProjectsPerUser;
+    }
+  });
+
+  const loadMaxProjectsPerUser = async (value: string | undefined): Promise<number> => {
+    if (value === undefined) {
+      delete process.env.TR_MAX_PROJECTS_PER_USER;
+    } else {
+      process.env.TR_MAX_PROJECTS_PER_USER = value;
+    }
+    const { config } = await import('./config');
+    return config.maxProjectsPerUser;
+  };
+
+  it('keeps a zero max project limit from the environment', async () => {
+    expect(await loadMaxProjectsPerUser('0')).toBe(0);
+  });
+
+  it('reads a positive max project limit from the environment', async () => {
+    expect(await loadMaxProjectsPerUser('5')).toBe(5);
+  });
+
+  it.each([undefined, '', 'unlimited'])('uses the default of 100 for %p', async value => {
+    expect(await loadMaxProjectsPerUser(value)).toBe(100);
+  });
+});

@@ -126,7 +126,7 @@ export const config = {
   saasEnabled: getBoolOrDefault(env.TR_SAAS_ENABLED, false),
   // Name of the default organization, made by the migration for the existing data or with the first account
   defaultOrganizationName: (env.TR_DEFAULT_ORGANIZATION_NAME || '').trim() || 'My organization',
-  maxProjectsPerUser: parseInt(env.TR_MAX_PROJECTS_PER_USER, 10) || 100,
+  maxProjectsPerUser: getNumberOrDefault(env.TR_MAX_PROJECTS_PER_USER, 100),
   // SaaS mode (P6): how many organizations one client may create, and how many delete, per TR_ORGANIZATION_CHANGES_TTL
   // milliseconds. A deleted organization keeps its slug as a tombstone, so creating and deleting in a loop would hoard
   // addresses
