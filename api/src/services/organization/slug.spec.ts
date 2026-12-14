@@ -1,4 +1,4 @@
-import { isAllowedSlug, isWellFormedSlug, RESERVED_SLUGS, slugFromName, withSuffix } from './slug';
+import { collisionSlug, isAllowedSlug, isWellFormedSlug, RESERVED_SLUGS, slugFromName, withSuffix } from './slug';
 
 describe('organization slugs', () => {
   it('takes 3 to 40 lowercase letters, digits and single inner hyphens', () => {
@@ -34,10 +34,30 @@ describe('organization slugs', () => {
     }
   });
 
+  it('tries an allowed slug after a taken one, `deleted` included', () => {
+    expect(collisionSlug('acme', 'abc123')).toBe('acme-abc123');
+    // "Deleted" is a free name's own slug, but `deleted-…` is the released addresses' prefix
+    expect(slugFromName('Deleted')).toBe('deleted');
+    expect(collisionSlug('deleted', 'abc123')).toBe('org-deleted-abc123');
+    for (const base of ['acme', 'deleted', 'deletedx', 'org-deleted-things', 'a'.repeat(40)]) {
+      expect([base, isAllowedSlug(collisionSlug(base, 'abc123'))]).toEqual([base, true]);
+    }
+  });
+
   it('keeps a suffixed slug within the length', () => {
     const slug = withSuffix('a'.repeat(40), 'abc123');
     expect(slug).toHaveLength(40);
     expect(slug.endsWith('-abc123')).toBe(true);
     expect(isAllowedSlug(withSuffix('abc-def-', 'x1y2z3'))).toBe(true);
+  });
+});
+
+describe('released addresses', () => {
+  it('are never the slug of a new organization, and names that start like one get another', () => {
+    expect(isAllowedSlug('deleted-0123456789abcdef0123456789abcdef')).toBe(false);
+    expect(isAllowedSlug('deleted-things')).toBe(false);
+    expect(isAllowedSlug('undeleted-things')).toBe(true);
+    expect(slugFromName('Deleted Things Ltd')).toBe('org-deleted-things-ltd');
+    expect(isAllowedSlug(slugFromName('Deleted '.repeat(10)))).toBe(true);
   });
 });
