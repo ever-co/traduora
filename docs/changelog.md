@@ -8,7 +8,7 @@ To download the source code for each release, check out [GitHub](https://github.
 
 ## next
 
-- `TR_MAX_PROJECTS_PER_USER=0` means no project at all for a user who is not an admin. Before, 0 fell back to the default of 100
+- `TR_MAX_PROJECTS_PER_USER=0` prevents all users, including admins, from creating projects. Previously, 0 fell back to 100.
 
 ## 0.28.0
 

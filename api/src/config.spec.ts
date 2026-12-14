@@ -87,9 +87,7 @@ describe('config: TR_MAX_PROJECTS_PER_USER', () => {
     expect(await loadMaxProjectsPerUser('5')).toBe(5);
   });
 
-  it('uses the default of 100 when the limit is unset, empty or not a number', async () => {
-    for (const value of [undefined, '', 'unlimited']) {
-      expect(await loadMaxProjectsPerUser(value)).toBe(100);
-    }
+  it.each([undefined, '', 'unlimited'])('uses the default of 100 for %p', async value => {
+    expect(await loadMaxProjectsPerUser(value)).toBe(100);
   });
 });
