@@ -5,7 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { BehaviorSubject, combineLatest, EMPTY, Observable, of, timer } from 'rxjs';
-import { catchError, distinctUntilChanged, exhaustMap, filter, finalize, map, startWith, switchMap, take, takeWhile, tap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, exhaustMap, filter, finalize, map, startWith, switchMap, take, takeWhile, tap, timeout } from 'rxjs/operators';
 import { canManage, Organization, usageFigure, usageMeterValue } from '../models/organization';
 import { organizationErrorMessage } from '../models/organization-errors';
 import { GetOrganizations, OrganizationsState } from '../stores/organizations.state';
@@ -27,6 +27,8 @@ import { BillingService } from './billing.service';
 /** How often, and how many times, the page reads the billing again after Checkout, while Stripe's webhook arrives */
 const AFTER_CHECKOUT_POLL_MS = 2000;
 const AFTER_CHECKOUT_POLLS = 6;
+/** How long one of these reads may take: past it the read is dropped, so that a stalled one cannot hold up the rest */
+const AFTER_CHECKOUT_READ_TIMEOUT_MS = 8000;
 
 /**
  * /orgs/:slug/billing (DESIGN §3.7, §6): the plan, the seats used, included and bought, the trial and the next invoice,
@@ -248,8 +250,9 @@ export class OrganizationBillingComponent implements OnInit {
     let confirmed = false;
     return timer(0, AFTER_CHECKOUT_POLL_MS).pipe(
       take(AFTER_CHECKOUT_POLLS),
-      // A read slower than the interval is waited for, not started over
-      exhaustMap(() => once()),
+      // A read slower than the interval is waited for, not started over. One that stalls is dropped: the next read
+      // takes over, and after the last one the page offers to read again
+      exhaustMap(() => once().pipe(timeout({ first: AFTER_CHECKOUT_READ_TIMEOUT_MS, with: () => EMPTY }))),
       takeWhile(billing => !billing.subscribed, true),
       tap({
         next: billing => {
