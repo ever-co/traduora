@@ -242,6 +242,50 @@ describe('OrganizationBillingComponent', () => {
     discardPeriodicTasks();
   }));
 
+  it('back from Checkout, waits for a read slower than the interval instead of starting it over', fakeAsync(() => {
+    query = { checkout: 'success' };
+    const fixture = render('owner');
+    tick(0);
+    const slow = http.expectOne(url);
+    tick(5000);
+    http.expectNone(url);
+    expect(slow.cancelled).toBeFalse();
+    slow.flush({ data: subscribed });
+    http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
+    fixture.detectChanges();
+    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+    discardPeriodicTasks();
+  }));
+
+  /** The page says that Stripe has not confirmed yet; "Check again" reads the billing once more, now with the subscription */
+  const checksAgain = (fixture: ReturnType<typeof render>) => {
+    fixture.detectChanges();
+    expect(text(fixture, 'checkout-delayed')).toBe('Stripe has not confirmed the subscription yet. This can take a minute.');
+    find(fixture, 'check-again')?.click();
+    fixture.detectChanges();
+    tick(0);
+    http.expectOne(url).flush({ data: subscribed });
+    http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
+    fixture.detectChanges();
+    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+  };
+
+  it('back from Checkout, drops a read that never answers and offers to read again', fakeAsync(() => {
+    query = { checkout: 'success' };
+    const fixture = render('owner');
+    tick(0);
+    const first = http.expectOne(url);
+    tick(10_000);
+    expect(first.cancelled).toBeTrue();
+    const [last] = http.match(url).filter(read => !read.cancelled);
+    expect(last).toBeDefined();
+    tick(8000);
+    expect(last.cancelled).toBeTrue();
+    http.expectNone(url);
+    checksAgain(fixture);
+    discardPeriodicTasks();
+  }));
+
   it('back from Checkout, says when the reads end before Stripe confirms, and reads again on request', fakeAsync(() => {
     query = { checkout: 'success' };
     const fixture = render('owner');
@@ -252,15 +296,7 @@ describe('OrganizationBillingComponent', () => {
     }
     tick(10_000);
     http.expectNone(url);
-    fixture.detectChanges();
-    expect(text(fixture, 'checkout-delayed')).toBe('Stripe has not confirmed the subscription yet. This can take a minute.');
-    find(fixture, 'check-again')?.click();
-    fixture.detectChanges();
-    tick(0);
-    http.expectOne(url).flush({ data: subscribed });
-    http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
-    fixture.detectChanges();
-    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+    checksAgain(fixture);
     expect(find(fixture, 'check-again')).toBeNull();
     discardPeriodicTasks();
   }));
