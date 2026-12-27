@@ -1,0 +1,155 @@
+<section class="acct-delete" aria-labelledby="acctDeleteTitle" data-test="account-deletion">
+  <h5 id="acctDeleteTitle" class="font-serif">Delete account</h5>
+  <p class="small text-muted">Your profile goes, and with it your access to every project and organization. This cannot be undone.</p>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger acct-alert" role="alert" data-test="deletion-error">
+      <span>{{ errorMessage }}</span>
+      @if (step === 'confirm') {
+        <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="start()">Check again</button>
+      }
+    </div>
+  }
+
+  @if (step !== 'confirm') {
+    <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="step === 'checking'" data-test="start" (click)="start()">
+      {{ step === 'checking' ? 'Checking your projects' : 'Delete my account' }}
+    </button>
+  }
+
+  @if (step === 'confirm' && preflight) {
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (tooMany) {
+        <div class="acct-blocked" data-test="too-many">
+          <p class="mb-1">
+            There are more organizations or projects here than one deletion can take: at most 100 organizations to hand over, 100 to delete and 500
+            projects to hand over at a time. Delete or hand over some from their own settings first, then check again.
+          </p>
+          <button type="button" class="btn btn-link btn-sm p-0" (click)="start()">Check again</button>
+        </div>
+      }
+      @if (blocked.length > 0 || blockedProjects.length > 0) {
+        <div class="acct-blocked" data-test="blocked">
+          @for (organization of blocked; track organization) {
+            <p class="mb-0">
+              {{ organization.name }} is suspended. Contact support before deleting your account.
+              <span class="acct-row-sub font-mono d-block">/orgs/{{ organization.slug }}</span>
+            </p>
+          }
+          @for (project of blockedProjects; track project) {
+            <p class="mb-0" data-test="blocked-project">
+              {{ project.name }} needs a new admin, and its organization is suspended. Contact support before deleting your account.
+            </p>
+          }
+        </div>
+      }
+      @if (handOver.length > 0) {
+        <h6 class="acct-subtitle">Projects that need a new admin</h6>
+        <p class="small text-muted">You are the last admin of these projects, and others work in them. Choose who becomes the admin of each.</p>
+        <div class="acct-list" formGroupName="admins">
+          @for (project of handOver; track project) {
+            <div class="acct-row" data-test="project">
+              <label class="acct-row-title" [for]="'acctAdmin-' + project.id">{{ project.name }}</label>
+              <select
+                [id]="'acctAdmin-' + project.id"
+                class="custom-select custom-select-sm"
+                [formControlName]="project.id"
+                [class.is-invalid]="form.controls.admins.controls[project.id].touched && form.controls.admins.controls[project.id].invalid"
+              >
+                <option value="" disabled>Choose the new admin</option>
+                @for (member of project.members; track member) {
+                  <option [value]="member.userId">{{ member.name }} ({{ member.email }})</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+      }
+      @if (ownedWithOthers.length > 0) {
+        <h6 class="acct-subtitle">Organizations that need a new owner</h6>
+        <p class="small text-muted">You own these organizations. Choose who owns each one after you.</p>
+        <div class="acct-list" formGroupName="owners">
+          @for (organization of ownedWithOthers; track organization) {
+            <div class="acct-row" data-test="owned">
+              <label class="acct-row-title" [for]="'acctOwner-' + organization.id">
+                {{ organization.name }}
+                <span class="acct-row-sub font-mono">/orgs/{{ organization.slug }}</span>
+              </label>
+              <select
+                [id]="'acctOwner-' + organization.id"
+                class="custom-select custom-select-sm"
+                [formControlName]="organization.id"
+                [class.is-invalid]="form.controls.owners.controls[organization.id].touched && form.controls.owners.controls[organization.id].invalid"
+              >
+                <option value="" disabled>Choose the new owner</option>
+                @for (member of organization.members; track member) {
+                  <option [value]="member.userId">{{ member.name }} ({{ member.email }})</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+      }
+      @if (ownedAlone.length > 0) {
+        <h6 class="acct-subtitle">Organizations deleted with your account</h6>
+        <p class="small text-muted">
+          You are the only member of these organizations, so they are deleted with your account, with every project in them. Download an export from
+          their settings first to keep a copy.
+        </p>
+        <div class="acct-list" formGroupName="slugs">
+          @for (organization of ownedAlone; track organization) {
+            <div class="acct-row acct-row-stacked" data-test="alone">
+              <div class="acct-row-head">
+                <span class="acct-row-title">
+                  {{ organization.name }}
+                  <span class="acct-row-sub font-mono">/orgs/{{ organization.slug }} · {{ projectsLine(organization) }}</span>
+                  @if (organization.subscribed) {
+                    <span class="acct-row-sub d-block" data-test="alone-subscribed"
+                      >Its paid subscription is cancelled with it; should Stripe not answer, support finishes the cancellation</span
+                    >
+                  }
+                </span>
+                <a class="acct-link" [routerLink]="['/orgs', organization.slug, 'settings']">Export first</a>
+              </div>
+              <label class="acct-label" [for]="'acctSlug-' + organization.id"
+                >Type <span class="font-mono">{{ organization.slug }}</span> to delete it</label
+              >
+              <input
+                [id]="'acctSlug-' + organization.id"
+                class="form-control form-control-sm font-mono"
+                [formControlName]="organization.id"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                maxlength="40"
+                [class.is-invalid]="form.controls.slugs.controls[organization.id].touched && form.controls.slugs.controls[organization.id].invalid"
+              />
+            </div>
+          }
+        </div>
+      }
+      <div class="form-group acct-confirm">
+        <label for="acctDeleteEmail"
+          >Type your email, <span class="font-mono">{{ user.email }}</span>, to confirm</label
+        >
+        <input
+          id="acctDeleteEmail"
+          class="form-control form-control-sm"
+          type="email"
+          formControlName="email"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          [class.is-invalid]="form.controls.email.touched && form.controls.email.invalid"
+          data-test="email"
+        />
+      </div>
+      <div class="acct-actions">
+        <button type="submit" class="btn btn-danger btn-sm" [disabled]="form.invalid || busy || isBlocked" data-test="submit">
+          {{ busy ? 'Deleting' : submitLabel }}
+        </button>
+        <button type="button" class="btn btn-link btn-sm" [disabled]="busy" data-test="cancel" (click)="cancel()">Cancel</button>
+      </div>
+    </form>
+  }
+</section>

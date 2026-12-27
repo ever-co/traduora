@@ -54,6 +54,23 @@ describe('every route declares who may call it', () => {
     expect(loose).toEqual([]);
   });
 
+  it('puts every /operator route behind the operator rule, and lists the operator console', () => {
+    const operatorRoutes = routes.filter(route => route.path.startsWith('/api/v1/operator'));
+    expect(operatorRoutes.filter(route => route.access?.rule !== 'operator').map(label)).toEqual([]);
+    expect(operatorRoutes.map(route => `${route.method} ${route.path}`).sort((a, b) => a.localeCompare(b))).toEqual(
+      [
+        'GET /api/v1/operator/status',
+        'GET /api/v1/operator/organizations',
+        'GET /api/v1/operator/organizations/:id',
+        'POST /api/v1/operator/organizations/:id/suspend',
+        'POST /api/v1/operator/organizations/:id/restore',
+        'POST /api/v1/operator/organizations/:id/release-slug',
+        'POST /api/v1/operator/organizations/:id/billing-cancellation',
+        'GET /api/v1/operator/audit',
+      ].sort((a, b) => a.localeCompare(b)),
+    );
+  });
+
   it('keeps the routes anyone may call to this reviewed list', () => {
     // Adding a public or webhook route is a decision: it changes this list on purpose
     const open = routes
@@ -72,6 +89,7 @@ describe('every route declares who may call it', () => {
         'public POST /api/v1/auth/reset-password',
         'public POST /api/v1/auth/everid/signup-confirm',
         'webhook POST /api/v1/auth/everid/backchannel-logout',
+        'webhook POST /api/v1/billing/webhook',
         'public GET /api/v1/ever-connect/health',
         'public GET /api/v1/ever-stats/health',
         'public POST /api/v1/ever-connect/provision/intent',
@@ -90,6 +108,7 @@ describe('every route declares who may call it', () => {
       [
         'user DELETE /api/v1/auth/identities/:id',
         'user DELETE /api/v1/users/me',
+        'user GET /api/v1/users/me/deletion',
         'user GET /api/v1/auth/identities',
         'user GET /api/v1/users/me',
         'user PATCH /api/v1/users/me',

@@ -95,8 +95,21 @@ export const RESERVED_SLUGS = new Set([
   'docs',
 ]);
 
+/** The prefix of the addresses deleted organizations release theirs for (`deleted-<id>`): never a new organization's. */
+export const RELEASED_SLUG_PREFIX = 'deleted-';
+
+/** `text` without the hyphens at its end. */
+function trimTrailingHyphens(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '-') {
+    end--;
+  }
+  return text.slice(0, end);
+}
+
 /**
- * A slug suggested from a name, as the API derives it: "Acme GmbH & Co." → `acme-gmbh-co`. One pass over the
+ * A slug suggested from a name, as the API derives it: "Acme GmbH & Co." → `acme-gmbh-co`, and "Deleted Things Ltd" →
+ * `org-deleted-things-ltd` (the released addresses' prefix is never a new organization's). One pass over the
  * characters, without a regular expression, so its time is linear on any input.
  */
 export function slugFromName(name: string): string {
@@ -113,14 +126,11 @@ export function slugFromName(name: string): string {
       out.push('-');
     }
   }
-  const slug = out.join('').slice(0, 40);
-  let end = slug.length;
-  while (end > 0 && slug[end - 1] === '-') {
-    end--;
-  }
-  return slug.slice(0, end);
+  const slug = trimTrailingHyphens(out.join('').slice(0, 40));
+  return slug.startsWith(RELEASED_SLUG_PREFIX) ? trimTrailingHyphens(`org-${slug}`.slice(0, 40)) : slug;
 }
 
+/** Whether a new organization, or a rename, may take `slug`: the API's rule. */
 export function isAllowedSlug(slug: string): boolean {
-  return SLUG_PATTERN.test(slug) && !slug.includes('--') && !RESERVED_SLUGS.has(slug);
+  return SLUG_PATTERN.test(slug) && !slug.includes('--') && !RESERVED_SLUGS.has(slug) && !slug.startsWith(RELEASED_SLUG_PREFIX);
 }
