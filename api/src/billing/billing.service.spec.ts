@@ -599,14 +599,19 @@ describe('BillingService', () => {
 
     it('finishes the refund of a second subscription it canceled, also once the first one has ended', async () => {
       const comment = 'Traduora: canceled at once, the organization has another subscription or was closed';
-      for (const billingStatus of ['active', 'canceled']) {
+      // The first subscription still runs, has ended, or is not known here
+      for (const first of [
+        { stripeSubscriptionId: 'sub_1', billingStatus: 'active' },
+        { stripeSubscriptionId: 'sub_1', billingStatus: 'canceled' },
+        {},
+      ]) {
         const stripe = mockStripe();
         stripe.subscriptions.retrieve.mockResolvedValue(
           subscription({ id: 'sub_2', status: 'canceled', cancellation_details: { comment, feedback: null, reason: 'cancellation_requested' } }),
         );
         stripe.invoices.list.mockResolvedValue({ data: [{ id: 'in_2', amount_paid: 4900, currency: 'usd' }] });
         stripe.invoicePayments.list.mockResolvedValue({ data: [{ id: 'inpay_2', amount_paid: 4900, payment: { payment_intent: 'pi_2' } }] });
-        const { tx, dataSource } = mockDataSource(() => organization({ stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', billingStatus }));
+        const { tx, dataSource } = mockDataSource(() => organization({ stripeCustomerId: 'cus_1', ...first }));
         dataSource.manager.findOne.mockResolvedValue({ id: ORG_ID });
         const { payload, signature } = signed(event('customer.subscription.created', { id: 'sub_2', customer: 'cus_1' }));
 
