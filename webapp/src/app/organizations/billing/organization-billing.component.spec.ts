@@ -242,6 +242,21 @@ describe('OrganizationBillingComponent', () => {
     discardPeriodicTasks();
   }));
 
+  it('back from Checkout, waits for a read slower than the interval instead of starting it over', fakeAsync(() => {
+    query = { checkout: 'success' };
+    const fixture = render('owner');
+    tick(0);
+    const slow = http.expectOne(url);
+    tick(5000);
+    http.expectNone(url);
+    expect(slow.cancelled).toBeFalse();
+    slow.flush({ data: subscribed });
+    http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
+    fixture.detectChanges();
+    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+    discardPeriodicTasks();
+  }));
+
   it('back from Checkout, says when the reads end before Stripe confirms, and reads again on request', fakeAsync(() => {
     query = { checkout: 'success' };
     const fixture = render('owner');

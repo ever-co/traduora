@@ -610,14 +610,16 @@ export class BillingService implements BillingCancellation {
       }
     }
     const current = organization.stripeSubscriptionId;
-    if (current && current !== subscription.id && isLiveStatus(organization.billingStatus)) {
-      if (!isLiveStatus(subscription.status) && !isOurDuplicate(subscription)) {
+    // One this backstop canceled on an earlier delivery, whose refund may not have finished: it is finished whatever became
+    // of the organization's own subscription since, and its canceled state is never written over that one's
+    const canceledByUs = current !== subscription.id && isOurDuplicate(subscription);
+    if (canceledByUs || (current && current !== subscription.id && isLiveStatus(organization.billingStatus))) {
+      if (!canceledByUs && !isLiveStatus(subscription.status)) {
         // The end of a subscription that is not the organization's, which ended on its own
         return 'other_subscription';
       }
-      // A second one, or one this backstop canceled on an earlier delivery whose refund did not finish
       const detail = await this.cancelAndRefund(subscription, organization.id);
-      this.logger.warn(`Second subscription of organization ${organization.id} (it has ${current}): ${detail}`);
+      this.logger.warn(`Second subscription of organization ${organization.id} (it has ${current ?? 'none'}): ${detail}`);
       return { outcome: 'second_subscription_canceled', detail };
     }
     const delinquentSince = subscription.status === 'past_due' ? await this.delinquentSince(subscription.id) : null;

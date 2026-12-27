@@ -5,7 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { BehaviorSubject, combineLatest, EMPTY, Observable, of, timer } from 'rxjs';
-import { catchError, distinctUntilChanged, filter, finalize, map, startWith, switchMap, take, takeWhile, tap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, exhaustMap, filter, finalize, map, startWith, switchMap, take, takeWhile, tap } from 'rxjs/operators';
 import { canManage, Organization, usageFigure, usageMeterValue } from '../models/organization';
 import { organizationErrorMessage } from '../models/organization-errors';
 import { GetOrganizations, OrganizationsState } from '../stores/organizations.state';
@@ -248,7 +248,8 @@ export class OrganizationBillingComponent implements OnInit {
     let confirmed = false;
     return timer(0, AFTER_CHECKOUT_POLL_MS).pipe(
       take(AFTER_CHECKOUT_POLLS),
-      switchMap(() => once()),
+      // A read slower than the interval is waited for, not started over
+      exhaustMap(() => once()),
       takeWhile(billing => !billing.subscribed, true),
       tap({
         next: billing => {
