@@ -6,13 +6,9 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
-## next
-
-- `TR_MAX_PROJECTS_PER_USER=0` prevents all users, including admins, from creating projects. Previously, 0 fell back to 100.
-
 ## 0.28.0
 
-Released 2026-12-13.
+Released 2026-12-27.
 
 - Organizations (SaaS mode): Stripe Billing, in test mode only (a live key is refused at boot unless
   `TR_STRIPE_LIVE_MODE` is `true`). The owner and the admins see the organization's plan, seats, trial and next invoice
@@ -32,6 +28,7 @@ Released 2026-12-13.
   deletes the organizations the person is alone in; it refuses (422) to close an organization that still has a paid
   subscription. A single-tenant install has none of these routes, and `DELETE /api/v1/users/me` without a body works
   as before
+- `TR_MAX_PROJECTS_PER_USER=0` prevents all users, including admins, from creating projects. Previously, 0 fell back to 100.
 
 ## 0.27.0
 
