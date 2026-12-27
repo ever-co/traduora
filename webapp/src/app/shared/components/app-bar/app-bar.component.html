@@ -13,7 +13,7 @@
       <button class="btn btn-primary btn-sm d-flex justify-content-center align-items-center mr-1" routerLink="/projects">
         <i class="material-icons mr-1">assignment</i><ng-container>Projects</ng-container>
       </button>
-      <div ngbDropdown display="dynamic" class="d-inline-block" placement="bottom-right">
+      <div ngbDropdown display="dynamic" class="d-inline-block" placement="bottom-right" (openChange)="menuOpened($event)">
         <button class="btn btn-primary btn-sm d-flex justify-content-center align-items-center" ngbDropdownToggle>
           <i class="material-icons mr-1">account_circle</i>{{ user.name || user.email }}
         </button>
@@ -21,6 +21,9 @@
           <button class="dropdown-item" routerLink="/user-settings">Account Settings</button>
           @if (everPlatform$ | async) {
             <button class="dropdown-item" routerLink="/ever-platform">Ever Platform</button>
+          }
+          @if (operator$ | async) {
+            <button class="dropdown-item" routerLink="/operator">Operator</button>
           }
           <button class="dropdown-item" (click)="logout()">Logout</button>
         </div>

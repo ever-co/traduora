@@ -62,6 +62,12 @@ export class ReplaceOrganization {
   constructor(public organization: Organization) {}
 }
 
+/** An organization deleted here: gone from the list at once, whatever a read started before the deletion answers. */
+export class RemoveOrganization {
+  static readonly type = '[Organizations] Remove organization';
+  constructor(public id: string) {}
+}
+
 export class ClearOrganizationMessages {
   static readonly type = '[Organizations] Clear messages';
 }
@@ -208,6 +214,17 @@ export class OrganizationsState {
       organizations: ctx
         .getState()
         .organizations.map(organization => (organization.id === action.organization.id ? action.organization : organization)),
+    });
+  }
+
+  @Action(RemoveOrganization)
+  removeOrganization(ctx: StateContext<OrganizationsStateModel>, action: RemoveOrganization) {
+    // A read that started before the deletion would bring it back: it reads again instead
+    this.revision++;
+    const state = ctx.getState();
+    ctx.patchState({
+      organizations: state.organizations.filter(organization => organization.id !== action.id),
+      ...(state.currentOrganizationId === action.id ? { currentOrganizationId: undefined } : {}),
     });
   }
 
