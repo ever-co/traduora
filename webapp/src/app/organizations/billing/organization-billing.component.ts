@@ -5,7 +5,20 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { BehaviorSubject, combineLatest, EMPTY, Observable, of, timer } from 'rxjs';
-import { catchError, distinctUntilChanged, exhaustMap, filter, finalize, map, startWith, switchMap, take, takeWhile, tap, timeout } from 'rxjs/operators';
+import {
+  catchError,
+  distinctUntilChanged,
+  exhaustMap,
+  filter,
+  finalize,
+  map,
+  startWith,
+  switchMap,
+  take,
+  takeWhile,
+  tap,
+  timeout,
+} from 'rxjs/operators';
 import { canManage, Organization, usageFigure, usageMeterValue } from '../models/organization';
 import { organizationErrorMessage } from '../models/organization-errors';
 import { GetOrganizations, OrganizationsState } from '../stores/organizations.state';

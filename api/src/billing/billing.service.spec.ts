@@ -606,9 +606,7 @@ describe('BillingService', () => {
         );
         stripe.invoices.list.mockResolvedValue({ data: [{ id: 'in_2', amount_paid: 4900, currency: 'usd' }] });
         stripe.invoicePayments.list.mockResolvedValue({ data: [{ id: 'inpay_2', amount_paid: 4900, payment: { payment_intent: 'pi_2' } }] });
-        const { tx, dataSource } = mockDataSource(() =>
-          organization({ stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', billingStatus }),
-        );
+        const { tx, dataSource } = mockDataSource(() => organization({ stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', billingStatus }));
         dataSource.manager.findOne.mockResolvedValue({ id: ORG_ID });
         const { payload, signature } = signed(event('customer.subscription.created', { id: 'sub_2', customer: 'cus_1' }));
 
