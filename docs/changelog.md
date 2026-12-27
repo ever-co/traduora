@@ -6,6 +6,10 @@ sidebar_label: Changelog
 
 To download the source code for each release, check out [GitHub](https://github.com/ever-co/ever-traduora/releases). Alternatively docker images are available for each release on [Docker Hub](https://cloud.docker.com/u/everco/repository/docker/everco/ever-traduora).
 
+## next
+
+- `TR_MAX_PROJECTS_PER_USER=0` prevents all users, including admins, from creating projects. Previously, 0 fell back to 100.
+
 ## 0.28.0
 
 Released 2026-12-13.
