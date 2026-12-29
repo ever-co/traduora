@@ -1,7 +1,7 @@
 import { BadRequestException, Controller, Get, HttpStatus, NotFoundException, Param, Query, Req, Res } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Request, Response } from 'express';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { Repository } from 'typeorm';
 import { ProjectAction } from '../domain/actions';
 import { IntermediateTranslationFormat } from '../domain/formatters';
 import { ExportQuery, ImportExportFormat } from '../domain/http';
@@ -25,9 +25,8 @@ import { resXExporter } from '../formatters/resx';
 import { ArbReservedTermError, arbExporter } from '../formatters/arb';
 import { NestedKeyConflictError } from '../formatters/nested-key-conflict';
 import { FormatCannotHoldTermsException } from '../errors';
-import { resolveColumnName } from '../utils/alias-helper';
 import { mergeWithFallback } from '../utils/fallback-merge';
-import { getLexicalOrderClause } from '../utils/database-type-helper';
+import { localeTranslations } from '../utils/locale-translations';
 import { computeEtag, ifNoneMatchMatches } from '../utils/conditional-get';
 import { Access } from '../access/access.decorator';
 
@@ -93,28 +92,10 @@ export class ExportsController {
       }
     }
 
-    const queryBuilder = this.termRepo
-      .createQueryBuilder('term')
-      .leftJoinAndSelect('term.translations', 'translation', `translation.${resolveColumnName('projectLocaleId')} = :projectLocaleId`, {
-        projectLocaleId: projectLocale.id,
-      })
-      .where(`term.${resolveColumnName('projectId')} = :projectId`, { projectId });
-
-    this.filterByLabel(queryBuilder, query.labelId);
-
-    queryBuilder.orderBy(getLexicalOrderClause('term.value'), 'ASC');
-
-    if (query.untranslated) {
-      // A term without a row in this locale joins as NULL (e.g. a term created by an import of another locale)
-      queryBuilder.andWhere("(translation.value = '' OR translation.value IS NULL)");
-    }
-
-    const termsWithTranslations = await queryBuilder.getMany();
-
-    const termsWithTranslationsMapped = termsWithTranslations.map(t => ({
-      term: t.value,
-      translation: t.translations.length === 1 ? t.translations[0].value : '',
-    }));
+    const termsWithTranslationsMapped = await localeTranslations(this.termRepo.manager, projectId, projectLocale.id, {
+      untranslated: !!query.untranslated,
+      labelId: query.labelId,
+    });
 
     const data: IntermediateTranslationFormat = {
       iso: query.locale,
@@ -137,24 +118,10 @@ export class ExportsController {
       });
 
       if (fallbackProjectLocale) {
-        const fallbackQueryBuilder = this.termRepo
-          .createQueryBuilder('term')
-          .leftJoinAndSelect('term.translations', 'translation', `translation.${resolveColumnName('projectLocaleId')} = :projectLocaleId`, {
-            projectLocaleId: fallbackProjectLocale.id,
-          })
-          .where(`term.${resolveColumnName('projectId')} = :projectId`, { projectId });
-
         // The fallback must not bring back the terms the label left out
-        this.filterByLabel(fallbackQueryBuilder, query.labelId);
-
-        fallbackQueryBuilder.orderBy(getLexicalOrderClause('term.value'), 'ASC');
-
-        const fallbackTermsWithTranslations = await fallbackQueryBuilder.getMany();
-
-        let fallbackTermsWithTranslationsMapped = fallbackTermsWithTranslations.map(t => ({
-          term: t.value,
-          translation: t.translations.length === 1 ? t.translations[0].value : '',
-        }));
+        let fallbackTermsWithTranslationsMapped = await localeTranslations(this.termRepo.manager, projectId, fallbackProjectLocale.id, {
+          labelId: query.labelId,
+        });
 
         if (query.untranslated) {
           // The fallback query loads every term of the project: keep only those the locale has not translated
@@ -199,12 +166,6 @@ export class ExportsController {
   }
 
   /** Keeps the terms that carry the label. A join of its own, so the filter does not depend on what else is selected */
-  private filterByLabel(queryBuilder: SelectQueryBuilder<Term>, labelId: string | undefined): void {
-    if (labelId) {
-      queryBuilder.innerJoin('term.labels', 'filterLabel', 'filterLabel.id = :labelId', { labelId });
-    }
-  }
-
   private async dump(format: ImportExportFormat, data: IntermediateTranslationFormat): Promise<string | Buffer> {
     switch (format) {
       case 'androidxml':

@@ -211,3 +211,14 @@ expect.extend({
     };
   },
 });
+
+/**
+ * Whether a database transaction is open on the test database right now. On SQLite (better-sqlite3, one connection) a
+ * read through the data source would see the transaction's own uncommitted rows, so this is what tells "after the
+ * commit" from "just before it". PostgreSQL and MySQL read through another connection, where only committed rows show:
+ * there it answers false, and a read of the rows is the proof.
+ */
+export function transactionOpen(dataSource: { driver: unknown }): boolean {
+  const connection = (dataSource.driver as { databaseConnection?: { inTransaction?: unknown } }).databaseConnection;
+  return connection?.inTransaction === true;
+}
