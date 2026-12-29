@@ -27,8 +27,12 @@ export const ORGANIZATION_PLANS: Readonly<Record<OrganizationPlanCode, Organizat
   [OrganizationPlanCode.Enterprise]: { code: OrganizationPlanCode.Enterprise, name: 'Enterprise', seats: null, extraSeats: false, strings: null },
 });
 
-/** The subscription states that end a paid plan at once (Stripe's names): the organization gets Starter's limits */
-const LAPSED_STATUSES: ReadonlySet<string> = new Set(['canceled', 'unpaid', 'incomplete_expired']);
+/**
+ * The subscription states whose organization gets Starter's limits at once (Stripe's names): ended (`canceled`,
+ * `incomplete_expired`), unpaid, and the live states that grant nothing yet or for now (`incomplete`, before its first
+ * payment; `paused`), whose plan code stays the plan they buy (P4)
+ */
+const LAPSED_STATUSES: ReadonlySet<string> = new Set(['canceled', 'unpaid', 'incomplete_expired', 'incomplete', 'paused']);
 
 const PAST_DUE = 'past_due';
 
@@ -62,7 +66,8 @@ export function planOf(code: OrganizationPlanCode | string): OrganizationPlan {
 
 /**
  * The plan whose limits apply now (DESIGN §3.6, OD-T14): the organization's own, except Starter when its subscription
- * was canceled, is unpaid or expired before its first payment, or has been past due for more than `graceDays`.
+ * was canceled, is unpaid, is not paid yet (`incomplete`) or paused, expired before its first payment, or has been past
+ * due for more than `graceDays`.
  */
 export function effectivePlan(organization: PlanHolder, graceDays: number, now: Date = new Date()): EffectivePlan {
   const plan = isLapsed(organization, graceDays, now) ? ORGANIZATION_PLANS.starter : planOf(organization.planCode);

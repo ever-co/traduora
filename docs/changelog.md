@@ -12,6 +12,30 @@ To download the source code for each release, check out [GitHub](https://github.
 
 - Export only the empty terms: `GET /api/v1/projects/:projectId/exports` takes `onlyEmpty=true` (or `untranslatedOnly=true`; `untranslated=true` already meant the same) and then exports only the terms that have no translation in the exported locale, an empty value or no translation row at all. With `fallbackLocale` those terms carry the fallback locale's value, so the file can be sent to a translator as it is, without cleaning out the terms that are already translated. Combined with `translatedOnly=true` it answers 400, as the two keep opposite sets of terms. The checkbox on the export page is labelled "Export only not translated terms" now, and it stays ticked when ticked: before, the tick was taken back while the export still used the ticked value, so the page showed the box unticked for an export of only the not translated terms. `untranslated` and `translatedOnly` now answer 400 for a value other than `true` or `false` (before, any other value counted as `false` and exported every term)
 
+## 0.28.0
+
+Released 2026-12-27.
+
+- Organizations (SaaS mode): Stripe Billing, in test mode only (a live key is refused at boot unless
+  `TR_STRIPE_LIVE_MODE` is `true`). The owner and the admins see the organization's plan, seats, trial and next invoice
+  at `/orgs/:slug/billing`. Only the owner upgrades through Stripe Checkout (a 90-day trial once per organization,
+  `TR_BILLING_TRIAL_DAYS`), changes the plan, the interval and the extra seats, and opens the Stripe customer portal.
+  Stripe's webhook (`POST /api/v1/billing/webhook`, signed with `TR_STRIPE_WEBHOOK_SECRET`) applies each event once. A
+  canceled or unpaid subscription falls back to Starter, and so does a past-due one after
+  `TR_BILLING_PAST_DUE_GRACE_DAYS` (14). Billing stays off while `TR_STRIPE_SECRET_KEY` is unset, and a single-tenant
+  install has none of these routes: there, the migration only adds the billing columns and the `billing_event` table
+- Organizations (SaaS mode): an operator console for the installation's operators (`TR_EVER_ADMIN_EMAILS`, else
+  `TR_ADMIN_EMAIL`) lists, searches and opens organizations, suspends and restores them with a reason, releases a
+  deleted organization's address and retries a subscription cancellation that failed; every action goes into an audit
+  log. Owners and admins download an organization's export (one zip with its projects' terms, labels and translations,
+  its members and its plan). The owner deletes the organization by typing its address: its projects go, the
+  organization stays as a closed record, and its paid subscription ends once the deletion is committed. Deleting one's
+  account asks for a new admin of each project and a new owner of each organization that others still use, and
+  deletes the organizations the person is alone in; it refuses (422) to close an organization that still has a paid
+  subscription. A single-tenant install has none of these routes, and `DELETE /api/v1/users/me` without a body works
+  as before
+- `TR_MAX_PROJECTS_PER_USER=0` prevents all users, including admins, from creating projects. Previously, 0 fell back to 100.
+
 ## 0.27.0
 
 Released 2026-12-12.
