@@ -14,6 +14,7 @@ To download the source code for each release, check out [GitHub](https://github.
   socket instead of `TR_DB_HOST`, e.g. Cloud SQL on Cloud Run (`/cloudsql/<project>:<region>:<instance>`), and the
   Docker Compose entrypoint then skips its TCP wait. A `TR_DB_HOST` starting with `/` is read as a socket path too.
   `TR_DB_PORT` now defaults to 5432 for PostgreSQL (3306 otherwise; before, 3306 for both)
+- Export only the empty terms: `GET /api/v1/projects/:projectId/exports` takes `onlyEmpty=true` (or `untranslatedOnly=true`; `untranslated=true` already meant the same) and then exports only the terms that have no translation in the exported locale, an empty value or no translation row at all. With `fallbackLocale` those terms carry the fallback locale's value, so the file can be sent to a translator as it is, without cleaning out the terms that are already translated. Combined with `translatedOnly=true` it answers 400, as the two keep opposite sets of terms. The checkbox on the export page is labelled "Export only not translated terms" now, and it stays ticked when ticked: before, the tick was taken back while the export still used the ticked value, so the page showed the box unticked for an export of only the not translated terms. `untranslated` and `translatedOnly` now answer 400 for a value other than `true` or `false` (before, any other value counted as `false` and exported every term)
 
 ## 0.28.0
 

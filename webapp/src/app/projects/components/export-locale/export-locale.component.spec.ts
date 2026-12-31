@@ -130,4 +130,41 @@ describe('ExportLocaleComponent export errors', () => {
     expect(alert.textContent).toContain('This format cannot hold some terms of the project');
     expect(alert.querySelector('i.material-icons').getAttribute('aria-hidden')).toBe('true');
   });
+
+  it('toggles untranslated when the "only not translated terms" checkbox is checked', async () => {
+    component.locales = [component.selectedLocale];
+    fixture.detectChanges();
+
+    const checkbox = fixture.nativeElement.querySelector('#untranslated') as HTMLInputElement;
+    const label = fixture.nativeElement.querySelector('label[for="untranslated"]') as HTMLLabelElement;
+
+    expect(checkbox).withContext('the untranslated checkbox is missing').not.toBeNull();
+    expect(label.textContent).toContain('Export only not translated terms');
+    expect(component.untranslated).toBe(false);
+
+    // Attach the fixture so the click toggles the box as it does for a user in the browser
+    document.body.appendChild(fixture.nativeElement);
+    try {
+      checkbox.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    } finally {
+      fixture.nativeElement.remove();
+    }
+
+    expect(checkbox.checked).toBe(true);
+    expect(component.untranslated).toBe(true);
+  });
+
+  it('requests untranslated=true only when checked, and untranslated=false otherwise', async () => {
+    for (const untranslated of [true, false]) {
+      component.untranslated = untranslated;
+
+      const done = component.export().catch(() => undefined);
+      const req = http.expectOne(request => request.url.includes('/projects/p1/exports'));
+      expect(req.request.urlWithParams).toContain(`untranslated=${untranslated}`);
+      req.flush(new Blob(['{}'], { type: 'application/json' }));
+      await done;
+    }
+  });
 });
