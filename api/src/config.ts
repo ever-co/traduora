@@ -3,9 +3,12 @@ import { DefaultNamingStrategy } from 'typeorm';
 import { createHash, randomBytes } from 'crypto';
 import { join } from 'path';
 import * as process from 'process';
+import { resolveDbPort } from './utils/db-port';
 import { SnakeNamingStrategy } from './utils/snake-naming-strategy';
 import { readEverPlatformConfig } from './ever-platform/env';
 import { parseEverAppLinks } from './utils/ever-app-links';
+
+export { resolveDbPort };
 
 const env = process.env;
 const getBoolOrDefault = (value: string, defaultValue: boolean) => (value ? value === 'true' : defaultValue);
@@ -105,12 +108,6 @@ export const globalThrottle = (values: { ttl?: string; limit?: string; saas: boo
 export const resolveDbSocketPath = (socketPath: string | undefined, socket: string | undefined): string | undefined => {
   const path = (socketPath || '').trim() || (socket || '').trim();
   return path || undefined;
-};
-
-/** Port from TR_DB_PORT, defaulting per database type when unset or invalid: PostgreSQL 5432, otherwise 3306. */
-export const resolveDbPort = (port: string | undefined, dbType: string | undefined): number => {
-  const parsed = Number.parseInt(port, 10);
-  return parsed || (dbType === 'postgres' ? 5432 : 3306);
 };
 
 /** Allowed CORS origins (TR_CORS_ORIGINS), each as an origin (`https://app.example.com`, no path or trailing slash). */
