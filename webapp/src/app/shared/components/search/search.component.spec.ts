@@ -167,6 +167,10 @@ describe('SearchComponent', () => {
     component.onPageSizeChange('not-a-number');
     expect(component.pageSize).toBe(10);
     expect(component.page).toBe(2);
+
+    component.onPageSizeChange('12.5');
+    expect(component.pageSize).toBe(10);
+    expect(component.page).toBe(2);
     fixture.destroy();
   }));
 });

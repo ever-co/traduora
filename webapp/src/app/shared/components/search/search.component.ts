@@ -65,7 +65,7 @@ export class SearchComponent {
 
   onPageSizeChange(value: string | number): void {
     const nextSize = Number(value);
-    if (!Number.isFinite(nextSize) || nextSize <= 0) {
+    if (!Number.isInteger(nextSize) || nextSize <= 0) {
       return;
     }
     this.pageSize = nextSize;
