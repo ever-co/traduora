@@ -23,6 +23,9 @@ export class SearchComponent {
   pageSize = 10;
 
   @Input()
+  pageSizeOptions = [10, 25, 50, 100];
+
+  @Input()
   placeholder = 'Search...';
 
   @ContentChild('searchResultsHeader')
@@ -59,6 +62,15 @@ export class SearchComponent {
   );
 
   searchResultsSize$ = this.searchResults$.pipe(map(results => (results ? results.length : 0)));
+
+  onPageSizeChange(value: string | number): void {
+    const nextSize = Number(value);
+    if (!Number.isFinite(nextSize) || nextSize <= 0) {
+      return;
+    }
+    this.pageSize = nextSize;
+    this.page = 1;
+  }
 
   /**
    * The key of a result in the `@for` of the template. `@for` keeps the track function it gets when the view is created,

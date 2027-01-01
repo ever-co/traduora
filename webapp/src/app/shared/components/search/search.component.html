@@ -13,6 +13,16 @@
     />
   </div>
   <!-- Pagination -->
+  <select
+    class="custom-select custom-select-sm w-auto mr-3"
+    aria-label="Results per page"
+    [value]="pageSize"
+    (change)="onPageSizeChange($event.target.value)"
+  >
+    @for (option of pageSizeOptions; track option) {
+      <option [value]="option">{{ option }}</option>
+    }
+  </select>
   <ngb-pagination
     class="pagination-sm"
     [(page)]="page"
