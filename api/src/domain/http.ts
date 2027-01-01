@@ -104,8 +104,8 @@ export class ImportTermsDTO {
   added: number;
   @ApiProperty()
   skipped: number;
-  @ApiPropertyOptional({ type: [SkippedTermDTO] })
-  skippedDetails?: SkippedTermDTO[];
+  @ApiProperty({ type: [SkippedTermDTO] })
+  skippedDetails: SkippedTermDTO[];
 }
 
 export class ImportTranslationsDTO {

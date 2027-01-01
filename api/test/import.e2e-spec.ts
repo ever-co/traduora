@@ -616,6 +616,40 @@ describe('ImportController (e2e)', () => {
       });
   });
 
+  it('/api/v1/projects/:projectId/imports (POST) reports repeated CSV terms and keeps the last translation', async () => {
+    const csv = 'csv.duplicate,first translation\ncsv.duplicate,last translation\n';
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/projects/${testProject.id}/imports?locale=en&format=csv`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .attach('file', Buffer.from(csv), 'file')
+      .expect(200)
+      .expect(res => {
+        expect(res.body.data).toEqual({
+          terms: {
+            added: 1,
+            skipped: 1,
+            skippedDetails: [{ term: 'csv.duplicate', reason: 'duplicate_in_file' }],
+          },
+          translations: { upserted: 1 },
+        });
+      });
+
+    const terms = await request(app.getHttpServer())
+      .get(`/api/v1/projects/${testProject.id}/terms`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(200);
+    const termId = terms.body.data.find(term => term.value === 'csv.duplicate').id;
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/projects/${testProject.id}/translations/en`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(200)
+      .expect(res => {
+        expect(res.body.data).toContainEqual(expect.objectContaining({ termId, value: 'last translation' }));
+      });
+  });
+
   it('/api/v1/projects/:projectId/imports (POST) should reject malformed CSV files with a bad request error', async () => {
     const csvWithUnquotedDelimiter = 'term.csv.one,an unquoted, comma\n';
 
