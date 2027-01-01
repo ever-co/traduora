@@ -92,7 +92,13 @@ The API server can be configured via the following environment variables:
 | TR_EVER_CONNECT_INTEGRATIONS_DENY | Comma-separated integration keys kept off on this installation, whatever app.ever.co says                                                                                        | not set               |
 | TR_EVER_CONNECT_FEED_MODE    | How the connection reads its event feed: longpoll, or interval (every 15 minutes)                                                                                                     | longpoll              |
 
-The MySQL and PostgreSQL Compose examples forward both socket variables. For a local Unix socket, mount the socket directory into the traduora service and use its path inside the container. Leave both variables empty to use TCP.
+The MySQL and PostgreSQL Compose examples use TCP by default. Leave both socket variables empty to use the bundled database.
+
+To use an external database on the Docker host over a Unix socket, adapt a copy of the corresponding Compose file.
+
+1. Omit the bundled `mysqldb` or `postgresdb` service and the references to it in `traduora.depends_on` and `traduora.links`. This avoids publishing port 3306 or 5432 when the host database already uses it.
+2. Mount the host socket directory under `services.traduora.volumes`, for example `- /run/postgresql:/run/postgresql:ro`. Ensure the container user can access the socket.
+3. Set `TR_DB_SOCKET_PATH` or its alias `TR_DB_SOCKET` in the Compose environment. Use the container path to the MySQL socket file or PostgreSQL socket directory. Both variables are forwarded to Traduora. Set the database name, user and password in the service configuration to match the external database.
 
 On GCP Cloud Run, a Cloud SQL database is reached over a Unix socket instead of a host, so no VPC connector or private IP is needed. With MySQL, set `TR_DB_SOCKET_PATH=/cloudsql/<project>:<region>:<instance>` (that path itself is the socket on Cloud Run, with no socket-filename suffix; `TR_DB_PORT` is then unused). With PostgreSQL, set `TR_DB_SOCKET_PATH=/cloudsql/<project>:<region>:<instance>` and `TR_DB_PORT=5432` (the PostgreSQL default when unset; a full `/cloudsql/<project>:<region>:<instance>/.s.PGSQL.5432` path also works and overrides `TR_DB_PORT`). `TR_DB_USER`, `TR_DB_PASSWORD` and `TR_DB_DATABASE` stay as they are. A `TR_DB_HOST` starting with `/` is read as a socket path the same way.
 

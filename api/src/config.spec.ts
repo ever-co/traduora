@@ -73,6 +73,7 @@ describe('P5 settings (DESIGN §3.8)', () => {
     for (const invalid of ['0', '-1', '65536', '3306oops', '5432.5', '1e3', '0x10']) {
       expect(resolveDbPort(invalid, 'postgres')).toBe(5432);
       expect(resolveDbPort(invalid, 'mysql')).toBe(3306);
+      expect(resolveDbPort(invalid, undefined)).toBe(3306);
     }
   });
 
