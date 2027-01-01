@@ -19,6 +19,8 @@ services:
       TR_DB_DATABASE: tr_dev
       TR_DB_HOST: postgresdb
       TR_DB_PORT: 5432
+      TR_DB_SOCKET_PATH: ${TR_DB_SOCKET_PATH:-}
+      TR_DB_SOCKET: ${TR_DB_SOCKET:-}
       NODE_ENV: ${NODE_ENV:-development}
       # Anonymous usage statistics are on by default; TR_EVER_STATS_ENABLED=false (in the shell or .env) turns them off
       # entirely, see docs/ever-platform/anonymous-usage-statistics.md

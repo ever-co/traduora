@@ -67,6 +67,15 @@ describe('P5 settings (DESIGN §3.8)', () => {
     expect(resolveDbPort('3307', 'mysql')).toBe(3307);
   });
 
+  it('accepts only whole decimal database ports in range', () => {
+    expect(resolveDbPort(' 1 ', 'postgres')).toBe(1);
+    expect(resolveDbPort('65535', 'mysql')).toBe(65535);
+    for (const invalid of ['0', '-1', '65536', '3306oops', '5432.5', '1e3', '0x10']) {
+      expect(resolveDbPort(invalid, 'postgres')).toBe(5432);
+      expect(resolveDbPort(invalid, 'mysql')).toBe(3306);
+    }
+  });
+
   it('reads TR_CORS_ORIGINS as origins', () => {
     expect(parseCorsOrigins(undefined)).toEqual([]);
     expect(parseCorsOrigins('https://app.example.com/, http://localhost:4200')).toEqual(['https://app.example.com', 'http://localhost:4200']);
