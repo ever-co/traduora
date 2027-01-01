@@ -9,6 +9,11 @@
   background-color: #f0f0f0;
 }
 
+.skipped-term {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .inputfile {
   cursor: pointer;
   width: 0.1px;

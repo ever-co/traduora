@@ -273,11 +273,17 @@ describe('ImportLocaleComponent moving to another project', () => {
     };
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Skipped terms');
-    expect(text).toContain('greeting.hello');
-    expect(text).toContain('Already exists');
-    expect(text).toContain('greeting.bye');
-    expect(text).toContain('Duplicate in file');
+    const region: HTMLElement = fixture.nativeElement.querySelector('[role="region"]');
+    const heading = fixture.nativeElement.querySelector(`#${region.getAttribute('aria-labelledby')}`);
+    expect(heading.textContent.trim()).toBe('Skipped terms');
+    expect(region.tabIndex).toBe(0);
+    region.focus();
+    expect(document.activeElement).toBe(region);
+
+    const rows = Array.from(region.querySelectorAll('li'));
+    expect(rows.map(row => [row.querySelector('.text-monospace').textContent.trim(), row.querySelector('.badge').textContent.trim()])).toEqual([
+      ['greeting.hello', 'Already exists'],
+      ['greeting.bye', 'Duplicate in file'],
+    ]);
   });
 });

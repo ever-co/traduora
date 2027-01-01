@@ -26,13 +26,13 @@
     </li>
   </ul>
   @if (result.terms.skippedDetails?.length) {
-    <h6 class="mb-2">Skipped terms</h6>
-    <div class="mb-4" style="max-height: 240px; overflow-y: auto;">
+    <h6 id="skipped-terms-heading" class="mb-2">Skipped terms</h6>
+    <div class="mb-4" style="max-height: 240px; overflow-y: auto;" tabindex="0" role="region" aria-labelledby="skipped-terms-heading">
       <ul class="list-group mb-0">
         @for (entry of result.terms.skippedDetails; track $index) {
           <li class="p-2 list-group-item d-flex justify-content-between align-items-center">
-            <span class="text-monospace">{{ entry.term }}</span>
-            <span class="mx-2 badge badge-light">
+            <span class="text-monospace skipped-term">{{ entry.term }}</span>
+            <span class="mx-2 badge badge-light flex-shrink-0">
               {{ entry.reason === 'already_exists' ? 'Already exists' : 'Duplicate in file' }}
             </span>
           </li>
