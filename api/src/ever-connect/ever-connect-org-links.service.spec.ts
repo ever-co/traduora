@@ -742,6 +742,17 @@ describeOnSqlite('EverConnectOrgLinksService', () => {
       expect((await orgLinks.view(organization.id)).link.state).toBe('active');
     });
 
+    it('keeps returning no_destination for an unchanged pending_approval connection without an API URL', async () => {
+      const { orgLinks } = await connected();
+      await orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1');
+      await dataSource.getRepository(EverConnectConnection).update({ id: CONNECTION_ID }, { status: 'pending_approval' });
+      platform.calls.length = 0;
+      const restarted = build({ apiUrl: null }).orgLinks;
+      expect(await refusal(restarted.unlink(organization.id, 'user:u1'))).toEqual({ status: 409, code: 'no_destination' });
+      expect(platform.calls).toEqual([]);
+      expect(await row()).toMatchObject({ state: 'active' });
+    });
+
     it('answers not_connected when a disconnect lands between the first read and liveClient()', async () => {
       const { orgLinks, connect } = await connected();
       await orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1');
