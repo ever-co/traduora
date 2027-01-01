@@ -145,6 +145,10 @@ describe('ImportController (e2e)', () => {
           terms: {
             added: 0,
             skipped: 2,
+            skippedDetails: [
+              { term: 'term.one', reason: 'already_exists' },
+              { term: 'term.two', reason: 'already_exists' },
+            ],
           },
           translations: {
             upserted: 2,
@@ -249,6 +253,7 @@ describe('ImportController (e2e)', () => {
           terms: {
             added: 1,
             skipped: 1,
+            skippedDetails: [{ term: 'term.one', reason: 'already_exists' }],
           },
           translations: {
             upserted: 2,
@@ -386,7 +391,16 @@ describe('ImportController (e2e)', () => {
         .expect(200)
         .expect({
           data: {
-            terms: { added: 1, skipped: 4 },
+            terms: {
+              added: 1,
+              skipped: 4,
+              skippedDetails: [
+                { term: 'term.one', reason: 'already_exists' },
+                { term: 'term.two', reason: 'already_exists' },
+                { term: 'term.empty', reason: 'already_exists' },
+                { term: 'term.missing', reason: 'already_exists' },
+              ],
+            },
             translations: { upserted: 3 },
           },
         });
@@ -410,7 +424,16 @@ describe('ImportController (e2e)', () => {
         .expect(200)
         .expect({
           data: {
-            terms: { added: 1, skipped: 4 },
+            terms: {
+              added: 1,
+              skipped: 4,
+              skippedDetails: [
+                { term: 'term.one', reason: 'already_exists' },
+                { term: 'term.two', reason: 'already_exists' },
+                { term: 'term.empty', reason: 'already_exists' },
+                { term: 'term.missing', reason: 'already_exists' },
+              ],
+            },
             translations: { upserted: 5 },
           },
         });
@@ -848,7 +871,11 @@ describe('ImportController (e2e)', () => {
         .expect(200)
         .expect({
           data: {
-            terms: { added: 1, skipped: 1 },
+            terms: {
+              added: 1,
+              skipped: 1,
+              skippedDetails: [{ term: 'term.one', reason: 'already_exists' }],
+            },
             translations: { upserted: 1 },
           },
         });
@@ -887,7 +914,7 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 60, skipped: 0 },
+          terms: { added: 60, skipped: 0, skippedDetails: [] },
           translations: { upserted: 60 },
         },
       });
@@ -913,7 +940,11 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 0, skipped: 40 },
+          terms: {
+            added: 0,
+            skipped: 40,
+            skippedDetails: new Array(40).fill(0).map((_, index) => ({ term: `forty.${index}`, reason: 'already_exists' })),
+          },
           translations: { upserted: 40 },
         },
       });
@@ -1023,7 +1054,7 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 2, skipped: 0 },
+          terms: { added: 2, skipped: 0, skippedDetails: [] },
           translations: { upserted: 2 },
         },
       });
@@ -1058,7 +1089,7 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 1, skipped: 0 },
+          terms: { added: 1, skipped: 0, skippedDetails: [] },
           translations: { upserted: 1 },
         },
       });

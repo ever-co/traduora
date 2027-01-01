@@ -275,7 +275,14 @@ describe('Organization plans in SaaS mode (e2e)', () => {
       expect(terms.body.data).toHaveLength(10);
 
       const edit = await importInto(owner, projectId, 'de', { 'term.0': 'null', 'term.1': 'eins' }).expect(200);
-      expect(edit.body.data.terms).toEqual({ added: 0, skipped: 2 });
+      expect(edit.body.data.terms).toEqual({
+        added: 0,
+        skipped: 2,
+        skippedDetails: [
+          { term: 'term.0', reason: 'already_exists' },
+          { term: 'term.1', reason: 'already_exists' },
+        ],
+      });
     });
 
     it('keep reads, edits and exports working over the limit', async () => {
