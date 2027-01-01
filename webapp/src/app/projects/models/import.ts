@@ -20,10 +20,18 @@ export const IMPORT_FORMATS: ImportFormat[] = [
   { displayName: 'Flutter ARB', extension: 'arb', code: 'arb' },
 ];
 
+export type SkippedTermReason = 'already_exists' | 'duplicate_in_file';
+
+export interface SkippedTerm {
+  term: string;
+  reason: SkippedTermReason;
+}
+
 export interface ImportResult {
   terms: {
     added: number;
     skipped: number;
+    skippedDetails?: SkippedTerm[];
   };
   translations: {
     upserted: number;

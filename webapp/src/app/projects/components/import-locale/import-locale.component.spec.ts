@@ -257,4 +257,27 @@ describe('ImportLocaleComponent moving to another project', () => {
     expect(component.result).toBe(summary);
     expect(component.loading).toBe(false);
   });
+
+  it('lists skipped terms with their reasons in the import summary', () => {
+    const { fixture, component } = create();
+    component.result = {
+      terms: {
+        added: 1,
+        skipped: 2,
+        skippedDetails: [
+          { term: 'greeting.hello', reason: 'already_exists' },
+          { term: 'greeting.bye', reason: 'duplicate_in_file' },
+        ],
+      },
+      translations: { upserted: 3 },
+    };
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Skipped terms');
+    expect(text).toContain('greeting.hello');
+    expect(text).toContain('Already exists');
+    expect(text).toContain('greeting.bye');
+    expect(text).toContain('Duplicate in file');
+  });
 });

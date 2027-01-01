@@ -62,6 +62,34 @@ describe('ImportController term/translation resolution', () => {
     });
   });
 
+  describe('determineSkippedTerms', () => {
+    it('reports existing terms and duplicates in the same file with their reasons', () => {
+      const existing = [{ id: 't1', value: 'term.one' }];
+      const result = controller.determineSkippedTerms(existing, [
+        { term: 'term.one', translation: 'eins' },
+        { term: 'term.two', translation: 'zwei' },
+        { term: 'term.two', translation: 'zwo' },
+      ]);
+
+      expect(result).toEqual([
+        { term: 'term.one', reason: 'already_exists' },
+        { term: 'term.two', reason: 'duplicate_in_file' },
+      ]);
+    });
+
+    it('reports repeated occurrences of prototype-like keys as duplicates', () => {
+      const result = controller.determineSkippedTerms(
+        [],
+        [
+          { term: 'constructor', translation: 'a' },
+          { term: 'constructor', translation: 'b' },
+        ],
+      );
+
+      expect(result).toEqual([{ term: 'constructor', reason: 'duplicate_in_file' }]);
+    });
+  });
+
   describe('determineTranslationsToAdd', () => {
     const projectLocale: any = { id: 'locale-1' };
 

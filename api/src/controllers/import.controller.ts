@@ -19,7 +19,7 @@ import * as _ from 'lodash';
 import { EntityManager, Repository } from 'typeorm';
 import { ProjectAction } from '../domain/actions';
 import { IntermediateTranslation, IntermediateTranslationFormat } from '../domain/formatters';
-import { ImportExportFormat, ImportQuery, ImportResponse } from '../domain/http';
+import { ImportExportFormat, ImportQuery, ImportResponse, SkippedTermDTO } from '../domain/http';
 import { Label } from '../entity/label.entity';
 import { Locale } from '../entity/locale.entity';
 import { ProjectLocale } from '../entity/project-locale.entity';
@@ -154,6 +154,7 @@ export class ImportController {
 
         // Resolve which terms / translations to add or update
         const termsToAdd = this.determineTermsToAdd(existingTerms, incoming.translations, membership.project);
+        const skippedDetails = this.determineSkippedTerms(existingTerms, incoming.translations);
 
         // Before any term is written (the transaction undoes the locale created above): Postgres and MySQL refuse a longer
         // term, which would fail the whole import later without naming the term at fault. Only the terms the import adds:
@@ -222,7 +223,8 @@ export class ImportController {
           data: {
             terms: {
               added: termsToAdd.length,
-              skipped: incoming.translations.length - termsToAdd.length,
+              skipped: skippedDetails.length,
+              skippedDetails,
             },
             translations: {
               upserted: translationsToAdd.length,
@@ -304,6 +306,24 @@ export class ImportController {
     }
 
     return termsToAdd;
+  }
+
+  private determineSkippedTerms(existing: Term[], incomingItems: IntermediateTranslation[]): SkippedTermDTO[] {
+    const existingTerms = new Set<string>(existing.map(term => term.value));
+    const seenTerms = new Set<string>();
+    const skipped: SkippedTermDTO[] = [];
+
+    for (const incoming of incomingItems) {
+      if (existingTerms.has(incoming.term)) {
+        skipped.push({ term: incoming.term, reason: 'already_exists' });
+      } else if (seenTerms.has(incoming.term)) {
+        skipped.push({ term: incoming.term, reason: 'duplicate_in_file' });
+      } else {
+        seenTerms.add(incoming.term);
+      }
+    }
+
+    return skipped;
   }
 
   private determineTranslationsToAdd(

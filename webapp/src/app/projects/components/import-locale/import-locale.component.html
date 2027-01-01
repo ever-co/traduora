@@ -25,6 +25,19 @@
       <span>Skipped</span><span class="mx-2 badge badge-secondary badge-pill"> {{ result.terms.skipped }} </span>
     </li>
   </ul>
+  @if (result.terms.skippedDetails?.length) {
+    <h6 class="mb-2">Skipped terms</h6>
+    <ul class="list-group mb-4">
+      @for (entry of result.terms.skippedDetails; track $index) {
+        <li class="p-2 list-group-item d-flex justify-content-between align-items-center">
+          <span class="text-monospace">{{ entry.term }}</span>
+          <span class="mx-2 badge badge-light">
+            {{ entry.reason === 'already_exists' ? 'Already exists' : 'Duplicate in file' }}
+          </span>
+        </li>
+      }
+    </ul>
+  }
   <h5 class="display-5 mb-3">Translations</h5>
   <ul class="list-group mb-4">
     <li class="p-2 list-group-item d-flex justify-content-between align-items-center">
