@@ -163,11 +163,12 @@ You can check our [changelog](https://docs.traduora.co/docs/changelog) for infor
 
 Ever® Traduora™ Platform is open source under the [Apache License, Version 2.0](LICENSE). Copyright © 2019-present, Ever Co. LTD (see [NOTICE](NOTICE)).
 
-You may use, change and distribute it, in open-source and in closed-source products, under the terms of that license. When you host it yourself, its members and companies are unlimited.
+You may use, change and distribute it, in open-source and in closed-source products, under the terms of that license. When you host it yourself, its members are unlimited.
 
 We support the open-source community. If you're building awesome non-profit/open-source projects, we're happy to help with a free hosting option (subject to [acceptance criteria](https://github.com/ever-co/gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects)). Feel free to contact us at <mailto:ever@ever.co> to make a request.
 
 [![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fever-co%2Fever-traduora.svg?type=large)](https://app.fossa.io/projects/git%2Bgithub.com%2Fever-co%2Fever-traduora?ref=badge_large)
+
 Traduora was created by https://github.com/anthonynsimon (https://anthonynsimon.com) and [contributors](https://github.com/ever-co/traduora/graphs/contributors). In April 2021 it was moved to [Ever](https://ever.co) company for future development.
 
 ## ™️ Trademarks
