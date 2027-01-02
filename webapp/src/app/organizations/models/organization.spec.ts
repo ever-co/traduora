@@ -1,4 +1,4 @@
-import { canManage, isAllowedSlug, slugFromName } from './organization';
+import { canManage, isAllowedSlug, PLAN_NAMES, slugFromName } from './organization';
 
 describe('organization model', () => {
   it('suggests the slug the API would derive', () => {
@@ -24,5 +24,9 @@ describe('organization model', () => {
     expect(canManage('admin')).toBe(true);
     expect(canManage('member')).toBe(false);
     expect(canManage(undefined)).toBe(false);
+  });
+
+  it('names the plans as the price list does', () => {
+    expect(PLAN_NAMES).toEqual({ starter: 'Starter', small_business: 'Business', enterprise: 'Unlimited' });
   });
 });

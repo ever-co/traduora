@@ -29,8 +29,8 @@ export interface OrganizationInvite {
 /** Plan names as people read them. */
 export const PLAN_NAMES: Record<Organization['planCode'], string> = {
   starter: 'Starter',
-  small_business: 'Small Business',
-  enterprise: 'Enterprise',
+  small_business: 'Business',
+  enterprise: 'Unlimited',
 };
 
 /**

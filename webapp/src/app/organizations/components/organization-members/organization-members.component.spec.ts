@@ -229,7 +229,7 @@ describe('OrganizationMembersComponent', () => {
   it('shows no limit on a plan without one', () => {
     const fixture = render('owner');
     fixture.componentInstance.usage = {
-      plan: { code: 'enterprise', name: 'Enterprise' },
+      plan: { code: 'enterprise', name: 'Unlimited' },
       seats: { used: 40, included: null },
       strings: { used: 120_000, limit: null },
     };
