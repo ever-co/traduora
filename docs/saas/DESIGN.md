@@ -506,7 +506,7 @@ The shared file `app.module.ts` gets one module import per lane and is merged in
 | OD-T2 | String limits per plan | Starter 10,000; paid plans unlimited |
 | OD-T3 | Sub-domains or custom domains per organization | No: one host, the organization in the session and the URL |
 | OD-T4 | Hosts | `app-dev.traduora.co`, `app-stage.traduora.co`, `app.traduora.co`; the API on the same host under `/api` |
-| OD-T5 | Enterprise "unlimited companies" | Not in v1: Enterprise = one organization, unlimited seats |
+| OD-T5 | Unlimited plan, "unlimited companies" | Not in v1: Unlimited = one organization, unlimited seats |
 | OD-T6 | Card on Starter | No card on Starter; a card at the start of a paid trial |
 | OD-T7 | Demo data | The demo stays a separate single-tenant SQLite install |
 | OD-T8 | Bot check | Cloudflare Turnstile |
