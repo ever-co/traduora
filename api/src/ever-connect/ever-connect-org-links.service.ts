@@ -289,7 +289,12 @@ export class EverConnectOrgLinksService {
       });
       if (!live && this.connect.isLive(connection)) {
         const current = await this.connect.read();
-        if (!current || !this.connect.isLive(current) || current.kid !== connection.kid || current.registryInstanceId !== connection.registryInstanceId) {
+        if (
+          !current ||
+          !this.connect.isLive(current) ||
+          current.kid !== connection.kid ||
+          current.registryInstanceId !== connection.registryInstanceId
+        ) {
           // A disconnect ended the connection and every link before liveClient() read it again
           throw refuse(HttpStatus.CONFLICT, 'not_connected', 'This installation was disconnected from Ever Platform meanwhile');
         }
