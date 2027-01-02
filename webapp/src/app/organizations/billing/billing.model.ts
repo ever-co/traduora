@@ -42,8 +42,8 @@ export interface BillingOrder {
 
 /** The plans on sale, as the API's plan table has them (DESIGN §3.6) */
 export const PAID_PLANS: ReadonlyArray<{ code: PaidPlan; name: string; summary: string; sellsSeats: boolean }> = [
-  { code: 'small_business', name: 'Small Business', summary: '25 seats, unlimited strings', sellsSeats: true },
-  { code: 'enterprise', name: 'Enterprise', summary: 'Unlimited seats and strings', sellsSeats: false },
+  { code: 'small_business', name: 'Business', summary: '25 seats, unlimited strings', sellsSeats: true },
+  { code: 'enterprise', name: 'Unlimited', summary: 'Unlimited seats and strings', sellsSeats: false },
 ];
 
 export const MAX_EXTRA_SEATS = 1000;

@@ -734,7 +734,7 @@ export class BillingService implements BillingCancellation {
       throw new BadRequestException('extra seats invalid');
     }
     if (extraSeats > 0 && !sellsSeats(order.plan)) {
-      throw new BadRequestException('extra seats are sold with Small Business only');
+      throw new BadRequestException('extra seats are sold with the Business plan only');
     }
     return { plan: order.plan, interval: order.interval, extraSeats };
   }

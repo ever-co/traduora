@@ -15,7 +15,7 @@ export class CheckoutRequest {
   @IsIn(INTERVALS)
   interval: BillingInterval;
 
-  @ApiPropertyOptional({ description: 'Seats bought on top of the plan (Small Business only)', minimum: 0, maximum: MAX_EXTRA_SEATS })
+  @ApiPropertyOptional({ description: 'Seats bought on top of the plan (Business plan only)', minimum: 0, maximum: MAX_EXTRA_SEATS })
   @IsOptional()
   @IsInt()
   @Min(0)
