@@ -1,7 +1,7 @@
 {
   "name": "@ever-traduora/api",
   "version": "0.28.0",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "homepage": "https://traduora.co",
   "repository": {
     "type": "git",

@@ -136,4 +136,41 @@ describe('SearchComponent', () => {
     expect(region.textContent.trim()).toBe('');
     fixture.destroy();
   }));
+
+  it('updates pageSize and resets to page 1 when the page size selector changes', fakeAsync(() => {
+    render();
+    const component = fixture.componentInstance;
+    component.page = 3;
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('select[aria-label="Results per page"]');
+    expect(select).not.toBeNull();
+    expect(Array.from(select.options, opt => opt.value)).toEqual(['10', '25', '50', '100']);
+
+    select.value = '25';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(component.pageSize).toBe(25);
+    expect(component.page).toBe(1);
+    fixture.destroy();
+  }));
+
+  it('ignores invalid page size values', fakeAsync(() => {
+    render();
+    const component = fixture.componentInstance;
+    component.page = 2;
+
+    component.onPageSizeChange('0');
+    expect(component.pageSize).toBe(10);
+    expect(component.page).toBe(2);
+
+    component.onPageSizeChange('not-a-number');
+    expect(component.pageSize).toBe(10);
+    expect(component.page).toBe(2);
+
+    component.onPageSizeChange('12.5');
+    expect(component.pageSize).toBe(10);
+    expect(component.page).toBe(2);
+    fixture.destroy();
+  }));
 });

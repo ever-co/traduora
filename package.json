@@ -2,7 +2,7 @@
   "name": "ever-traduora",
   "version": "0.28.0",
   "description": "Ever® Traduora - Open Translation Management Platform",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "homepage": "https://traduora.co",
   "repository": {
     "type": "git",

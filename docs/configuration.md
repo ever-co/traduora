@@ -14,7 +14,8 @@ The API server can be configured via the following environment variables:
 | TR_VIRTUAL_HOST              | The virtual host tells the server under which domain you are hosting the webapp, used i.e. to correctly format URLs and links in emails                                                | http://localhost:8080 |
 | TR_DB_TYPE                   | The type of database to use                                                                                                                                                            | mysql                 |
 | TR_DB_HOST                   | The DB host                                                                                                                                                                            | 127.0.0.1             |
-| TR_DB_PORT                   | The DB port                                                                                                                                                                            | 3306                  |
+| TR_DB_PORT                   | The TCP port or the port used to select a file in a PostgreSQL socket directory. A full PostgreSQL socket filename or a MySQL socket path overrides this setting. After trimming whitespace, only decimal digits representing a port from 1 to 65535 are accepted. Missing, malformed or out-of-range values use the default. | 3306 (5432 for PostgreSQL) |
+| TR_DB_SOCKET_PATH            | Unix socket to connect to the DB through instead of `TR_DB_HOST`, e.g. a Cloud SQL socket on Cloud Run. MySQL: the socket file itself, forwarded unchanged (`TR_DB_PORT` is then unused); on Cloud Run that is `/cloudsql/<project>:<region>:<instance>` itself, with no suffix. PostgreSQL: the socket directory (`/cloudsql/<project>:<region>:<instance>`), where `TR_DB_PORT` (set `5432`, the PostgreSQL default when unset) selects `.s.PGSQL.<port>` in it; a full `.s.PGSQL.<port>` file path in it also works and overrides `TR_DB_PORT`. `TR_DB_SOCKET` is accepted as an alias | not set               |
 | TR_DB_DATABASE               | The database name to connect to                                                                                                                                                        | tr_dev                |
 | TR_DB_USER                   | The user to connect with                                                                                                                                                               | root                  |
 | TR_DB_PASSWORD               | The password to connect with                                                                                                                                                           | (empty)               |
@@ -90,6 +91,17 @@ The API server can be configured via the following environment variables:
 | TR_EVER_CONNECT_CODE         | A connect code from app.ever.co, redeemed once at start                                                                                                                               | not set               |
 | TR_EVER_CONNECT_INTEGRATIONS_DENY | Comma-separated integration keys kept off on this installation, whatever app.ever.co says                                                                                        | not set               |
 | TR_EVER_CONNECT_FEED_MODE    | How the connection reads its event feed: longpoll, or interval (every 15 minutes)                                                                                                     | longpoll              |
+
+The MySQL and PostgreSQL Compose examples use TCP by default. Leave both socket variables empty to use the bundled database.
+
+To use an external database on the Docker host over a Unix socket, adapt a copy of the corresponding Compose file.
+
+1. Omit the bundled `mysqldb` or `postgresdb` service and the references to it in `traduora.depends_on` and `traduora.links`. This avoids publishing port 3306 or 5432 when the host database already uses it.
+2. Mount the host socket directory under `services.traduora.volumes`, for example `- /run/postgresql:/run/postgresql:ro`. Ensure the container user can access the socket.
+3. Set `TR_DB_SOCKET_PATH` or its alias `TR_DB_SOCKET` in the Compose environment. Use the container path to the MySQL socket file or PostgreSQL socket directory. Both variables are forwarded to Traduora. Set the database name, user and password in the service configuration to match the external database.
+4. For PostgreSQL on a different port, set `TR_DB_PORT` in the copied service configuration to that port (for example `5433`), or specify the full socket filename (for example `/run/postgresql/.s.PGSQL.5433`) in `TR_DB_SOCKET_PATH`.
+
+On GCP Cloud Run, a Cloud SQL database is reached over a Unix socket instead of a host, so no VPC connector or private IP is needed. With MySQL, set `TR_DB_SOCKET_PATH=/cloudsql/<project>:<region>:<instance>` (that path itself is the socket on Cloud Run, with no socket-filename suffix; `TR_DB_PORT` is then unused). With PostgreSQL, set `TR_DB_SOCKET_PATH=/cloudsql/<project>:<region>:<instance>` and `TR_DB_PORT=5432` (the PostgreSQL default when unset; a full `/cloudsql/<project>:<region>:<instance>/.s.PGSQL.5432` path also works and overrides `TR_DB_PORT`). `TR_DB_USER`, `TR_DB_PASSWORD` and `TR_DB_DATABASE` stay as they are. A `TR_DB_HOST` starting with `/` is read as a socket path the same way.
 
 ## Sign in with Ever ID (optional)
 

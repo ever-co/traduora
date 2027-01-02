@@ -18,6 +18,49 @@ describe('ExportController (e2e)', () => {
   let termOneId: string;
   let termTwoId: string;
 
+  const exportFlat = async (query: string): Promise<Record<string, string>> => {
+    const res = await request(app.getHttpServer())
+      .get(`/api/v1/projects/${testProject.id}/exports?format=jsonflat&${query}`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(200);
+    return JSON.parse(Buffer.from(res.body).toString('utf-8'));
+  };
+
+  const expectExport400 = async (query: string) => {
+    await request(app.getHttpServer())
+      .get(`/api/v1/projects/${testProject.id}/exports?format=jsonflat&${query}`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(400);
+  };
+
+  const setTranslation = async (locale: string, termId: string, value: string) => {
+    await request(app.getHttpServer())
+      .patch(`/api/v1/projects/${testProject.id}/translations/${locale}`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .send({ termId, value })
+      .expect(200);
+  };
+
+  // term.two is empty in de_DE, and term.one is not
+  const emptyTermTwoInDeDe = () => setTranslation('de_DE', termTwoId, '');
+
+  const addLocale = async (code: string) => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/projects/${testProject.id}/translations`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .send({ code })
+      .expect(201);
+  };
+
+  // Importing into de_DE creates "greeting" with a de_DE translation only, so it has no row for fr
+  const importGreetingToDeDe = async () => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/projects/${testProject.id}/imports?locale=de_DE&format=jsonflat`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .attach('file', Buffer.from(JSON.stringify({ greeting: 'Hallo' })), 'file')
+      .expect(200);
+  };
+
   beforeEach(async () => {
     app = await createAndMigrateApp();
     testingUser = await signupTestUser(app);
@@ -149,18 +192,10 @@ describe('ExportController (e2e)', () => {
 
   it('/api/v1/projects/:projectId/exports (GET) should include terms without a translation row when exporting untranslated', async () => {
     // Importing into de_DE creates the term and its de_DE translation only, so "greeting" has no row for fr
-    await request(app.getHttpServer())
-      .post(`/api/v1/projects/${testProject.id}/imports?locale=de_DE&format=jsonflat`)
-      .set('Authorization', `Bearer ${testingUser.accessToken}`)
-      .attach('file', Buffer.from(JSON.stringify({ greeting: 'Hallo' })), 'file')
-      .expect(200);
+    await importGreetingToDeDe();
 
     // A term with an empty row in fr is untranslated as well
-    await request(app.getHttpServer())
-      .patch(`/api/v1/projects/${testProject.id}/translations/fr`)
-      .set('Authorization', `Bearer ${testingUser.accessToken}`)
-      .send({ termId: termTwoId, value: '' })
-      .expect(200);
+    await setTranslation('fr', termTwoId, '');
 
     await request(app.getHttpServer())
       .get(`/api/v1/projects/${testProject.id}/exports?locale=fr&format=jsonflat&untranslated=true`)
@@ -511,14 +546,6 @@ describe('ExportController (e2e)', () => {
       return res.body.data.id;
     };
 
-    const exportFlat = async (query: string): Promise<Record<string, string>> => {
-      const res = await request(app.getHttpServer())
-        .get(`/api/v1/projects/${testProject.id}/exports?format=jsonflat&${query}`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .expect(200);
-      return JSON.parse(Buffer.from(res.body).toString('utf-8'));
-    };
-
     let labelId: string;
 
     beforeEach(async () => {
@@ -538,21 +565,13 @@ describe('ExportController (e2e)', () => {
     });
 
     it('should not bring back terms the label left out through the fallback locale', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/v1/projects/${testProject.id}/translations`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .send({ code: 'nl' })
-        .expect(201);
+      await addLocale('nl');
 
       expect(await exportFlat(`locale=nl&fallbackLocale=de_DE&labelId=${labelId}`)).toEqual({ 'term.one': 'eins' });
     });
 
     it('should combine with untranslated', async () => {
-      await request(app.getHttpServer())
-        .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .send({ termId: termTwoId, value: '' })
-        .expect(200);
+      await emptyTermTwoInDeDe();
 
       // term.two is untranslated, but it does not carry the label
       expect(await exportFlat(`locale=de_DE&untranslated=true&labelId=${labelId}`)).toEqual({});
@@ -573,31 +592,13 @@ describe('ExportController (e2e)', () => {
 
     it('should answer 400 for a labelId that is not an id or is repeated', async () => {
       for (const labelParam of ['labelId=checkout', `labelId=${labelId}&labelId=${labelId}`, 'labelId=']) {
-        await request(app.getHttpServer())
-          .get(`/api/v1/projects/${testProject.id}/exports?locale=de_DE&format=jsonflat&${labelParam}`)
-          .set('Authorization', `Bearer ${testingUser.accessToken}`)
-          .expect(400);
+        await expectExport400(`locale=de_DE&${labelParam}`);
       }
     });
   });
 
   describe('translatedOnly', () => {
-    const exportFlat = async (query: string): Promise<Record<string, string>> => {
-      const res = await request(app.getHttpServer())
-        .get(`/api/v1/projects/${testProject.id}/exports?format=jsonflat&${query}`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .expect(200);
-      return JSON.parse(Buffer.from(res.body).toString('utf-8'));
-    };
-
-    beforeEach(async () => {
-      // term.two is empty in de_DE, and term.one is not
-      await request(app.getHttpServer())
-        .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .send({ termId: termTwoId, value: '' })
-        .expect(200);
-    });
+    beforeEach(emptyTermTwoInDeDe);
 
     it('should leave out the terms without a translation', async () => {
       expect(await exportFlat('locale=de_DE&translatedOnly=true')).toEqual({ 'term.one': 'eins' });
@@ -610,18 +611,10 @@ describe('ExportController (e2e)', () => {
     });
 
     it('should leave out a term without a translation row', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/v1/projects/${testProject.id}/imports?locale=de_DE&format=jsonflat`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .attach('file', Buffer.from(JSON.stringify({ greeting: 'Hallo' })), 'file')
-        .expect(200);
+      await importGreetingToDeDe();
 
       // "greeting" has no row for fr, and term.two is empty there
-      await request(app.getHttpServer())
-        .patch(`/api/v1/projects/${testProject.id}/translations/fr`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .send({ termId: termTwoId, value: '' })
-        .expect(200);
+      await setTranslation('fr', termTwoId, '');
 
       // Exact equality: a translation dropped by mistake must fail here, not only an empty one kept by mistake
       expect(await exportFlat('locale=fr')).toEqual({ greeting: '', 'term.one': 'un', 'term.two': '' });
@@ -629,32 +622,75 @@ describe('ExportController (e2e)', () => {
     });
 
     it('should keep every translated term when none is empty', async () => {
-      await request(app.getHttpServer())
-        .patch(`/api/v1/projects/${testProject.id}/translations/de_DE`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .send({ termId: termTwoId, value: 'zwei' })
-        .expect(200);
+      await setTranslation('de_DE', termTwoId, 'zwei');
 
       expect(await exportFlat('locale=de_DE&translatedOnly=true')).toEqual({ 'term.one': 'eins', 'term.two': 'zwei' });
     });
 
     it('should keep what the fallback locale fills in and leave out what is still empty', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/v1/projects/${testProject.id}/translations`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .send({ code: 'nl' })
-        .expect(201);
+      await addLocale('nl');
 
       // nl has nothing: term.one comes from de_DE, term.two is empty in both
       expect(await exportFlat('locale=nl&fallbackLocale=de_DE&translatedOnly=true')).toEqual({ 'term.one': 'eins' });
     });
 
     it('should answer 400 when combined with untranslated=true', async () => {
-      await request(app.getHttpServer())
-        .get(`/api/v1/projects/${testProject.id}/exports?locale=de_DE&format=jsonflat&translatedOnly=true&untranslated=true`)
-        .set('Authorization', `Bearer ${testingUser.accessToken}`)
-        .expect(400);
+      await expectExport400('locale=de_DE&translatedOnly=true&untranslated=true');
       expect(await exportFlat('locale=de_DE&translatedOnly=true&untranslated=false')).toEqual({ 'term.one': 'eins' });
+    });
+  });
+
+  describe('onlyEmpty and untranslatedOnly', () => {
+    // untranslated is the original spelling of the same filter
+    const emptyOnlyFlags = ['onlyEmpty', 'untranslatedOnly'];
+    const onlyUntranslatedFlags = [...emptyOnlyFlags, 'untranslated'];
+
+    beforeEach(emptyTermTwoInDeDe);
+
+    it('should export only the terms without a translation, so a file for a translator needs no manual cleaning', async () => {
+      for (const flag of onlyUntranslatedFlags) {
+        expect(await exportFlat(`locale=de_DE&${flag}=true`)).toEqual({ 'term.two': '' });
+      }
+    });
+
+    it('should export every term when onlyEmpty is absent or false', async () => {
+      const both = { 'term.one': 'eins', 'term.two': '' };
+      expect(await exportFlat('locale=de_DE')).toEqual(both);
+      for (const flag of emptyOnlyFlags) {
+        expect(await exportFlat(`locale=de_DE&${flag}=false`)).toEqual(both);
+      }
+    });
+
+    it('should include a term without a translation row, and leave out the translated ones', async () => {
+      await importGreetingToDeDe();
+      await setTranslation('fr', termTwoId, '');
+
+      // term.one has a fr value, so it stays out
+      expect(await exportFlat('locale=fr&onlyEmpty=true')).toEqual({ greeting: '', 'term.two': '' });
+    });
+
+    it('should fill only the untranslated terms from the fallback locale, with the fallback value', async () => {
+      await addLocale('en');
+      await setTranslation('en', termOneId, 'one');
+      await setTranslation('en', termTwoId, 'two');
+
+      // term.one is translated in de_DE, so it stays out and cannot be overwritten by the fallback value
+      for (const flag of emptyOnlyFlags) {
+        expect(await exportFlat(`locale=de_DE&${flag}=true&fallbackLocale=en`)).toEqual({ 'term.two': 'two' });
+      }
+    });
+
+    it('should answer 400 when combined with translatedOnly=true', async () => {
+      for (const flag of emptyOnlyFlags) {
+        await expectExport400(`locale=de_DE&translatedOnly=true&${flag}=true`);
+      }
+      expect(await exportFlat('locale=de_DE&translatedOnly=true&onlyEmpty=false')).toEqual({ 'term.one': 'eins' });
+    });
+
+    it('should answer 400 for an invalid flag value instead of exporting every term', async () => {
+      for (const flag of [...onlyUntranslatedFlags, 'translatedOnly']) {
+        await expectExport400(`locale=de_DE&${flag}=maybe`);
+      }
     });
   });
 

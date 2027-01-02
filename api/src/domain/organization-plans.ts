@@ -19,12 +19,12 @@ export const ORGANIZATION_PLANS: Readonly<Record<OrganizationPlanCode, Organizat
   [OrganizationPlanCode.Starter]: { code: OrganizationPlanCode.Starter, name: 'Starter', seats: 15, extraSeats: false, strings: 10_000 },
   [OrganizationPlanCode.SmallBusiness]: {
     code: OrganizationPlanCode.SmallBusiness,
-    name: 'Small Business',
+    name: 'Business',
     seats: 25,
     extraSeats: true,
     strings: null,
   },
-  [OrganizationPlanCode.Enterprise]: { code: OrganizationPlanCode.Enterprise, name: 'Enterprise', seats: null, extraSeats: false, strings: null },
+  [OrganizationPlanCode.Enterprise]: { code: OrganizationPlanCode.Enterprise, name: 'Unlimited', seats: null, extraSeats: false, strings: null },
 });
 
 /**

@@ -476,7 +476,7 @@ describe('Organization plans in SaaS mode (e2e)', () => {
       // Far past Starter's strings, and the project plan of the e2e install (100 strings), which it does not use
       await setCounters(projectId, 1, 12_000);
       expect(await usageOf(owner, organization.id)).toEqual({
-        plan: { code: 'small_business', name: 'Small Business' },
+        plan: { code: 'small_business', name: 'Business' },
         seats: { used: 1, included: 25 },
         strings: { used: 12_000, limit: null },
       });

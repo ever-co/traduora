@@ -50,8 +50,8 @@ describe('OrganizationBillingComponent', () => {
   };
   const subscribed: OrganizationBilling = {
     ...free,
-    plan: { code: 'small_business', name: 'Small Business' },
-    subscribedPlan: { code: 'small_business', name: 'Small Business' },
+    plan: { code: 'small_business', name: 'Business' },
+    subscribedPlan: { code: 'small_business', name: 'Business' },
     status: 'trialing',
     interval: 'monthly',
     seats: { used: 3, included: 25, bought: 2, limit: 27 },
@@ -114,7 +114,8 @@ describe('OrganizationBillingComponent', () => {
     expect(text(fixture, 'seats-split')).toBe('15 included · 0 bought');
     const order = text(fixture, 'order');
     expect(order).toContain('Upgrade');
-    expect(order).toContain('Small Business');
+    const planNames = Array.from(find(fixture, 'order').querySelectorAll('.billing-option-name'), name => name.textContent);
+    expect(planNames).toEqual(['Business', 'Unlimited']);
     expect(order).toContain('$49.00 a month');
     expect(order).toContain('$499.00 a month');
     expect(text(fixture, 'trial')).toContain('90-day free trial');
@@ -189,7 +190,7 @@ describe('OrganizationBillingComponent', () => {
     http.expectOne(url).flush({ data: { ...subscribed, status: 'active' } });
     fixture.detectChanges();
     expect(text(fixture, 'change-pending')).toContain('waiting for the payment of its invoice');
-    expect(text(fixture, 'plan')).toContain('Small Business plan');
+    expect(find(fixture, 'plan').querySelector('.org-usage-plan').textContent).toBe('Business plan');
     expect(fixture.nativeElement.querySelector('.billing-saved')).toBeNull();
   });
 
@@ -204,7 +205,7 @@ describe('OrganizationBillingComponent', () => {
 
   it('shows an admin the billing read-only, without Upgrade or Manage billing', () => {
     const fixture = render('admin', { ...subscribed, canManage: false });
-    expect(text(fixture, 'plan')).toContain('Small Business plan');
+    expect(find(fixture, 'plan').querySelector('.org-usage-plan').textContent).toBe('Business plan');
     expect(find(fixture, 'order')).toBeNull();
     expect(find(fixture, 'portal')).toBeNull();
     expect(text(fixture, 'read-only')).toBe('Only the owner changes the plan, the seats and the payment details');
@@ -235,7 +236,7 @@ describe('OrganizationBillingComponent', () => {
     http.expectOne(url).flush({ data: subscribed });
     http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
     fixture.detectChanges();
-    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+    expect(text(fixture, 'checkout-success')).toBe('Your Business subscription is in place.');
     tick(10_000);
     http.expectNone(url);
     expect(find(fixture, 'check-again')).toBeNull();
@@ -253,7 +254,7 @@ describe('OrganizationBillingComponent', () => {
     slow.flush({ data: subscribed });
     http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
     fixture.detectChanges();
-    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+    expect(text(fixture, 'checkout-success')).toBe('Your Business subscription is in place.');
     discardPeriodicTasks();
   }));
 
@@ -267,7 +268,7 @@ describe('OrganizationBillingComponent', () => {
     http.expectOne(url).flush({ data: subscribed });
     http.expectOne(`${endpoint}/organizations`).flush({ data: [organization] });
     fixture.detectChanges();
-    expect(text(fixture, 'checkout-success')).toBe('Your Small Business subscription is in place.');
+    expect(text(fixture, 'checkout-success')).toBe('Your Business subscription is in place.');
   };
 
   it('back from Checkout, drops a read that never answers and offers to read again', fakeAsync(() => {
