@@ -121,8 +121,8 @@ The plans are a code constant (`api/src/domain/organization-plans.ts`), as in De
 | Plan | `code` | Seats included | Extra seats | Strings |
 |---|---|---|---|---|
 | Starter (free) | `starter` | 15 | none | 10,000 (OD-T2) |
-| Small Business | `small_business` | 25 | +1 per extra seat bought | unlimited |
-| Enterprise | `enterprise` | unlimited (OD-T5) | — | unlimited |
+| Business | `small_business` | 25 | +1 per extra seat bought | unlimited |
+| Unlimited | `enterprise` | unlimited (OD-T5) | — | unlimited |
 
 - **Seats** count the organization's members plus everyone else with a pending invitation: an organization invite, or a
   project invite to one of its projects (OD-T10). A person counts once.
