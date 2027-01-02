@@ -190,7 +190,7 @@ describe('OrganizationBillingComponent', () => {
     http.expectOne(url).flush({ data: { ...subscribed, status: 'active' } });
     fixture.detectChanges();
     expect(text(fixture, 'change-pending')).toContain('waiting for the payment of its invoice');
-    expect(text(fixture, 'plan')).toContain('Business plan');
+    expect(find(fixture, 'plan').querySelector('.org-usage-plan').textContent).toBe('Business plan');
     expect(fixture.nativeElement.querySelector('.billing-saved')).toBeNull();
   });
 
@@ -205,7 +205,7 @@ describe('OrganizationBillingComponent', () => {
 
   it('shows an admin the billing read-only, without Upgrade or Manage billing', () => {
     const fixture = render('admin', { ...subscribed, canManage: false });
-    expect(text(fixture, 'plan')).toContain('Business plan');
+    expect(find(fixture, 'plan').querySelector('.org-usage-plan').textContent).toBe('Business plan');
     expect(find(fixture, 'order')).toBeNull();
     expect(find(fixture, 'portal')).toBeNull();
     expect(text(fixture, 'read-only')).toBe('Only the owner changes the plan, the seats and the payment details');

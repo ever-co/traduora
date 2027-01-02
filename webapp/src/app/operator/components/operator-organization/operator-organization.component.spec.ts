@@ -99,7 +99,7 @@ describe('OperatorOrganizationComponent', () => {
     const root = await open();
     expect(root.textContent).toContain('/orgs/acme');
     expect(el(root, 'plan').textContent).toContain('Starter');
-    expect(el(root, 'plan').textContent).toContain('Business lapsed');
+    expect(el(root, 'plan').querySelector('.op-muted').textContent).toBe(', Business lapsed');
     expect(el(root, 'usage-seats').textContent).toContain('4 of 15');
     expect(el(root, 'usage-strings').textContent).toContain('10,000 of 10,000');
     expect(css(el(root, 'usage-strings'), 'progress').classList).toContain('op-meter-full');
