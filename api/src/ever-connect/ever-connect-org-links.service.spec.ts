@@ -500,6 +500,30 @@ describeOnSqlite('EverConnectOrgLinksService', () => {
       expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null });
     });
 
+    it('answers not_connected when a disconnect lands between the second claim and the second store', async () => {
+      const { orgLinks, connect } = await connected();
+      await whileRedeeming(connect, () =>
+        dataSource
+          .getRepository(EverConnectOrgLink)
+          .update({ organizationId: organization.id }, { state: 'unlinked', claimToken: null, updatedAt: Date.now() }),
+      );
+      const repo = dataSource.getRepository(EverConnectOrgLink);
+      const update = repo.update.bind(repo);
+      let stores = 0;
+      const spy = jest.spyOn(repo, 'update').mockImplementation(async (criteria, partialEntity) => {
+        if (typeof criteria === 'object' && criteria !== null && 'claimToken' in criteria && ++stores === 2) {
+          await connect.disconnect('user:operator');
+        }
+        return update(criteria, partialEntity);
+      });
+      try {
+        expect(await refusal(orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1'))).toEqual({ status: 409, code: 'not_connected' });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await row()).toMatchObject({ state: 'unlinked', tenantLinkId: null });
+    });
+
     it('ends a link Ever Platform removed before it was stored here', async () => {
       const { orgLinks, connect } = await connected();
       await whileRedeeming(connect, async answer => {
@@ -716,6 +740,31 @@ describeOnSqlite('EverConnectOrgLinksService', () => {
       expect(await refusal(restarted.unlink(organization.id, 'user:u1'))).toEqual({ status: 409, code: 'no_destination' });
       expect(platform.calls).toEqual([]);
       expect((await orgLinks.view(organization.id)).link.state).toBe('active');
+    });
+
+    it('keeps returning no_destination for an unchanged pending_approval connection without an API URL', async () => {
+      const { orgLinks } = await connected();
+      await orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1');
+      await dataSource.getRepository(EverConnectConnection).update({ id: CONNECTION_ID }, { status: 'pending_approval' });
+      platform.calls.length = 0;
+      const restarted = build({ apiUrl: null }).orgLinks;
+      expect(await refusal(restarted.unlink(organization.id, 'user:u1'))).toEqual({ status: 409, code: 'no_destination' });
+      expect(platform.calls).toEqual([]);
+      expect(await row()).toMatchObject({ state: 'active' });
+    });
+
+    it('answers not_connected when a disconnect lands between the first read and liveClient()', async () => {
+      const { orgLinks, connect } = await connected();
+      await orgLinks.link(organization.id, 'EVL-TEST-0000-0001', 'user:u1');
+      platform.calls.length = 0;
+      const liveClient = connect.liveClient.bind(connect);
+      jest.spyOn(connect, 'liveClient').mockImplementationOnce(async () => {
+        await connect.disconnect('user:operator');
+        return liveClient();
+      });
+      expect(await refusal(orgLinks.unlink(organization.id, 'user:u1'))).toEqual({ status: 409, code: 'not_connected' });
+      expect(platform.names()).not.toContain('removeTenantLink');
+      expect((await orgLinks.view(organization.id)).link).toBeNull();
     });
 
     it('refuses an organization that has no link', async () => {

@@ -184,6 +184,10 @@ export class EverConnectOrgLinksService {
       }
       affected = await this.store(organizationId, again, answer, state, connection, actorRef);
       if (!affected) {
+        if (!sameConnection(await this.connect.read(), connection)) {
+          // A disconnect ended the connection and every link before the second store
+          throw refuse(HttpStatus.CONFLICT, 'not_connected', 'This installation was disconnected from Ever Platform meanwhile');
+        }
         await this.leftToOther(organizationId, actorRef);
         throw refuse(HttpStatus.CONFLICT, 'link_in_progress', 'Another link of this organization was being made; reload the page');
       }
@@ -284,6 +288,16 @@ export class EverConnectOrgLinksService {
         throw error;
       });
       if (!live && this.connect.isLive(connection)) {
+        const current = await this.connect.read();
+        if (
+          !current ||
+          !this.connect.isLive(current) ||
+          current.kid !== connection.kid ||
+          current.registryInstanceId !== connection.registryInstanceId
+        ) {
+          // A disconnect ended the connection and every link before liveClient() read it again
+          throw refuse(HttpStatus.CONFLICT, 'not_connected', 'This installation was disconnected from Ever Platform meanwhile');
+        }
         // The Ever Platform address of this server cannot be used: Ever Platform cannot be told, so the link stays
         throw refuse(HttpStatus.CONFLICT, 'no_destination', 'The Ever Platform address of this server cannot be used: the link stays');
       }
