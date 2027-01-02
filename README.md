@@ -2,7 +2,7 @@
 
 [![Gitpod Ready-to-Code](https://img.shields.io/badge/Gitpod-Ready--to--Code-blue?logo=gitpod)](https://gitpod.io/#https://github.com/ever-co/traduora)
 [![Latest Release](https://img.shields.io/github/release/ever-co/traduora.svg?label=latest%20release)](https://github.com/ever-co/traduora/releases)
-[![GitHub License](https://img.shields.io/badge/license-AGPL-v3.svg)](https://raw.githubusercontent.com/ever-co/traduora/master/LICENSE)
+[![GitHub License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://raw.githubusercontent.com/ever-co/traduora/master/LICENSE)
 [![Docker Pulls](https://img.shields.io/docker/pulls/traduora/traduora)](https://hub.docker.com/r/traduora/traduora)
 [![Get help on Codementor](https://cdn.codementor.io/badges/get_help_github.svg)](https://www.codementor.io/evereq?utm_source=github&utm_medium=button&utm_term=evereq&utm_campaign=github)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://makeapullrequest.com)
@@ -161,7 +161,18 @@ You can check our [changelog](https://docs.traduora.co/docs/changelog) for infor
 
 ## 🛡️ License
 
-See [LICENSE](https://github.com/ever-co/traduora/blob/master/LICENSE).
+Ever® Traduora™ Platform is open source under the [Apache License, Version
+2.0](LICENSE). Copyright © 2019-present, Ever Co. LTD (see [NOTICE](NOTICE)).
+
+You may use, change and distribute it, in open-source and in closed-source
+products, under the terms of that license. When you host it yourself, its
+members are unlimited.
+
+We support the open-source community. If you're building awesome
+non-profit/open-source projects, we're happy to help with a free hosting option
+(subject to [acceptance
+criteria](https://github.com/ever-co/gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects)).
+Feel free to contact us at <mailto:ever@ever.co> to make a request.
 
 [![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fever-co%2Fever-traduora.svg?type=large)](https://app.fossa.io/projects/git%2Bgithub.com%2Fever-co%2Fever-traduora?ref=badge_large)
 
