@@ -69,6 +69,8 @@ Please check [deployment](https://docs.traduora.co/docs/deployment) documents fo
 
 [![Deploy to ZopDay](https://zop.dev/deploytozopday-inkhard.svg)](https://zop.dev/zopday/app/deploy?image=everco/ever-traduora&port=8080&name=traduora&utm_source=github&utm_medium=one_click&utm_content=ever-traduora)
 
+To run the Docker image on your own server, see the step-by-step guide to [self-host Traduora on a Simafri managed VPS](https://www.simafri.com/en/guides/self-host-traduora/).
+
 ### 👤 Default Admin User
 
 When user signups are disabled (`TR_SIGNUPS_ENABLED=false`), a default admin user is required to access the platform.
