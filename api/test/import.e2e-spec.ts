@@ -145,6 +145,10 @@ describe('ImportController (e2e)', () => {
           terms: {
             added: 0,
             skipped: 2,
+            skippedDetails: [
+              { term: 'term.one', reason: 'already_exists' },
+              { term: 'term.two', reason: 'already_exists' },
+            ],
           },
           translations: {
             upserted: 2,
@@ -249,6 +253,7 @@ describe('ImportController (e2e)', () => {
           terms: {
             added: 1,
             skipped: 1,
+            skippedDetails: [{ term: 'term.one', reason: 'already_exists' }],
           },
           translations: {
             upserted: 2,
@@ -386,7 +391,16 @@ describe('ImportController (e2e)', () => {
         .expect(200)
         .expect({
           data: {
-            terms: { added: 1, skipped: 4 },
+            terms: {
+              added: 1,
+              skipped: 4,
+              skippedDetails: [
+                { term: 'term.one', reason: 'already_exists' },
+                { term: 'term.two', reason: 'already_exists' },
+                { term: 'term.empty', reason: 'already_exists' },
+                { term: 'term.missing', reason: 'already_exists' },
+              ],
+            },
             translations: { upserted: 3 },
           },
         });
@@ -410,7 +424,16 @@ describe('ImportController (e2e)', () => {
         .expect(200)
         .expect({
           data: {
-            terms: { added: 1, skipped: 4 },
+            terms: {
+              added: 1,
+              skipped: 4,
+              skippedDetails: [
+                { term: 'term.one', reason: 'already_exists' },
+                { term: 'term.two', reason: 'already_exists' },
+                { term: 'term.empty', reason: 'already_exists' },
+                { term: 'term.missing', reason: 'already_exists' },
+              ],
+            },
             translations: { upserted: 5 },
           },
         });
@@ -590,6 +613,40 @@ describe('ImportController (e2e)', () => {
       .expect(res => {
         expect(res.body.data.terms.added).toEqual(2);
         expect(res.body.data.translations.upserted).toEqual(2);
+      });
+  });
+
+  it('/api/v1/projects/:projectId/imports (POST) reports repeated CSV terms and keeps the last translation', async () => {
+    const csv = 'csv.duplicate,first translation\ncsv.duplicate,last translation\n';
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/projects/${testProject.id}/imports?locale=en&format=csv`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .attach('file', Buffer.from(csv), 'file')
+      .expect(200)
+      .expect(res => {
+        expect(res.body.data).toEqual({
+          terms: {
+            added: 1,
+            skipped: 1,
+            skippedDetails: [{ term: 'csv.duplicate', reason: 'duplicate_in_file' }],
+          },
+          translations: { upserted: 1 },
+        });
+      });
+
+    const terms = await request(app.getHttpServer())
+      .get(`/api/v1/projects/${testProject.id}/terms`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(200);
+    const termId = terms.body.data.find(term => term.value === 'csv.duplicate').id;
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/projects/${testProject.id}/translations/en`)
+      .set('Authorization', `Bearer ${testingUser.accessToken}`)
+      .expect(200)
+      .expect(res => {
+        expect(res.body.data).toContainEqual(expect.objectContaining({ termId, value: 'last translation' }));
       });
   });
 
@@ -848,7 +905,11 @@ describe('ImportController (e2e)', () => {
         .expect(200)
         .expect({
           data: {
-            terms: { added: 1, skipped: 1 },
+            terms: {
+              added: 1,
+              skipped: 1,
+              skippedDetails: [{ term: 'term.one', reason: 'already_exists' }],
+            },
             translations: { upserted: 1 },
           },
         });
@@ -887,7 +948,7 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 60, skipped: 0 },
+          terms: { added: 60, skipped: 0, skippedDetails: [] },
           translations: { upserted: 60 },
         },
       });
@@ -913,7 +974,11 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 0, skipped: 40 },
+          terms: {
+            added: 0,
+            skipped: 40,
+            skippedDetails: new Array(40).fill(0).map((_, index) => ({ term: `forty.${index}`, reason: 'already_exists' })),
+          },
           translations: { upserted: 40 },
         },
       });
@@ -1023,7 +1088,7 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 2, skipped: 0 },
+          terms: { added: 2, skipped: 0, skippedDetails: [] },
           translations: { upserted: 2 },
         },
       });
@@ -1058,7 +1123,7 @@ describe('ImportController (e2e)', () => {
       .expect(200)
       .expect({
         data: {
-          terms: { added: 1, skipped: 0 },
+          terms: { added: 1, skipped: 0, skippedDetails: [] },
           translations: { upserted: 1 },
         },
       });

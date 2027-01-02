@@ -257,4 +257,33 @@ describe('ImportLocaleComponent moving to another project', () => {
     expect(component.result).toBe(summary);
     expect(component.loading).toBe(false);
   });
+
+  it('lists skipped terms with their reasons in the import summary', () => {
+    const { fixture, component } = create();
+    component.result = {
+      terms: {
+        added: 1,
+        skipped: 2,
+        skippedDetails: [
+          { term: 'greeting.hello', reason: 'already_exists' },
+          { term: 'greeting.bye', reason: 'duplicate_in_file' },
+        ],
+      },
+      translations: { upserted: 3 },
+    };
+    fixture.detectChanges();
+
+    const region: HTMLElement = fixture.nativeElement.querySelector('[role="region"]');
+    const heading = fixture.nativeElement.querySelector(`#${region.getAttribute('aria-labelledby')}`);
+    expect(heading.textContent.trim()).toBe('Skipped terms');
+    expect(region.tabIndex).toBe(0);
+    region.focus();
+    expect(document.activeElement).toBe(region);
+
+    const rows = Array.from(region.querySelectorAll('li'));
+    expect(rows.map(row => [row.querySelector('.text-monospace').textContent.trim(), row.querySelector('.badge').textContent.trim()])).toEqual([
+      ['greeting.hello', 'Already exists'],
+      ['greeting.bye', 'Duplicate in file'],
+    ]);
+  });
 });

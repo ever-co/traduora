@@ -89,11 +89,23 @@ export class AccessTokenDTO {
   token_type: string;
 }
 
+export type SkippedTermReason = 'already_exists' | 'duplicate_in_file';
+
+export class SkippedTermDTO {
+  @ApiProperty()
+  term: string;
+
+  @ApiProperty({ enum: ['already_exists', 'duplicate_in_file'] })
+  reason: SkippedTermReason;
+}
+
 export class ImportTermsDTO {
   @ApiProperty()
   added: number;
   @ApiProperty()
   skipped: number;
+  @ApiProperty({ type: [SkippedTermDTO] })
+  skippedDetails: SkippedTermDTO[];
 }
 
 export class ImportTranslationsDTO {
