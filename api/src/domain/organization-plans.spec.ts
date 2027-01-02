@@ -8,8 +8,8 @@ describe('the organization plans', () => {
   it('are the three plans of DESIGN §3.6', () => {
     expect(ORGANIZATION_PLANS).toEqual({
       starter: { code: 'starter', name: 'Starter', seats: 15, extraSeats: false, strings: 10_000 },
-      small_business: { code: 'small_business', name: 'Small Business', seats: 25, extraSeats: true, strings: null },
-      enterprise: { code: 'enterprise', name: 'Enterprise', seats: null, extraSeats: false, strings: null },
+      small_business: { code: 'small_business', name: 'Business', seats: 25, extraSeats: true, strings: null },
+      enterprise: { code: 'enterprise', name: 'Unlimited', seats: null, extraSeats: false, strings: null },
     });
     expect(Object.isFrozen(ORGANIZATION_PLANS)).toBe(true);
   });

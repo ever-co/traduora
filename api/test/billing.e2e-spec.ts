@@ -338,7 +338,7 @@ describe('Billing (e2e)', () => {
 
       const page = (await billingOf(owner).expect(200)).body.data;
       expect(page).toMatchObject({
-        plan: { code: 'small_business', name: 'Small Business' },
+        plan: { code: 'small_business', name: 'Business' },
         status: 'trialing',
         interval: 'monthly',
         seats: { used: 3, included: 25, bought: 2, limit: 27 },
